@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 
@@ -33,6 +36,7 @@ import org.springframework.http.ResponseEntity;
  * <p>Cookie lifecycle routes: POST /login, /refresh, /logout (trusted Origin/header required).
  * Protected routes: GET /me (requires valid access token in SecurityContext).
  */
+@Tag(name = "Authentication", description = "Login, refresh token rotation, logout, and self-service profile")
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -41,6 +45,8 @@ public class AuthController {
     private final AuthService authService;
     private final RefreshCookie refreshCookie;
 
+    @Operation(summary = "Log in with username and password", description = "Issues a JWT access token and sets an HttpOnly refresh cookie.")
+    @SecurityRequirements
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         LoginResponse response = authService.login(request);
@@ -50,6 +56,8 @@ public class AuthController {
                 .body(response);
     }
 
+    @Operation(summary = "Refresh access token", description = "Uses the HttpOnly refresh cookie to issue a new JWT access token.")
+    @SecurityRequirements
     @PostMapping("/refresh")
     public ResponseEntity<AccessTokenResponse> refreshToken(
             @CookieValue(name = RefreshCookie.NAME, required = false) String token,
@@ -68,6 +76,8 @@ public class AuthController {
     }
 
     /** Clears this browser's cookie; copied JWTs are not revoked server-side. */
+    @Operation(summary = "Log out current browser session", description = "Clears the HttpOnly refresh cookie.")
+    @SecurityRequirements
     @PostMapping("/logout")
     public ResponseEntity<Void> logout() {
         return ResponseEntity.noContent()
@@ -80,6 +90,7 @@ public class AuthController {
      * ALC-25: Profile endpoint — returns the authenticated user's current profile.
      * userId comes from the JWT-populated UserPrincipal, never from the request body.
      */
+    @Operation(summary = "Get current user profile")
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getCurrentUser(@AuthenticationPrincipal UserPrincipal principal) {
         UserResponse response = authService.getCurrentUser(principal.getId());
@@ -87,6 +98,7 @@ public class AuthController {
     }
 
     /** ALC-28: Self-service profile update (fullName, email only). */
+    @Operation(summary = "Update current user profile", description = "Updates fullName and email for the authenticated user.")
     @PatchMapping("/me")
     public ResponseEntity<UserResponse> updateCurrentUser(
             @AuthenticationPrincipal UserPrincipal principal,
@@ -95,6 +107,7 @@ public class AuthController {
     }
 
     /** ALC-28: Self-service password change; invalidates prior refresh tokens via credentials_version. */
+    @Operation(summary = "Change current user password", description = "Updates password and invalidates previously issued refresh tokens.")
     @PostMapping("/change-password")
     public ResponseEntity<Void> changePassword(
             @AuthenticationPrincipal UserPrincipal principal,
