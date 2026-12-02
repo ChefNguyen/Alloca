@@ -9,6 +9,8 @@ import com.alloca.auth.security.UserPrincipal;
 import com.alloca.auth.service.UserService;
 import com.alloca.common.exception.ApiException;
 import com.alloca.common.dto.PageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -36,6 +38,7 @@ import java.util.UUID;
 /**
  * HTTP boundary for account administration and access assignment (ALC-26, ALC-27).
  */
+@Tag(name = "Users", description = "User account administration, role assignment, and department scoping")
 @RestController
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
@@ -49,6 +52,7 @@ public class UserController {
     /**
      * ALC-26: Tạo tài khoản mới (Admin only).
      */
+    @Operation(summary = "Create user account", description = "Requires ADMIN role.")
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserResponse> createUser(@Valid @RequestBody UserCreateRequest request) {
@@ -60,6 +64,7 @@ public class UserController {
     /**
      * ALC-26: Liệt kê người dùng có phân trang và tìm kiếm (Admin & Manager).
      */
+    @Operation(summary = "List users", description = "ADMIN views all users; MANAGER is scoped to their own department.")
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public PageResponse<UserResponse> listUsers(
@@ -79,6 +84,7 @@ public class UserController {
     /**
      * ALC-26: Xem chi tiết tài khoản người dùng (Admin hoặc Manager cùng phòng ban).
      */
+    @Operation(summary = "Get user by ID", description = "ADMIN or MANAGER within the user's department.")
     @GetMapping("/{userId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public UserResponse getUser(
@@ -91,6 +97,7 @@ public class UserController {
     /**
      * ALC-26: Cập nhật tài khoản người dùng (Admin only).
      */
+    @Operation(summary = "Update user account", description = "Requires ADMIN role.")
     @PatchMapping("/{userId}")
     @PreAuthorize("hasRole('ADMIN')")
     public UserResponse updateUser(
@@ -103,6 +110,7 @@ public class UserController {
     /**
      * ALC-26: Vô hiệu hóa tài khoản (Admin only).
      */
+    @Operation(summary = "Deactivate user account", description = "Requires ADMIN role.")
     @DeleteMapping("/{userId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deactivateUser(@PathVariable UUID userId) {
@@ -113,6 +121,7 @@ public class UserController {
     /**
      * ALC-27: Gán role và phòng ban kèm ghi audit log (Admin only).
      */
+    @Operation(summary = "Update user role and department", description = "Requires ADMIN role. Records an audit log entry.")
     @PatchMapping("/{userId}/access")
     @PreAuthorize("hasRole('ADMIN')")
     public UserResponse updateUserAccess(
