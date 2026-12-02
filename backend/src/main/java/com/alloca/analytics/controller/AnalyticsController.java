@@ -7,6 +7,8 @@ import com.alloca.analytics.dto.UtilizationReportResponse;
 import com.alloca.analytics.service.AnalyticsService;
 import com.alloca.auth.security.UserPrincipal;
 import com.alloca.common.dto.PageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>Implements ALC-48 (utilization endpoints), ALC-49 (booking trends),
  * ALC-50 (alert evaluation and acknowledge), and ALC-52 (department scope).
  */
+@Tag(name = "Analytics", description = "Resource utilization reports, booking trends, and threshold alerts")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -40,6 +43,7 @@ public class AnalyticsController {
 
     private final AnalyticsService analyticsService;
 
+    @Operation(summary = "Get resource utilization report", description = "Requires MANAGER or ADMIN role. MANAGER is scoped to their department.")
     @GetMapping({"/analytics/utilization", "/reports/utilization"})
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<UtilizationReportResponse> getUtilization(
@@ -71,6 +75,7 @@ public class AnalyticsController {
         return ResponseEntity.ok().headers(headers).body(csvBytes);
     }
 
+    @Operation(summary = "Get booking trends", description = "Requires MANAGER or ADMIN role.")
     @GetMapping("/analytics/trends")
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<BookingTrendReportResponse> getBookingTrends(
@@ -84,6 +89,7 @@ public class AnalyticsController {
         return ResponseEntity.ok(trends);
     }
 
+    @Operation(summary = "List utilization alerts", tags = {"Alerts"}, description = "Requires MANAGER or ADMIN role.")
     @GetMapping({"/alerts", "/alerts/utilization"})
     @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
     public ResponseEntity<PageResponse<AlertResponse>> getAlerts(
@@ -99,6 +105,7 @@ public class AnalyticsController {
         return ResponseEntity.ok(alerts);
     }
 
+    @Operation(summary = "Acknowledge utilization alert", tags = {"Alerts"}, description = "Requires MANAGER or ADMIN role.")
     @RequestMapping(
             value = "/alerts/{alertId}/acknowledge",
             method = {RequestMethod.POST, RequestMethod.PATCH})

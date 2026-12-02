@@ -29,6 +29,13 @@
 - Shared response types belong in `common.dto`; shared exceptions, error codes, and the global exception handler belong in `common.exception`.
 - Do not introduce an `api` package or an `api/dto` level. Add packages when they contain an implementation, and mirror production packages under `backend/src/test/java`.
 
+## 6. Feature Spec & OpenAPI Documentation Policy
+- **Feature Spec (before coding)**: Every new feature must have a concise spec in `docs/specs/` (or `openspec/` if adopted by the team) defining **Goal, In-Scope, Out-of-Scope (Non-Goals), and Acceptance Criteria** before implementation starts, to prevent scope drift.
+- **OpenAPI / Swagger (whenever APIs are added or changed)**:
+  - Every backend controller must declare `@Tag(name = "...", description = "...")`, and every endpoint handler must declare `@Operation(summary = "...")` (including RBAC notes in `description` when applicable).
+  - Public endpoints permitted without a Bearer JWT must declare `@SecurityRequirements` (empty) so Swagger UI does not require authorization for them.
+  - Keep `docs/api/openapi.yaml` in sync when adding or changing public API contracts, and add newly activated controllers to `OpenApiConfigTest`.
+
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 

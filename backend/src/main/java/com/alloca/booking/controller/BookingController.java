@@ -6,6 +6,8 @@ import com.alloca.booking.dto.BookingCancelRequest;
 import com.alloca.booking.dto.BookingResponse;
 import com.alloca.booking.dto.ResourceAvailabilityResponse;
 import com.alloca.booking.service.BookingService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.time.LocalDate;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * HTTP boundary for availability, booking creation, cancellation and history.
  */
+@Tag(name = "Bookings", description = "Resource booking creation, cancellation, lookup, and status history")
 @RestController
 @RequestMapping("/api/v1")
 public class BookingController {
@@ -38,6 +41,7 @@ public class BookingController {
      * ALC-34: Lấy slot trống của tài nguyên theo ngày.
      * Path: GET /api/v1/resources/{resourceId}/availability?date=YYYY-MM-DD
      */
+    @Operation(summary = "Get resource availability slots", tags = {"Resources"}, description = "Returns available and booked time slots for a resource on a given Asia/Ho_Chi_Minh date.")
     @GetMapping("/resources/{resourceId}/availability")
     public ResourceAvailabilityResponse getResourceAvailability(
             @PathVariable UUID resourceId,
@@ -51,6 +55,7 @@ public class BookingController {
      * ALC-35: Tạo booking với kiểm tra xung đột thời gian.
      * Path: POST /api/v1/bookings
      */
+    @Operation(summary = "Create booking", description = "Creates a confirmed booking after pessimistic locking and overlap validation.")
     @PostMapping("/bookings")
     public ResponseEntity<BookingResponse> createBooking(
             @Valid @RequestBody BookingCreateRequest request,
@@ -66,6 +71,7 @@ public class BookingController {
      * Áp dụng phân quyền: Owner (ALC-38), Manager cùng phòng ban (ALC-39), Admin (ALC-40).
      * Path: POST /api/v1/bookings/{bookingId}/cancel
      */
+    @Operation(summary = "Cancel booking", description = "Cancels a confirmed booking before start time. Allowed for owner, department MANAGER, or ADMIN.")
     @PostMapping("/bookings/{bookingId}/cancel")
     public ResponseEntity<Void> cancelBooking(
             @PathVariable UUID bookingId,

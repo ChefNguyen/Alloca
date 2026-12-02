@@ -10,6 +10,8 @@ import com.alloca.resource.dto.ResourceResponse;
 import com.alloca.resource.dto.ResourceStatusUpdateRequest;
 import com.alloca.resource.dto.ResourceUpdateRequest;
 import com.alloca.resource.service.ResourceService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -37,6 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>Reads are open to any authenticated user; every mutation is ADMIN-only (OpenAPI {@code x-roles}).
  * TODO (ALC-33): {@code PUT /{id}/schedules}.
  */
+@Tag(name = "Resources", description = "Bookable resources, status lifecycle, operating schedules, and availability")
 @RestController
 @RequestMapping("/api/v1/resources")
 public class ResourceController {
@@ -51,6 +54,7 @@ public class ResourceController {
         this.resourceService = resourceService;
     }
 
+    @Operation(summary = "List and filter resources", description = "Supports pagination, sorting, keyword search, type, zone, department, status, and minimum capacity filters.")
     @GetMapping
     public PageResponse<ResourceResponse> list(
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -66,11 +70,13 @@ public class ResourceController {
                 PageRequest.of(page, size, parseSort(sort)));
     }
 
+    @Operation(summary = "Get resource detail by ID")
     @GetMapping("/{id}")
     public ResourceDetailResponse get(@PathVariable UUID id) {
         return resourceService.get(id);
     }
 
+    @Operation(summary = "Create resource", description = "Requires ADMIN role.")
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<ResourceResponse> create(@Valid @RequestBody ResourceCreateRequest request) {
@@ -78,12 +84,14 @@ public class ResourceController {
         return ResponseEntity.created(URI.create("/api/v1/resources/" + created.id())).body(created);
     }
 
+    @Operation(summary = "Update resource", description = "Requires ADMIN role.")
     @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{id}")
     public ResourceDetailResponse update(@PathVariable UUID id, @Valid @RequestBody ResourceUpdateRequest request) {
         return resourceService.update(id, request);
     }
 
+    @Operation(summary = "Update resource status", description = "Requires ADMIN role.")
     @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{id}/status")
     public ResourceResponse updateStatus(
@@ -91,6 +99,7 @@ public class ResourceController {
         return resourceService.updateStatus(id, request);
     }
 
+    @Operation(summary = "Delete resource", description = "Requires ADMIN role.")
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
