@@ -1,14 +1,17 @@
-import { apiRequest } from '@/lib/api';
-import {
+import { apiRequest } from '../lib/api.ts';
+import type {
   DayOfWeek,
   Department,
+  MapPosition,
   Resource,
   ResourceDetail,
   ResourceSchedule,
   ResourceStatus,
   ResourceType,
   Zone,
-} from '@/types/api';
+  ZoneMapDailyAvailability,
+  ZoneMapIntervalAvailability,
+} from '../types/api.ts';
 
 export interface Page<T> {
   items: T[];
@@ -35,7 +38,9 @@ export interface ResourceCreateInput {
 }
 
 // Mirrors ResourceUpdateRequest; every field is optional and `null` clears nullable fields.
-export type ResourceUpdateInput = Partial<Omit<ResourceCreateInput, 'status'>>;
+export type ResourceUpdateInput = Partial<Omit<ResourceCreateInput, 'status'>> & {
+  mapPosition?: MapPosition | null;
+};
 
 const json = (body: unknown) => ({ body: JSON.stringify(body) });
 
@@ -91,6 +96,31 @@ export const updateZone = (id: string, input: ZoneWriteInput) =>
 
 /** Rejected with 409 ZONE_IN_USE while any resource still belongs to the zone. */
 export const deleteZone = (id: string) => apiRequest<void>(`/api/v1/zones/${id}`, { method: 'DELETE' });
+
+/** Uploads or replaces a zone's PNG/JPEG floor map (max 10 MiB, ADMIN only). */
+export const uploadZoneFloorMap = (zoneId: string, file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiRequest<Zone>(`/api/v1/zones/${zoneId}/floor-map`, {
+    method: 'PUT',
+    body: formData,
+  });
+};
+
+export const deleteZoneFloorMap = (zoneId: string) =>
+  apiRequest<void>(`/api/v1/zones/${zoneId}/floor-map`, { method: 'DELETE' });
+
+/** Stage 1 (day overview): fetches color-coded marker states for the given Asia/Ho_Chi_Minh date. */
+export const getZoneMapDailyAvailability = (zoneId: string, date: string) => {
+  const params = new URLSearchParams({ date });
+  return apiRequest<ZoneMapDailyAvailability>(`/api/v1/zones/${zoneId}/map-availability?${params}`);
+};
+
+/** Stage 2 (exact interval): fetches binary green/red marker availability for [startTime, endTime). */
+export const checkZoneMapIntervalAvailability = (zoneId: string, startTime: string, endTime: string) => {
+  const params = new URLSearchParams({ startTime, endTime });
+  return apiRequest<ZoneMapIntervalAvailability>(`/api/v1/zones/${zoneId}/map-availability/check?${params}`);
+};
 
 export const listDepartments = () => apiRequest<Department[]>('/api/v1/departments');
 

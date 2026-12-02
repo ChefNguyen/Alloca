@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FloorMapEditorModal } from '@/components/admin/FloorMapEditorModal';
 import { ResourceFormModal, ResourceFormValues } from '@/components/admin/ResourceFormModal';
 import { ResourceRowActions } from '@/components/admin/ResourceRowActions';
 import { ResourceScheduleModal } from '@/components/admin/ResourceScheduleModal';
@@ -12,6 +13,7 @@ import {
   deleteDepartment,
   deleteResource,
   deleteZone,
+  deleteZoneFloorMap,
   listDepartments,
   listResources,
   listZones,
@@ -19,6 +21,7 @@ import {
   updateResource,
   updateResourceStatus,
   updateZone,
+  uploadZoneFloorMap,
 } from '@/services/resourceApi';
 import {
   createUser,
@@ -79,6 +82,10 @@ export const Administration: React.FC = () => {
   // `editing === undefined` means the modal is closed; `null` means create mode.
   const [editing, setEditing] = useState<Resource | null | undefined>(undefined);
   const [schedulingResource, setSchedulingResource] = useState<Resource | null>(null);
+  const [mappingZone, setMappingZone] = useState<Zone | null>(null);
+  const [uploadingZoneId, setUploadingZoneId] = useState<string | null>(null);
+  const floorMapInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadTargetZoneRef = useRef<Zone | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
@@ -203,6 +210,59 @@ export const Administration: React.FC = () => {
       showNotice(`Zone "${zone.name}" deleted.`);
     } catch (error) {
       showNotice(describeError(error), 'error');
+    }
+  };
+
+  const triggerFloorMapUpload = (zone: Zone) => {
+    uploadTargetZoneRef.current = zone;
+    if (floorMapInputRef.current) {
+      floorMapInputRef.current.value = '';
+      floorMapInputRef.current.click();
+    }
+  };
+
+  const handleFloorMapFileSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    const targetZone = uploadTargetZoneRef.current;
+    event.target.value = '';
+    if (!file || !targetZone) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      showNotice('Floor map image must not exceed 10 MiB.', 'error');
+      return;
+    }
+
+    setUploadingZoneId(targetZone.id);
+    try {
+      const updated = await uploadZoneFloorMap(targetZone.id, file);
+      await reloadZones();
+      showNotice(
+        `Floor map for "${updated.name}" updated (${updated.floorMapWidth} × ${updated.floorMapHeight} px).`
+      );
+    } catch (error) {
+      showNotice(describeError(error), 'error');
+    } finally {
+      setUploadingZoneId(null);
+    }
+  };
+
+  const handleDeleteFloorMap = async (zone: Zone) => {
+    if (
+      !window.confirm(
+        `Remove floor map from "${zone.name}"? Any mapped resource coordinates in this zone will be cleared.`
+      )
+    ) {
+      return;
+    }
+    setUploadingZoneId(zone.id);
+    try {
+      await deleteZoneFloorMap(zone.id);
+      await reloadZones();
+      showNotice(`Floor map removed from "${zone.name}".`);
+    } catch (error) {
+      showNotice(describeError(error), 'error');
+    } finally {
+      setUploadingZoneId(null);
     }
   };
 
@@ -563,9 +623,29 @@ export const Administration: React.FC = () => {
         />
       )}
 
+      {mappingZone && (
+        <FloorMapEditorModal
+          key={mappingZone.id}
+          zone={mappingZone}
+          resources={resources}
+          onClose={() => setMappingZone(null)}
+          onUpdated={(updated) => {
+            setResources((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+          }}
+        />
+      )}
+
       {/* Tab 2: Zones & Floor Maps */}
       {activeTab === 'zones' && (
         <div className="bg-[#FAFAF8] rounded-[8px] p-6 shadow-card space-y-4 border-0">
+          <input
+            ref={floorMapInputRef}
+            type="file"
+            accept="image/png,image/jpeg"
+            aria-label="Upload floor map image"
+            className="hidden"
+            onChange={handleFloorMapFileSelected}
+          />
           <div className="flex items-center justify-between pb-3 border-b border-[#E5E0D8]/60">
             <div>
               <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
@@ -590,55 +670,83 @@ export const Administration: React.FC = () => {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {zones.map((z) => (
-              <div
-                key={z.id}
-                className="p-5 rounded-[8px] bg-[#F0EDE8]/40 space-y-3.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-[#242424]">{z.name}</span>
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-[4px] bg-[#FAFAF8] shadow-card text-[#242424]">
-                    {z.floor}
-                  </span>
-                </div>
+            {zones.map((z) => {
+              const isUploading = uploadingZoneId === z.id;
+              return (
+                <div
+                  key={z.id}
+                  className="p-5 rounded-[8px] bg-[#F0EDE8]/40 space-y-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm text-[#242424]">{z.name}</span>
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-[4px] bg-[#FAFAF8] shadow-card text-[#242424]">
+                      {z.floor}
+                    </span>
+                  </div>
 
-                <div className="aspect-[16/9] rounded-[6px] overflow-hidden relative bg-[#F0EDE8]">
-                  {z.floorMapUrl ? (
-                    <>
-                      <img src={z.floorMapUrl} alt={z.name} className="w-full h-full object-cover" />
-                      <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-[4px] bg-[#242424]/80 text-white text-[10px] font-mono backdrop-blur-sm">
-                        {z.floorMapWidth} × {z.floorMapHeight} px
+                  <div className="aspect-[16/9] rounded-[6px] overflow-hidden relative bg-[#F0EDE8]">
+                    {z.floorMapUrl ? (
+                      <>
+                        <img src={z.floorMapUrl} alt={z.name} className="w-full h-full object-contain bg-[#F0EDE8]" />
+                        <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-[4px] bg-[#242424]/80 text-white text-[10px] font-mono backdrop-blur-sm">
+                          {z.floorMapWidth} × {z.floorMapHeight} px
+                        </div>
+                      </>
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-[#8A8070]">
+                        No floor map uploaded (PNG/JPEG, max 10 MiB)
                       </div>
-                    </>
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-xs text-[#8A8070]">
-                      No floor map uploaded
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
 
-                <div className="flex items-center justify-between pt-1 text-xs">
-                  <span className="text-[#8A8070]">Building: {z.building}</span>
-                  <button className="text-[#242424] font-semibold hover:underline cursor-pointer">
-                    Upload new blueprint →
-                  </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                    <span className="text-[#8A8070]">Building: {z.building}</span>
+                    <button
+                      type="button"
+                      disabled={isUploading}
+                      onClick={() => triggerFloorMapUpload(z)}
+                      className="text-[#242424] font-semibold hover:underline cursor-pointer disabled:opacity-50"
+                    >
+                      {isUploading ? 'Uploading blueprint…' : z.floorMapUrl ? 'Replace blueprint →' : 'Upload blueprint →'}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-4 pt-2.5 border-t border-[#E5E0D8]/60 text-xs">
+                    {z.floorMapUrl && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setMappingZone(z)}
+                          className="text-[#D97757] font-bold hover:underline cursor-pointer mr-auto"
+                        >
+                          Map resources ({resources.filter((r) => r.zone?.id === z.id && r.mapPosition).length}/
+                          {resources.filter((r) => r.zone?.id === z.id).length})
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isUploading}
+                          onClick={() => handleDeleteFloorMap(z)}
+                          className="text-[#8A8070] font-semibold hover:text-[#242424] hover:underline cursor-pointer disabled:opacity-50"
+                        >
+                          Remove map
+                        </button>
+                      </>
+                    )}
+                    <button
+                      onClick={() => openEntityForm({ kind: 'zone', target: z })}
+                      className="text-[#242424] font-semibold hover:underline cursor-pointer"
+                    >
+                      Edit zone
+                    </button>
+                    <button
+                      onClick={() => handleDeleteZone(z)}
+                      className="text-[#E05252] font-semibold hover:underline cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center justify-end gap-4 pt-2.5 border-t border-[#E5E0D8]/60 text-xs">
-                  <button
-                    onClick={() => openEntityForm({ kind: 'zone', target: z })}
-                    className="text-[#242424] font-semibold hover:underline cursor-pointer"
-                  >
-                    Edit zone
-                  </button>
-                  <button
-                    onClick={() => handleDeleteZone(z)}
-                    className="text-[#E05252] font-semibold hover:underline cursor-pointer"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

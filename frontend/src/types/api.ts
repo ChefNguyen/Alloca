@@ -68,6 +68,41 @@ export interface MapPosition {
   height: number;
 }
 
+export type DailyMarkerAvailability =
+  | 'AVAILABLE'
+  | 'PARTIALLY_AVAILABLE'
+  | 'UNAVAILABLE'
+  | 'UNAVAILABLE_SUSPENDED';
+
+export interface ZoneMapAvailabilityMarker {
+  resourceId: string;
+  status: ResourceStatus;
+  mapPosition: MapPosition;
+  availability: DailyMarkerAvailability;
+}
+
+export interface ZoneMapDailyAvailability {
+  zoneId: string;
+  date: string;
+  timezone: 'Asia/Ho_Chi_Minh';
+  markers: ZoneMapAvailabilityMarker[];
+}
+
+export interface ZoneMapIntervalAvailabilityMarker {
+  resourceId: string;
+  status: ResourceStatus;
+  mapPosition: MapPosition;
+  available: boolean;
+}
+
+export interface ZoneMapIntervalAvailability {
+  zoneId: string;
+  timezone: 'Asia/Ho_Chi_Minh';
+  startTime: string;
+  endTime: string;
+  markers: ZoneMapIntervalAvailabilityMarker[];
+}
+
 export interface ResourceSchedule {
   id: string;
   dayOfWeek: DayOfWeek;
