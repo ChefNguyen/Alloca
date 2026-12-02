@@ -3,6 +3,8 @@ package com.alloca.resource.controller;
 import com.alloca.resource.dto.ZoneResponse;
 import com.alloca.resource.dto.ZoneWriteRequest;
 import com.alloca.resource.service.ZoneService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Zone endpoints; reads are open to any authenticated user, writes are ADMIN-only. Floor maps: FloorMapController. */
+@Tag(name = "Zones", description = "Buildings, floors, and zones containing bookable resources")
 @RestController
 @RequestMapping("/api/v1/zones")
 public class ZoneController {
@@ -31,6 +34,7 @@ public class ZoneController {
         this.zoneService = zoneService;
     }
 
+    @Operation(summary = "List zones", description = "Optionally filter by building and/or floor.")
     @GetMapping
     public List<ZoneResponse> list(
             @RequestParam(required = false) @Size(max = 100) String building,
@@ -38,11 +42,13 @@ public class ZoneController {
         return zoneService.list(building, floor);
     }
 
+    @Operation(summary = "Get zone by ID")
     @GetMapping("/{id}")
     public ZoneResponse get(@PathVariable UUID id) {
         return zoneService.get(id);
     }
 
+    @Operation(summary = "Create zone", description = "Requires ADMIN role.")
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<ZoneResponse> create(@Valid @RequestBody ZoneWriteRequest request) {
@@ -50,12 +56,14 @@ public class ZoneController {
         return ResponseEntity.created(URI.create("/api/v1/zones/" + created.id())).body(created);
     }
 
+    @Operation(summary = "Update zone", description = "Requires ADMIN role.")
     @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{id}")
     public ZoneResponse update(@PathVariable UUID id, @Valid @RequestBody ZoneWriteRequest request) {
         return zoneService.update(id, request);
     }
 
+    @Operation(summary = "Delete zone", description = "Requires ADMIN role.")
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
