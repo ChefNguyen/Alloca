@@ -71,4 +71,19 @@ public class Zone {
     public boolean hasFloorMap() {
         return floorMapUrl != null && floorMapWidth != null && floorMapHeight != null;
     }
+
+    public void updateFloorMap(String floorMapUrl, int floorMapWidth, int floorMapHeight) {
+        if (floorMapUrl == null || floorMapUrl.isBlank() || floorMapWidth <= 0 || floorMapHeight <= 0) {
+            throw new IllegalArgumentException("Floor map URL and positive image dimensions are required");
+        }
+        this.floorMapUrl = floorMapUrl;
+        this.floorMapWidth = floorMapWidth;
+        this.floorMapHeight = floorMapHeight;
+    }
+
+    public void clearFloorMap() {
+        this.floorMapUrl = null;
+        this.floorMapWidth = null;
+        this.floorMapHeight = null;
+    }
 }

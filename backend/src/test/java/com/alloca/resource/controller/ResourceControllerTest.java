@@ -28,6 +28,7 @@ import com.alloca.config.SecurityConfig;
 import com.alloca.resource.domain.ResourceStatus;
 import com.alloca.resource.domain.ResourceType;
 import com.alloca.common.dto.PageResponse;
+import com.alloca.resource.dto.MapPosition;
 import com.alloca.resource.dto.ResourceDetailResponse;
 import com.alloca.resource.dto.ResourceResponse;
 import com.alloca.resource.service.ResourceService;
@@ -158,6 +159,30 @@ class ResourceControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors[0].field").value("capacity"));
         verifyNoInteractions(resourceService);
+    }
+
+    @Test
+    void updateAcceptsValidMapPositionAndRejectsNegativeCoordinates() throws Exception {
+        UUID id = UUID.randomUUID();
+        MapPosition pos = new MapPosition(120, 80, 150, 90);
+        when(resourceService.update(org.mockito.ArgumentMatchers.eq(id), any())).thenReturn(
+                new ResourceDetailResponse(id, "Pod A", ResourceType.ROOM, 4, ResourceStatus.AVAILABLE, null,
+                        null, null, new BigDecimal("85.00"), pos, List.of()));
+
+        mvc.perform(patch("/api/v1/resources/{id}", id)
+                        .with(admin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mapPosition\":{\"x\":120,\"y\":80,\"width\":150,\"height\":90}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mapPosition.x").value(120))
+                .andExpect(jsonPath("$.mapPosition.width").value(150));
+
+        mvc.perform(patch("/api/v1/resources/{id}", id)
+                        .with(admin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mapPosition\":{\"x\":-1,\"y\":0,\"width\":10,\"height\":10}}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 
     @Test

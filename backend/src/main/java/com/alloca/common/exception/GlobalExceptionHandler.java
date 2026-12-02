@@ -10,6 +10,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import com.alloca.auth.exception.InvalidTokenException;
 import com.alloca.auth.exception.ExpiredTokenException;
 import org.springframework.web.bind.annotation.ExceptionHandler; 
@@ -114,6 +115,25 @@ public class GlobalExceptionHandler {
         HttpServletRequest request
     ){
         return validationError("Malformed request body or unknown/invalid field", null, request);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSize(
+        MaxUploadSizeExceededException ex,
+        HttpServletRequest request
+    ){
+        ErrorResponse error = new ErrorResponse(
+            Instant.now(),
+            HttpStatus.PAYLOAD_TOO_LARGE.value(),
+            ErrorCode.VALIDATION_ERROR.name(),
+            "Floor map image exceeds the maximum allowed size of 10 MiB",
+            request.getRequestURI(),
+            resolveCorrelationId(request),
+            null
+        );
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                            .contentType(PROBLEM_JSON)
+                            .body(error);
     }
 
     private ResponseEntity<ErrorResponse> validationError(

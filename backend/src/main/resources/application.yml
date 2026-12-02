@@ -28,6 +28,20 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 16MB
+
+app:
+  floor-map:
+    r2:
+      endpoint: ${R2_ENDPOINT:}
+      access-key-id: ${R2_ACCESS_KEY_ID:}
+      secret-access-key: ${R2_SECRET_ACCESS_KEY:}
+      bucket-name: ${R2_BUCKET_NAME:alloca-floor-maps}
+      public-base-url: ${R2_PUBLIC_BASE_URL:}
+    local-dir: ${FLOOR_MAP_LOCAL_DIR:}
 
 server:
   port: ${PORT:8080}
