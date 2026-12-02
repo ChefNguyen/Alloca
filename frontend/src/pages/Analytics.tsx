@@ -28,6 +28,7 @@ export const Analytics: React.FC = () => {
   const [trendPoints, setTrendPoints] = useState<BookingTrendPoint[]>([]);
   const [alerts, setAlerts] = useState<UtilizationAlert[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [exporting, setExporting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -123,6 +124,36 @@ export const Analytics: React.FC = () => {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to acknowledge alert';
       setActionError(msg);
+    }
+  };
+
+  // Export scoped utilization report as CSV (ALC-53; Phase 1 excludes PDF)
+  const handleExportCsv = async () => {
+    if (isManager && !user?.department) return;
+    setActionError(null);
+    setExporting(true);
+    try {
+      const todayStr = businessDate();
+      const fromStr = dateAfter(todayStr, reportPeriod === '7d' ? -7 : -30);
+      const { blob, filename } = await analyticsApi.exportUtilizationCsv({
+        from: fromStr,
+        to: todayStr,
+        departmentId: effectiveDeptId,
+        resourceId: selectedResourceId || undefined,
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to export CSV report';
+      setActionError(msg);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -260,13 +291,24 @@ export const Analytics: React.FC = () => {
           </div>
         </div>
 
-        <button
-          onClick={loadData}
-          disabled={loading}
-          className="px-3.5 py-1.5 rounded-[6px] bg-[#242424] text-white text-xs font-semibold hover:bg-black transition-colors disabled:opacity-50 cursor-pointer"
-        >
-          {loading ? 'Refreshing...' : 'Refresh Telemetry'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={loading || exporting || (isManager && !user?.department)}
+            className="px-3.5 py-1.5 rounded-[6px] bg-white border border-[#D5D0C8] text-[#242424] text-xs font-semibold hover:bg-[#F0EDE8] transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {exporting ? 'Exporting CSV...' : 'Export CSV'}
+          </button>
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={loading}
+            className="px-3.5 py-1.5 rounded-[6px] bg-[#242424] text-white text-xs font-semibold hover:bg-black transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {loading ? 'Refreshing...' : 'Refresh Telemetry'}
+          </button>
+        </div>
       </div>
 
       {/* Error Banners */}

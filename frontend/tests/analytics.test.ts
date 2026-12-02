@@ -125,3 +125,32 @@ test('analyticsApi handles 403 ACCESS_DENIED on scoped violations', async () => 
     }
   );
 });
+
+test('analyticsApi.exportUtilizationCsv requests CSV within scope and extracts filename', async () => {
+  saveSession({ accessToken: 'test-token', user: null });
+  let requestedUrl = '';
+
+  globalThis.fetch = async (url, init) => {
+    assert.equal(new Headers(init?.headers).get('Accept'), 'text/csv');
+    requestedUrl = String(url);
+    return new Response('Period From,Period To\n2026-10-05,2026-10-12\n', {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv;charset=UTF-8',
+        'Content-Disposition': 'attachment; filename="utilization-report-2026-10-05-to-2026-10-12.csv"',
+      },
+    });
+  };
+
+  const { blob, filename } = await analyticsApi.exportUtilizationCsv({
+    from: '2026-10-05',
+    to: '2026-10-12',
+    departmentId: 'dept-123',
+  });
+
+  const parsed = new URL(requestedUrl, 'http://localhost');
+  assert.equal(parsed.pathname, '/api/v1/reports/utilization/export');
+  assert.equal(parsed.searchParams.get('departmentId'), 'dept-123');
+  assert.equal(filename, 'utilization-report-2026-10-05-to-2026-10-12.csv');
+  assert.match(await blob.text(), /Period From,Period To/);
+});

@@ -1,4 +1,4 @@
-import { apiRequest } from '../lib/api.ts';
+import { apiRequest, apiRequestRaw } from '../lib/api.ts';
 import type {
   AlertStatus,
   BookingTrendReport,
@@ -67,4 +67,20 @@ export const analyticsApi = {
     apiRequest<UtilizationAlert>(`/api/v1/alerts/${alertId}/acknowledge`, {
       method: 'POST',
     }),
+
+  exportUtilizationCsv: async (query: UtilizationQuery): Promise<{ blob: Blob; filename: string }> => {
+    const params = new URLSearchParams();
+    params.set('from', query.from);
+    params.set('to', query.to);
+    if (query.resourceId) params.set('resourceId', query.resourceId);
+    if (query.departmentId) params.set('departmentId', query.departmentId);
+    const response = await apiRequestRaw(`/api/v1/reports/utilization/export?${params.toString()}`, {
+      headers: { Accept: 'text/csv' },
+    });
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    const filename = match?.[1] ?? `utilization-report-${query.from}-to-${query.to}.csv`;
+    const blob = await response.blob();
+    return { blob, filename };
+  },
 };

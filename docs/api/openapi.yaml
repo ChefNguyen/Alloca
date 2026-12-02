@@ -909,6 +909,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /reports/utilization/export:
+    get:
+      tags: [Analytics]
+      operationId: exportUtilizationReportCsv
+      summary: Xuất báo cáo utilization dạng CSV (ALC-53)
+      description: Xuất dữ liệu tỷ lệ sử dụng theo kỳ dưới dạng tệp CSV UTF-8; tuân thủ phạm vi quyền (Admin toàn hệ thống, Manager chỉ phòng ban sở hữu). PDF không nằm trong Phase 1.
+      x-roles: [MANAGER, ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/ReportFrom' }
+        - { $ref: '#/components/parameters/ReportTo' }
+        - name: resourceId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: departmentId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Tệp CSV báo cáo utilization
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /alerts/utilization:
     get:
       tags: [Alerts]

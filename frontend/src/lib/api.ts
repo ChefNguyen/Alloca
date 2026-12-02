@@ -31,19 +31,32 @@ export class ApiError extends Error {
 
 const PUBLIC_PATHS = ['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/logout'];
 
+const isBinaryOrFormBody = (body: BodyInit | null | undefined): boolean =>
+  (typeof FormData !== 'undefined' && body instanceof FormData) ||
+  (typeof Blob !== 'undefined' && body instanceof Blob) ||
+  body instanceof ArrayBuffer ||
+  ArrayBuffer.isView(body);
+
 const send = async (path: string, init: RequestInit, accessToken: string | null): Promise<Response> => {
   try {
+    const headers = new Headers(init.headers);
+    if (!headers.has('Accept')) {
+      headers.set('Accept', 'application/json');
+    }
+    if (init.body && !isBinaryOrFormBody(init.body) && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+    if (accessToken) {
+      headers.set('Authorization', `Bearer ${accessToken}`);
+    }
+    if (PUBLIC_PATHS.includes(path)) {
+      headers.set('X-Requested-With', 'Alloca');
+    }
     return await fetch(path, {
       ...init,
       credentials: 'include',
       cache: 'no-store',
-      headers: {
-        Accept: 'application/json',
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        ...init.headers,
-        ...(PUBLIC_PATHS.includes(path) ? { 'X-Requested-With': 'Alloca' } : {}),
-      },
+      headers,
     });
   } catch {
     throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Cannot reach the server. Is the backend running?' });
@@ -79,7 +92,7 @@ export const refreshAccessToken = (): Promise<string | null> => {
   return promise;
 };
 
-export const apiRequest = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+export const apiRequestRaw = async (path: string, init: RequestInit = {}): Promise<Response> => {
   const version = getSessionVersion();
   const token = PUBLIC_PATHS.includes(path) ? null : loadSession()?.accessToken ?? null;
   let response = await send(path, init, token);
@@ -96,13 +109,18 @@ export const apiRequest = async <T>(path: string, init: RequestInit = {}): Promi
     clearSession();
   }
 
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError(response.status, body ?? {});
+  }
+  return response;
+};
+
+export const apiRequest = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+  const response = await apiRequestRaw(path, init);
   if (response.status === 204) {
     return undefined as T;
   }
-
   const body = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new ApiError(response.status, body ?? {});
-  }
   return body as T;
 };

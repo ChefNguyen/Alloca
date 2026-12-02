@@ -533,4 +533,40 @@ class AnalyticsServiceTest {
                     assertThat(apiEx.getCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);
                 });
     }
+
+    @Test
+    @DisplayName("ALC-53: exportUtilizationCsv exports UTF-8 CSV with escaping and N/A for zero denominator")
+    void testExportUtilizationCsv_EscapingAndNullRate() {
+        LocalDate from = LocalDate.of(2026, 10, 5);
+        LocalDate to = LocalDate.of(2026, 10, 6);
+        testRoom.setName("=SUM(1,2), \"Room A\"");
+
+        when(resourceRepository.findAll(any(Specification.class))).thenReturn(List.of(testRoom));
+        when(resourceScheduleRepository.findByResourceIdIn(List.of(testRoom.getId()))).thenReturn(Collections.emptyList());
+        when(bookingRepository.findBookingsIntersectingPeriod(any(), any(), any(), any())).thenReturn(Collections.emptyList());
+
+        byte[] bytes = analyticsService.exportUtilizationCsv(adminPrincipal, from, to, null, null);
+        String csv = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+
+        assertThat(csv).startsWith("\uFEFFPeriod From,Period To,Timezone,Resource ID");
+        assertThat(csv).contains("'=SUM(1,2), \"\"Room A\"\"");
+        assertThat(csv).contains(",Engineering,");
+        assertThat(csv).contains(",0,0,N/A,85.00");
+    }
+
+    @Test
+    @DisplayName("ALC-53: Manager cannot export CSV for another department")
+    void testExportUtilizationCsv_ManagerCrossDepartmentForbidden() {
+        LocalDate from = LocalDate.of(2026, 10, 5);
+        LocalDate to = LocalDate.of(2026, 10, 12);
+
+        assertThatThrownBy(() -> analyticsService.exportUtilizationCsv(
+                otherManagerPrincipal, from, to, null, testDept.getId()))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
+                    assertThat(apiEx.getCode()).isEqualTo(ErrorCode.ACCESS_DENIED);
+                });
+    }
 }
