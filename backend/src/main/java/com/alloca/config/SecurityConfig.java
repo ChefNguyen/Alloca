@@ -71,6 +71,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         // Cookie-auth endpoints are protected against CSRF by CookieAuthCsrfFilter.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
+                        // Public read for local-dev fallback floor map images (R2 serves public URLs in production).
+                        .requestMatchers(HttpMethod.GET, "/api/v1/zones/*/floor-map/image/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/error").permitAll()
                         // All other routes require valid JWT

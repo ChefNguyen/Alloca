@@ -32,6 +32,7 @@ import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -135,6 +136,67 @@ public class AnalyticsService {
         }
 
         return new UtilizationReportResponse(from, to, metrics);
+    }
+
+    /**
+     * Exports scoped utilization metrics as UTF-8 CSV (with BOM for Excel compatibility).
+     * Reuses {@link #getUtilizationReport} so authorization scope and formulas match identically.
+     */
+    @Transactional(readOnly = true)
+    public byte[] exportUtilizationCsv(
+            UserPrincipal principal, LocalDate from, LocalDate to, UUID resourceId, UUID departmentId) {
+        UtilizationReportResponse report = getUtilizationReport(principal, from, to, resourceId, departmentId);
+        StringBuilder csv = new StringBuilder();
+        csv.append('\uFEFF');
+        csv.append("Period From,Period To,Timezone,Resource ID,Resource Name,Type,Department,Zone,Status,"
+                + "Operating Minutes,Scheduled Minutes,Utilization Rate (%),Threshold (%)\n");
+
+        for (UtilizationMetric metric : report.metrics()) {
+            ResourceResponse resource = metric.resource();
+            String departmentName = resource.department() != null ? resource.department().name() : "Shared";
+            String zoneName = resource.zone() != null
+                    ? resource.zone().building() + " / " + resource.zone().floor() + " / " + resource.zone().name()
+                    : "";
+            String rate = metric.utilizationPercent() != null
+                    ? String.format(java.util.Locale.ROOT, "%.2f", metric.utilizationPercent())
+                    : "N/A";
+            String threshold = resource.utilizationThreshold() != null
+                    ? resource.utilizationThreshold().toPlainString()
+                    : ResourceResponse.DEFAULT_UTILIZATION_THRESHOLD.toPlainString();
+
+            csv.append(csvCell(report.from().toString())).append(',')
+                    .append(csvCell(report.to().toString())).append(',')
+                    .append(csvCell(report.timezone())).append(',')
+                    .append(csvCell(resource.id().toString())).append(',')
+                    .append(csvCell(resource.name())).append(',')
+                    .append(csvCell(resource.type().name())).append(',')
+                    .append(csvCell(departmentName)).append(',')
+                    .append(csvCell(zoneName)).append(',')
+                    .append(csvCell(resource.status().name())).append(',')
+                    .append(metric.operatingMinutes()).append(',')
+                    .append(metric.scheduledMinutes()).append(',')
+                    .append(csvCell(rate)).append(',')
+                    .append(csvCell(threshold)).append('\n');
+        }
+        return csv.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String csvCell(String raw) {
+        String value = raw == null ? "" : raw;
+        if (!value.isEmpty()) {
+            char first = value.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+                value = "'" + value;
+            }
+        }
+        boolean needsQuotes = value.indexOf(',') >= 0
+                || value.indexOf('"') >= 0
+                || value.indexOf('\n') >= 0
+                || value.indexOf('\r') >= 0;
+        if (!needsQuotes) {
+            return value;
+        }
+        return '"' + value.replace("\"", "\"\"") + '"';
     }
 
     @Transactional(readOnly = true)

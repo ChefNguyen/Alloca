@@ -11,6 +11,9 @@ interface BookingModalProps {
   onClose: () => void;
   resources?: Resource[];
   initialResourceId?: string;
+  initialDate?: string;
+  initialStartTime?: string;
+  initialEndTime?: string;
   onBookingSuccess: (newBooking: Booking) => void;
 }
 export const BookingModal: React.FC<BookingModalProps> = props => {
@@ -20,7 +23,15 @@ export const BookingModal: React.FC<BookingModalProps> = props => {
 const inputClass = 'w-full h-11 px-3 rounded-md bg-[#F0EDE8] text-[#242424] text-sm border border-[#E5E0D8] focus:outline-none focus:ring-1 focus:ring-[#D97757] disabled:opacity-50';
 const message = (error: unknown) => error instanceof Error ? error.message : 'Could not reach the server.';
 
-const BookingForm: React.FC<BookingModalProps> = ({ onClose, resources, initialResourceId, onBookingSuccess }) => {
+const BookingForm: React.FC<BookingModalProps> = ({
+  onClose,
+  resources,
+  initialResourceId,
+  initialDate,
+  initialStartTime,
+  initialEndTime,
+  onBookingSuccess,
+}) => {
   const { user } = useAuth();
   const canDelegate = user?.role === 'ADMIN' || (user?.role === 'MANAGER' && !!user.department);
   const [options, setOptions] = useState<Resource[]>(resources ?? []);
@@ -33,9 +44,9 @@ const BookingForm: React.FC<BookingModalProps> = ({ onClose, resources, initialR
   const [catalogResult, setCatalogResult] = useState<{ key: string; error?: string } | null>(null);
   const resourcesLoading = !resources && catalogResult?.key !== catalogKey;
   const catalogError = catalogResult?.key === catalogKey ? catalogResult.error : null;
-  const [date, setDate] = useState(() => businessDate());
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
+  const [date, setDate] = useState(() => initialDate || businessDate());
+  const [start, setStart] = useState(() => initialStartTime || '');
+  const [end, setEnd] = useState(() => initialEndTime || '');
   const [purpose, setPurpose] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const [ownerQuery, setOwnerQuery] = useState('');

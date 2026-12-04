@@ -32,6 +32,9 @@ public interface ResourceRepository extends JpaRepository<Resource, UUID>, JpaSp
     /** Đếm số lượng tài nguyên ngăn chặn việc xóa zone; truyền trạng thái DELETED để bỏ qua các tài nguyên đã xóa mềm. */
     long countByZone_IdAndStatusNot(UUID zoneId, ResourceStatus status);
 
+    @EntityGraph(attributePaths = {"zone", "department"})
+    List<Resource> findByZone_IdAndStatusNot(UUID zoneId, ResourceStatus status);
+
     /** Đếm toàn bộ tài nguyên thuộc department, bao gồm cả tài nguyên đã xóa mềm (vì vẫn giữ khóa ngoại tới department). */
     long countByDepartment_Id(UUID departmentId);
 

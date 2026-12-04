@@ -9,6 +9,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -239,5 +241,35 @@ class AnalyticsControllerTest {
                         .with(admin())
                         .param("to", "2026-10-12"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("ALC-53: GET /api/v1/reports/utilization/export returns CSV attachment for Admin/Manager")
+    void testExportUtilizationCsv_Admin_Success() throws Exception {
+        LocalDate from = LocalDate.of(2026, 10, 5);
+        LocalDate to = LocalDate.of(2026, 10, 12);
+        byte[] csv = "Period From,Period To\n2026-10-05,2026-10-12\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        when(service.exportUtilizationCsv(any(), eq(from), eq(to), any(), any())).thenReturn(csv);
+
+        mvc.perform(get("/api/v1/reports/utilization/export")
+                        .with(admin())
+                        .param("from", "2026-10-05")
+                        .param("to", "2026-10-12"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/csv"))
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("utilization-report-2026-10-05-to-2026-10-12.csv")))
+                .andExpect(content().bytes(csv));
+    }
+
+    @Test
+    @DisplayName("ALC-53: GET /api/v1/analytics/utilization/export forbids Employee with 403")
+    void testExportUtilizationCsv_Employee_Forbidden() throws Exception {
+        mvc.perform(get("/api/v1/analytics/utilization/export")
+                        .with(employee())
+                        .param("from", "2026-10-05")
+                        .param("to", "2026-10-12"))
+                .andExpect(status().isForbidden());
     }
 }

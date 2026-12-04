@@ -16,6 +16,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -52,6 +55,27 @@ public class AnalyticsController {
         UtilizationReportResponse report =
                 analyticsService.getUtilizationReport(principal, from, to, resourceId, departmentId);
         return ResponseEntity.ok(report);
+    }
+
+    @Operation(
+            summary = "Export resource utilization report as CSV",
+            description = "Requires MANAGER or ADMIN role. MANAGER is scoped to their department.")
+    @GetMapping(
+            value = {"/analytics/utilization/export", "/reports/utilization/export"},
+            produces = "text/csv;charset=UTF-8")
+    @PreAuthorize("hasAnyRole('MANAGER', 'ADMIN')")
+    public ResponseEntity<byte[]> exportUtilizationCsv(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam("from") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam("to") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(name = "resourceId", required = false) UUID resourceId,
+            @RequestParam(name = "departmentId", required = false) UUID departmentId) {
+        byte[] csvBytes = analyticsService.exportUtilizationCsv(principal, from, to, resourceId, departmentId);
+        String filename = "utilization-report-" + from + "-to-" + to + ".csv";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("text/csv;charset=UTF-8"));
+        headers.setContentDisposition(ContentDisposition.attachment().filename(filename).build());
+        return ResponseEntity.ok().headers(headers).body(csvBytes);
     }
 
     @Operation(summary = "Get booking trends", description = "Requires MANAGER or ADMIN role.")
