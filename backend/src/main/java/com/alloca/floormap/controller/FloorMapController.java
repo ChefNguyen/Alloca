@@ -7,6 +7,9 @@ import com.alloca.floormap.dto.ZoneMapIntervalAvailabilityResponse;
 import com.alloca.floormap.service.FloorMapService;
 import com.alloca.floormap.service.FloorMapStorage;
 import com.alloca.resource.dto.ZoneResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,6 +34,7 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * HTTP boundary for floor-map upload, removal, marker availability, and dev image serving.
  */
+@Tag(name = "Floor Maps", description = "Floor map upload, removal, and two-stage marker availability")
 @RestController
 @RequestMapping("/api/v1/zones")
 public class FloorMapController {
@@ -41,6 +45,9 @@ public class FloorMapController {
         this.floorMapService = floorMapService;
     }
 
+    @Operation(
+            summary = "Upload or replace zone floor map (multipart)",
+            description = "Requires ADMIN role. Accepts validated PNG/JPEG up to 10 MiB.")
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping(value = "/{zoneId}/floor-map", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ZoneResponse uploadFloorMapMultipart(
@@ -53,6 +60,9 @@ public class FloorMapController {
         }
     }
 
+    @Operation(
+            summary = "Upload or replace zone floor map (binary)",
+            description = "Requires ADMIN role. Accepts raw image/png or image/jpeg up to 10 MiB.")
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping(value = "/{zoneId}/floor-map", consumes = {MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE})
     public ZoneResponse uploadFloorMapBinary(
@@ -61,6 +71,9 @@ public class FloorMapController {
         return floorMapService.uploadFloorMap(zoneId, bytes);
     }
 
+    @Operation(
+            summary = "Delete zone floor map",
+            description = "Requires ADMIN role. Removes the floor map and clears marker positions in the zone.")
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{zoneId}/floor-map")
     public ResponseEntity<Void> deleteFloorMap(@PathVariable UUID zoneId) {
@@ -68,6 +81,9 @@ public class FloorMapController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(
+            summary = "Get daily map marker availability",
+            description = "Requires EMPLOYEE, MANAGER, or ADMIN role. Stage 1 day-level marker overview in Asia/Ho_Chi_Minh.")
     @PreAuthorize("hasAnyRole('EMPLOYEE', 'MANAGER', 'ADMIN')")
     @GetMapping("/{zoneId}/map-availability")
     public ZoneMapDailyAvailabilityResponse getDailyAvailability(
@@ -76,6 +92,9 @@ public class FloorMapController {
         return floorMapService.getDailyAvailability(zoneId, date);
     }
 
+    @Operation(
+            summary = "Check interval map marker availability",
+            description = "Requires EMPLOYEE, MANAGER, or ADMIN role. Stage 2 binary availability check for a 30-minute aligned window.")
     @PreAuthorize("hasAnyRole('EMPLOYEE', 'MANAGER', 'ADMIN')")
     @GetMapping("/{zoneId}/map-availability/check")
     public ZoneMapIntervalAvailabilityResponse checkIntervalAvailability(
@@ -85,6 +104,10 @@ public class FloorMapController {
         return floorMapService.checkIntervalAvailability(zoneId, startTime, endTime);
     }
 
+    @Operation(
+            summary = "Serve locally stored floor map image (dev fallback)",
+            description = "Public endpoint used only when R2 object storage is not configured in local development.")
+    @SecurityRequirements
     @GetMapping("/{zoneId}/floor-map/image/{filename}")
     public ResponseEntity<byte[]> getLocalFloorMapImage(
             @PathVariable UUID zoneId,

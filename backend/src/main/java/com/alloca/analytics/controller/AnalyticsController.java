@@ -57,6 +57,9 @@ public class AnalyticsController {
         return ResponseEntity.ok(report);
     }
 
+    @Operation(
+            summary = "Export resource utilization report as CSV",
+            description = "Requires MANAGER or ADMIN role. MANAGER is scoped to their department.")
     @GetMapping(
             value = {"/analytics/utilization/export", "/reports/utilization/export"},
             produces = "text/csv;charset=UTF-8")
