@@ -17,8 +17,6 @@ interface AuthContextType {
   logout: () => void;
   updateProfile: (changes: Pick<User, 'fullName' | 'email'>) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
-  unreadCount: number;
-  setUnreadCount: React.Dispatch<React.SetStateAction<number>>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -28,7 +26,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const user = session?.user ?? null;
   const [initializing, setInitializing] = useState(true);
   const [sessionError, setSessionError] = useState<'restore' | 'logout' | null>(null);
-  const [unreadCount, setUnreadCount] = useState(2);
 
   const login = useCallback(async (username: string, password: string) => {
     await loginRequest(username, password);
@@ -78,7 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <AuthContext.Provider value={{ user, role: user?.role ?? 'EMPLOYEE', isAuthenticated: !!user,
-      login, logout, updateProfile, changePassword, unreadCount, setUnreadCount }}>
+      login, logout, updateProfile, changePassword }}>
       {children}
     </AuthContext.Provider>
   );

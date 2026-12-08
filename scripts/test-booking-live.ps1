@@ -43,7 +43,8 @@ try {
     $smokeSql = @'
 create extension if not exists pgcrypto;
 insert into users(id,username,email,password_hash,full_name,role) values
-('00000000-0000-0000-0000-000000000101','booking-smoke-owner','smoke@example.invalid',crypt('Only-Smoke-123!',gen_salt('bf',12)),'Smoke Owner','EMPLOYEE');
+('00000000-0000-0000-0000-000000000101','booking-smoke-owner','smoke@example.invalid',crypt('Only-Smoke-123!',gen_salt('bf',12)),'Smoke Owner','EMPLOYEE'),
+('00000000-0000-0000-0000-000000000102','booking-smoke-admin','smoke-admin@example.invalid',crypt('Only-Smoke-123!',gen_salt('bf',12)),'Smoke Admin','ADMIN');
 insert into zones(id,name,floor,building) values ('00000000-0000-0000-0000-000000000201','Smoke zone','1','Test');
 insert into resources(id,name,type,capacity,status,zone_id) values ('00000000-0000-0000-0000-000000000301','Live smoke room','ROOM',4,'AVAILABLE','00000000-0000-0000-0000-000000000201');
 insert into resource_schedules(id,resource_id,day_of_week,start_time,end_time)

@@ -75,7 +75,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // 5. Nạp danh tính vào SecurityContext
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
-            filterChain.doFilter(request, response);
         } catch (Exception ex) {
             log.warn("JWT authentication failed: {}", ex.getMessage());
             // Xóa ngữ cảnh bảo mật nếu có lỗi
@@ -86,6 +85,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     response,
                     new BadCredentialsException(ex.getMessage(), ex)
             );
+            return;
         }
+        filterChain.doFilter(request, response);
     }
 }

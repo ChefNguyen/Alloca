@@ -3,6 +3,7 @@ import { login } from '../src/services/authApi.ts';
 import { loadSession } from '../src/lib/authStorage.ts';
 import { businessDate, dateAfter } from '../src/lib/bookingTime.ts';
 import { createBooking, listBookings, getBooking, getBookingHistory, getAvailability, cancelBooking, searchBookingResources } from '../src/services/bookingApi.ts';
+import { notificationApi } from '../src/services/notificationApi.ts';
 
 // Run only through scripts/test-booking-live.ps1, which owns the isolated database/server.
 const base = process.env.ALLOCA_SMOKE_BASE_URL;
@@ -25,6 +26,12 @@ const saved = await createBooking({ resourceId, startTime: slot.startTime, endTi
 assert.equal(saved.status, 'CONFIRMED');
 assert.equal(saved.user.id, ownerId);
 assert.equal(saved.createdBy.id, ownerId);
+const confirmation = await notificationApi.list(0, false);
+assert.equal(confirmation.page.totalElements, 1);
+assert.equal(confirmation.items[0].type, 'BOOKING_CONFIRMED');
+assert.equal((await notificationApi.markRead(confirmation.items[0].id)).isRead, true);
+assert.equal((await notificationApi.list(0, false)).page.totalElements, 0);
+await assert.rejects(notificationApi.getSettings(), (error: any) => error.status === 403);
 const listed = await listBookings({ userId: ownerId, size: 10 });
 assert.equal(listed.page.totalElements, 1);
 assert.equal(listed.items[0].id, saved.id);
@@ -41,4 +48,14 @@ const cancelled = await listBookings({ userId: ownerId, status: 'CANCELLED' });
 assert.equal(cancelled.page.totalElements, 1);
 const availableAgain = await getAvailability(resourceId, free.date);
 assert.ok(availableAgain.availableSlots.some(value => value.startTime === slot.startTime));
-console.log('PASS: real frontend modules -> HTTP/JWT -> PostgreSQL: login, resources, availability, create, list, detail, cancel, history, slot release.');
+const cancellation = await notificationApi.list(0, false);
+assert.equal(cancellation.page.totalElements, 1);
+assert.equal(cancellation.items[0].type, 'BOOKING_CANCELLED');
+assert.match(cancellation.items[0].message, /Live smoke finished/);
+await notificationApi.markAllRead();
+assert.equal((await notificationApi.list(0, false)).page.totalElements, 0);
+await login('booking-smoke-admin', 'Only-Smoke-123!');
+assert.equal((await notificationApi.getSettings()).reminderMinutesBefore, 15);
+assert.equal((await notificationApi.updateSettings(30)).reminderMinutesBefore, 30);
+assert.equal((await notificationApi.getSettings()).reminderMinutesBefore, 30);
+console.log('PASS: frontend modules -> isolated HTTP/JWT/PostgreSQL: booking, notifications, read/read-all, settings and scope.');

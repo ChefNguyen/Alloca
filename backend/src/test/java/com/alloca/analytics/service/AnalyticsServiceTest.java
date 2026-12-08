@@ -81,8 +81,13 @@ class AnalyticsServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private AlertEvaluationWorker alertEvaluationWorker;
+
     @InjectMocks
     private AnalyticsService analyticsService;
+
+    private AlertEvaluationWorker worker;
 
     private Resource testRoom;
     private Zone testZone;
@@ -94,6 +99,8 @@ class AnalyticsServiceTest {
 
     @BeforeEach
     void setUp() {
+        worker = new AlertEvaluationWorker(resourceRepository, resourceScheduleRepository,
+                bookingRepository, alertRepository, userRepository, notificationService);
         UUID deptId = UUID.randomUUID();
         testDept = new Department(deptId, "Engineering");
         testZone = new Zone(UUID.randomUUID(), "Main Tower", "3", "Floor 3 West");
@@ -212,7 +219,7 @@ class AnalyticsServiceTest {
         ResourceSchedule schedule = new ResourceSchedule(
                 UUID.randomUUID(), testRoom.getId(), DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(18, 0));
 
-        when(resourceRepository.findAll()).thenReturn(List.of(testRoom));
+        when(resourceRepository.findByIdForUpdate(testRoom.getId())).thenReturn(Optional.of(testRoom));
         when(resourceScheduleRepository.findByResourceIdIn(List.of(testRoom.getId()))).thenReturn(List.of(schedule));
         when(alertRepository.findByResourceIdAndAlertTypeAndStatusIn(
                 eq(testRoom.getId()), eq("HIGH_UTILIZATION"), any()))
@@ -227,7 +234,7 @@ class AnalyticsServiceTest {
                 eq(List.of(testRoom.getId())), any(), any(Instant.class), any(Instant.class)))
                 .thenReturn(List.of(bNoAlert));
 
-        analyticsService.evaluateDailyUtilizationAlerts(evalDate, now);
+        worker.evaluate(testRoom.getId(), evalDate, now);
 
         verify(alertRepository, never()).save(any());
         verify(notificationService, never()).dispatchUtilizationAlert(any(), any(), any(), any(), any());
@@ -245,7 +252,7 @@ class AnalyticsServiceTest {
         when(userRepository.findByDepartment_IdAndRoleAndIsActiveTrue(testDept.getId(), Role.MANAGER))
                 .thenReturn(List.of(managerUser));
 
-        analyticsService.evaluateDailyUtilizationAlerts(evalDate, now);
+        worker.evaluate(testRoom.getId(), evalDate, now);
 
         ArgumentCaptor<Alert> alertCaptor = ArgumentCaptor.forClass(Alert.class);
         verify(alertRepository).save(alertCaptor.capture());
@@ -274,7 +281,7 @@ class AnalyticsServiceTest {
         ResourceSchedule schedule = new ResourceSchedule(
                 UUID.randomUUID(), sharedRoom.getId(), DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(18, 0));
 
-        when(resourceRepository.findAll()).thenReturn(List.of(sharedRoom));
+        when(resourceRepository.findByIdForUpdate(sharedRoom.getId())).thenReturn(Optional.of(sharedRoom));
         when(resourceScheduleRepository.findByResourceIdIn(List.of(sharedRoom.getId()))).thenReturn(List.of(schedule));
         when(alertRepository.findByResourceIdAndAlertTypeAndStatusIn(
                 eq(sharedRoom.getId()), eq("HIGH_UTILIZATION"), any()))
@@ -292,7 +299,7 @@ class AnalyticsServiceTest {
                 UUID.randomUUID(), "adm", "adm@alloca.test", "hash", "Admin User", Role.ADMIN, null);
         when(userRepository.findByRoleAndIsActiveTrue(Role.ADMIN)).thenReturn(List.of(adminUser));
 
-        analyticsService.evaluateDailyUtilizationAlerts(evalDate, now);
+        worker.evaluate(sharedRoom.getId(), evalDate, now);
 
         verify(notificationService).dispatchUtilizationAlert(
                 any(), eq(adminUser.getId()), eq("Shared Hall"), eq(new BigDecimal("100.00")), eq(now));
@@ -308,7 +315,7 @@ class AnalyticsServiceTest {
         ResourceSchedule schedule = new ResourceSchedule(
                 UUID.randomUUID(), testRoom.getId(), DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(18, 0));
 
-        when(resourceRepository.findAll()).thenReturn(List.of(testRoom));
+        when(resourceRepository.findByIdForUpdate(testRoom.getId())).thenReturn(Optional.of(testRoom));
         when(resourceScheduleRepository.findByResourceIdIn(List.of(testRoom.getId()))).thenReturn(List.of(schedule));
 
         Alert activeAlert = new Alert(
@@ -326,7 +333,7 @@ class AnalyticsServiceTest {
                 eq(List.of(testRoom.getId())), any(), any(Instant.class), any(Instant.class)))
                 .thenReturn(List.of(bStillBreached));
 
-        analyticsService.evaluateDailyUtilizationAlerts(evalDate, now);
+        worker.evaluate(testRoom.getId(), evalDate, now);
 
         assertThat(activeAlert.getActualPercent()).isEqualTo(new BigDecimal("91.67"));
         assertThat(activeAlert.getBookedMinutes()).isEqualTo(495);
@@ -339,7 +346,7 @@ class AnalyticsServiceTest {
                 eq(List.of(testRoom.getId())), any(), any(Instant.class), any(Instant.class)))
                 .thenReturn(List.of(bNormalized));
 
-        analyticsService.evaluateDailyUtilizationAlerts(evalDate, now);
+        worker.evaluate(testRoom.getId(), evalDate, now);
 
         assertThat(activeAlert.getStatus()).isEqualTo(AlertStatus.RESOLVED);
         assertThat(activeAlert.getResolutionReason()).isEqualTo("RATE_NORMALIZED");
@@ -353,7 +360,7 @@ class AnalyticsServiceTest {
                 eq(testRoom.getId()), eq("HIGH_UTILIZATION"), any()))
                 .thenReturn(Optional.of(anotherActiveAlert));
 
-        analyticsService.evaluateDailyUtilizationAlerts(evalDate, now);
+        worker.evaluate(testRoom.getId(), evalDate, now);
 
         assertThat(anotherActiveAlert.getStatus()).isEqualTo(AlertStatus.RESOLVED);
         assertThat(anotherActiveAlert.getResolutionReason()).isEqualTo("RESOURCE_UNAVAILABLE");
@@ -367,6 +374,8 @@ class AnalyticsServiceTest {
                 alertId, testRoom, LocalDate.now(ZONE).minusDays(7), LocalDate.now(ZONE),
                 "DEDUP-ACK", new BigDecimal("85.00"), new BigDecimal("90.00"), 486, 540, Instant.now());
 
+        when(alertRepository.findResourceIdById(alertId)).thenReturn(Optional.of(testRoom.getId()));
+        when(resourceRepository.findByIdForUpdate(testRoom.getId())).thenReturn(Optional.of(testRoom));
         when(alertRepository.findWithRelationsById(alertId)).thenReturn(Optional.of(alert));
 
         User managerUser = new User(
@@ -395,6 +404,8 @@ class AnalyticsServiceTest {
                 alertId, testRoom, LocalDate.now(ZONE).minusDays(7), LocalDate.now(ZONE),
                 "DEDUP-OTHER", new BigDecimal("85.00"), new BigDecimal("90.00"), 486, 540, Instant.now());
 
+        when(alertRepository.findResourceIdById(alertId)).thenReturn(Optional.of(testRoom.getId()));
+        when(resourceRepository.findByIdForUpdate(testRoom.getId())).thenReturn(Optional.of(testRoom));
         when(alertRepository.findWithRelationsById(alertId)).thenReturn(Optional.of(alert));
 
         assertThatThrownBy(() -> analyticsService.acknowledgeAlert(otherManagerPrincipal, alertId))

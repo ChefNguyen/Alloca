@@ -136,6 +136,19 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
+    void downstreamAccessDeniedIsNotConvertedToUnauthorized() throws Exception {
+        String token = "valid-token";
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(jwtService.parseAndValidateAccessToken(token)).thenReturn(new JWTClaimsSet.Builder().subject(userId.toString()).build());
+        when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+        doThrow(new org.springframework.security.access.AccessDeniedException("Forbidden"))
+                .when(filterChain).doFilter(request, response);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> filter.doFilterInternal(request, response, filterChain))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verifyNoInteractions(authenticationEntryPoint);
+    }
+
+    @Test
     @DisplayName("BR-AUTH-01: Deactivated user -> rejected via AuthenticationEntryPoint")
     void doFilter_DeactivatedUser_CallsEntryPoint() throws Exception {
         String token = "valid-token-deactivated-user";

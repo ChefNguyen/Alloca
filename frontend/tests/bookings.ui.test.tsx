@@ -116,6 +116,32 @@ describe('My Bookings with real asynchronous API commands', () => {
 });
 
 describe('Booking form API integration', () => {
+
+  it('shows loading indicators without adding rows to the form', async () => {
+    state.user = { ...owner, role: 'MANAGER', department: { id: 'A' } };
+    renderForm({ resources: undefined, initialResourceId: undefined });
+    for (const label of ['Loading resources…', 'Loading people…']) {
+      const indicator = screen.getByText(label);
+      expect(indicator.getAttribute('role')).toBe('status');
+      expect(indicator.classList.contains('absolute')).toBe(true);
+    }
+    await screen.findByRole('option', { name: /Real room/ });
+    await screen.findByRole('option', { name: 'colleague' });
+    expect(screen.queryByText('Loading resources…')).toBeNull();
+    expect(screen.queryByText('Loading people…')).toBeNull();
+  });
+
+  it('displays UTC availability as Vietnam time while submitting UTC values', async () => {
+    const { onSuccess } = renderForm();
+    await chooseTime();
+    expect(slot('09:00')).toContain('T02:00:00.000Z');
+    expect((screen.getByLabelText('Start time') as HTMLSelectElement).selectedOptions[0].textContent).toBe('09:00');
+    expect((screen.getByLabelText('End time') as HTMLSelectElement).selectedOptions[0].textContent).toBe('10:00');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(api.createBooking).toHaveBeenCalledWith(expect.objectContaining({ startTime: slot('09:00'), endTime: slot('10:00') }));
+  });
+
   it('creates a persisted reservation with UTC timestamps and no fabricated owner/creator', async () => {
     const { onSuccess } = renderForm(); await chooseTime();
     fireEvent.change(screen.getByLabelText('Purpose'), { target: { value: 'Planning' } });
@@ -145,6 +171,18 @@ describe('Booking form API integration', () => {
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith(expect.objectContaining({ userId: 'delegate' })));
   });
 
+  it('shows availability loading without adding a row to the form', async () => {
+    let resolveAvailability!: (value: any) => void;
+    vi.mocked(api.getAvailability).mockImplementation(() => new Promise(resolve => { resolveAvailability = resolve; }));
+    renderForm();
+    const indicator = screen.getByText('Loading availability…');
+    expect(indicator.getAttribute('role')).toBe('status');
+    expect(indicator.classList.contains('absolute')).toBe(true);
+    resolveAvailability(availability);
+    await waitFor(() => expect(screen.queryByText('Loading availability…')).toBeNull());
+    expect(within(screen.getByLabelText('Start time')).getByRole('option', { name: '09:00' })).toBeTruthy();
+  });
+
   it('does not let an old availability response replace a newer date selection', async () => {
     let resolveOld!: (value: any) => void;
     vi.mocked(api.getAvailability).mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
@@ -164,15 +202,15 @@ describe('Booking form API integration', () => {
     expect(api.createBooking).not.toHaveBeenCalled();
   });
 
-  it('prevents selecting stale picker results while a new search is loading', async () => {
+  it('uses the Resource and Book for pickers without separate search fields', async () => {
     state.user = { ...owner, role: 'ADMIN' };
     renderForm({ resources: undefined, initialResourceId: undefined });
     await screen.findByRole('option', { name: /Real room/ });
     await screen.findByRole('option', { name: 'colleague' });
-    fireEvent.change(screen.getByLabelText('Find resource'), { target: { value: 'New search' } });
-    fireEvent.change(screen.getByLabelText('Find a person'), { target: { value: 'Another person' } });
-    expect((screen.getByLabelText('Resource') as HTMLSelectElement).disabled).toBe(true);
-    expect((screen.getByLabelText('Book for') as HTMLSelectElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Confirm reservation' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByLabelText('Find resource')).toBeNull();
+    expect(screen.queryByLabelText('Find a person')).toBeNull();
+    expect(api.searchBookingResources).toHaveBeenCalledWith('', 0);
+    expect((screen.getByLabelText('Book for') as HTMLSelectElement).disabled).toBe(false);
+    expect(api.searchBookingOwners).toHaveBeenCalledWith('', 0);
   });
 });

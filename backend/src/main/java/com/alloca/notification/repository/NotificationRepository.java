@@ -10,7 +10,19 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-public interface NotificationRepository extends JpaRepository<Notification, UUID> {
+public interface NotificationRepository extends JpaRepository<Notification, UUID>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<Notification> {
+
+    java.util.Optional<Notification> findByIdAndUserId(UUID id, UUID userId);
+
+    boolean existsByDedupKey(String dedupKey);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Notification n set n.read = true, n.readAt = :now where n.id = :id and n.userId = :userId and n.read = false")
+    int markRead(@Param("id") UUID id, @Param("userId") UUID userId, @Param("now") Instant now);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Notification n set n.read = true, n.readAt = :now where n.userId = :userId and n.read = false")
+    int markAllRead(@Param("userId") UUID userId, @Param("now") Instant now);
 
     /**
      * A booking event has at most one notification per recipient, even on retry.

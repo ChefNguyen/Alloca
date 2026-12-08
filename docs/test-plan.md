@@ -57,7 +57,12 @@ Version1.1 — 2026-10-11. Đây là kế hoạch kiểm thử, **chưa phải k
 | TC-NOTIF-02 | AD hủy booking MA tạo cho A1; owner=creator variant | A1 và MA mỗi người một cancellation; variant một recipient, không trùng |
 | TC-NOTIF-03 | A1 list/read notification MA bằng ID | Không truy cập/mark-read được; mark-read của A1 idempotent |
 | TC-NOTIF-04 | Admin đổi reminder lead; nonadmin đổi; lead0/1441; booking đã nhắc | Chỉ Admin; invalid400; lead mới chỉ ảnh hưởng chưa nhắc; đã nhắc không gửi lại |
-| TC-NOTIF-05 | Email API timeout/retry | Booking/in-app vẫn thành công; không giữ resource lock khi gọi email; không log secrets |
+| TC-NOTIF-05 | Email API timeout/retry (ALC-47, ngoài delivery này) | Booking/in-app vẫn thành công; không giữ resource lock khi gọi email; không log secrets |
+| TC-NOTIF-06 | Read/read-all lặp lại, legacy read không có timestamp, user khác ID | Read timestamp đầu không đổi, legacy vẫn null, user khác 404 và không đổi DB |
+| TC-NOTIF-07 | Concurrent reminder worker, cancellation/rollback và retry | Một event/recipient, marker/event atomic, cancellation thắng thì không reminder |
+| TC-NOTIF-08 | Cùng alert chạy song song; hồi phục rồi vượt lại trong cùng kỳ | Một active episode/notification mỗi recipient; sau recovery tạo episode mới |
+
+Các ID trong bảng này khác checklist lịch sử tại `specs/notifications-and-jobs.md`; đối chiếu theo hành vi, không dùng cùng mã làm bằng chứng cho case khác.
 
 ## 6. Catch-up — FR-JOB-01/02, FR-BOOK-06; ALC-44/50 và local job tasks
 
