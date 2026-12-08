@@ -60,7 +60,8 @@ public class AlertEvaluationWorker {
                 .setScale(2, RoundingMode.HALF_UP);
         BigDecimal threshold = resource.getUtilizationThreshold() != null
                 ? resource.getUtilizationThreshold() : ResourceResponse.DEFAULT_UTILIZATION_THRESHOLD;
-        if (percent.compareTo(threshold) <= 0) {
+        if (BigDecimal.valueOf(booked).multiply(BigDecimal.valueOf(100))
+                .compareTo(threshold.multiply(BigDecimal.valueOf(available))) <= 0) {
             active.ifPresent(alert -> alert.resolve("RATE_NORMALIZED", now));
             return;
         }
