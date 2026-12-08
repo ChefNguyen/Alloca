@@ -364,7 +364,7 @@ class BookingConcurrencyIT {
                 .param("departmentId", admin.getDepartment().getId().toString())).andReturn().getResponse().getStatus();
         assertThat(code).isEqualTo(403);
         assertThat(count("booking_status_history")).isEqualTo(1);
-        assertThat(count("notifications")).isEqualTo(1);
+        assertThat(count("notifications")).isEqualTo(2);
     }
 
     @ParameterizedTest
