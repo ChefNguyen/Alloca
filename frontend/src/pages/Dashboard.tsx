@@ -1,38 +1,260 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { mockResources } from '@/mock/data';
-import { Booking, Resource } from '@/types/api';
+import type { Booking, BookingTrendPoint, Resource, ResourceType } from '@/types/api';
+import { listResources } from '@/services/resourceApi';
+import { listBookings } from '@/services/bookingApi';
+import { analyticsApi } from '@/services/analyticsApi';
+import { BookingModal } from '@/components/booking/BookingModal';
+import { businessDate, businessTime, dateAfter } from '@/lib/bookingTime';
 
 export const Dashboard: React.FC = () => {
-  const { onOpenBookingModal } = useOutletContext<{
-    bookings: Booking[];
+  const { onOpenBookingModal, bookingRevision = 0 } = useOutletContext<{
+    bookingRevision?: number;
     onOpenBookingModal: () => void;
   }>();
 
-  const [selectedSpaceId, setSelectedSpaceId] = useState<string>('res-301');
-  const [selectedDuration, setSelectedDuration] = useState<string>('1h');
-  const [quickDate, setQuickDate] = useState<string>('Today');
-  const [quickTime, setQuickTime] = useState<string>('14:00');
+  // State: Resources
+  const [resources, setResources] = useState<Resource[]>([]);
+  const [totalResourcesCount, setTotalResourcesCount] = useState<number>(0);
+  const [loadingResources, setLoadingResources] = useState<boolean>(true);
+  const [resourceError, setResourceError] = useState<string | null>(null);
+
+  // State: Selection & Filter
+  const [selectedSpaceId, setSelectedSpaceId] = useState<string>('');
   const [filterType, setFilterType] = useState<string>('ALL');
 
-  const selectedSpace =
-    mockResources.find((r) => r.id === selectedSpaceId) || mockResources[0];
+  // State: Quick Reservation Form
+  const [quickDate, setQuickDate] = useState<string>(() => businessDate());
+  const [quickTime, setQuickTime] = useState<string>('14:00');
+  const [selectedDuration, setSelectedDuration] = useState<string>('1h');
 
-  const filteredResources = mockResources.filter((r) => {
-    if (filterType === 'ALL') return true;
-    if (filterType === 'POD') {
-      return (
-        r.name.toLowerCase().includes('pod') ||
-        r.name.toLowerCase().includes('booth')
-      );
+  // State: Live Bookings & Telemetry
+  const [todayBookings, setTodayBookings] = useState<Booking[]>([]);
+  const [currentTime, setCurrentTime] = useState<Date>(() => new Date());
+
+  // State: Analytics
+  const [utilizationPercent, setUtilizationPercent] = useState<number>(0);
+  const [trendPoints, setTrendPoints] = useState<BookingTrendPoint[]>([]);
+
+  // State: Local Booking Modal for preselected space
+  const [isLocalModalOpen, setIsLocalModalOpen] = useState<boolean>(false);
+  const [modalSpaceId, setModalSpaceId] = useState<string>('');
+
+  // Clock tick every 30s
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 1. Fetch Resources
+  const fetchResources = useCallback(async () => {
+    try {
+      setLoadingResources(true);
+      setResourceError(null);
+      const result = await listResources({ size: 100, sort: 'name,asc' });
+      setResources(result.items);
+      setTotalResourcesCount(result.page?.totalElements || result.items.length);
+      setSelectedSpaceId((prev) => prev || result.items[0]?.id || '');
+    } catch {
+      setResourceError('Could not load workspaces. Please check connection.');
+    } finally {
+      setLoadingResources(false);
     }
-    return r.type === filterType;
-  });
+  }, []);
 
-  const handleBookNow = (r: Resource, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setSelectedSpaceId(r.id);
-    onOpenBookingModal();
+  useEffect(() => {
+    fetchResources();
+  }, [fetchResources, bookingRevision]);
+
+  // Keep selectedSpace valid if resources change
+  const selectedSpace = useMemo(() => {
+    return resources.find((r) => r.id === selectedSpaceId) || resources[0] || null;
+  }, [resources, selectedSpaceId]);
+
+  // 2. Fetch Today's Bookings for Telemetry & Live Occupancy
+  useEffect(() => {
+    let active = true;
+    const today = businessDate();
+    const tomorrow = dateAfter(today, 1);
+    const from = new Date(`${today}T00:00:00+07:00`).toISOString();
+    const to = new Date(`${tomorrow}T00:00:00+07:00`).toISOString();
+
+    listBookings({ from, to, status: 'CONFIRMED', size: 100 })
+      .then((data) => {
+        if (!active) return;
+        setTodayBookings(data.items);
+      })
+      .catch(() => {
+        // Silently fallback to empty array
+        if (active) setTodayBookings([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [bookingRevision]);
+
+  // 3. Fetch Utilization & Trends for Dashboard Cards
+  useEffect(() => {
+    let active = true;
+    const today = businessDate();
+    const sevenDaysAgo = dateAfter(today, -6);
+    const tomorrow = dateAfter(today, 1);
+
+    // Utilization
+    analyticsApi
+      .getUtilization({
+        from: sevenDaysAgo,
+        to: tomorrow,
+      })
+      .then((report) => {
+        if (!active) return;
+        const valid = report.metrics.filter((m) => m.utilizationPercent !== null && m.utilizationPercent !== undefined);
+        const avg = valid.length > 0
+          ? Math.round(valid.reduce((sum, m) => sum + m.utilizationPercent!, 0) / valid.length)
+          : 0;
+        setUtilizationPercent(avg);
+      })
+      .catch(() => {
+        if (active) setUtilizationPercent(0);
+      });
+
+    // Booking Trends
+    analyticsApi
+      .getBookingTrends({
+        from: sevenDaysAgo,
+        to: tomorrow,
+      })
+      .then((report) => {
+        if (!active) return;
+        setTrendPoints(report.points || []);
+      })
+      .catch(() => {
+        if (active) setTrendPoints([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [bookingRevision]);
+
+  // Calculations: Available Spaces
+  const availableCount = useMemo(() => {
+    return resources.filter((r) => r.status === 'AVAILABLE').length;
+  }, [resources]);
+
+  const totalCount = totalResourcesCount || resources.length || 1;
+  const readyPercent = Math.round((availableCount / totalCount) * 100);
+
+  // Calculations: Active Occupancy Now
+  const { activeOccupants, activeReservationsCount, occupancyPercent } = useMemo(() => {
+    const nowMs = currentTime.getTime();
+    const active = todayBookings.filter((b) => {
+      const s = new Date(b.startTime).getTime();
+      const e = new Date(b.endTime).getTime();
+      return s <= nowMs && e > nowMs;
+    });
+    const occupants = active.reduce((sum, b) => sum + (b.resource?.capacity || 1), 0);
+    const totalCap = resources.reduce((sum, r) => sum + (r.capacity || 1), 0) || 1;
+    const pct = Math.min(100, Math.round((occupants / totalCap) * 100));
+    return {
+      activeOccupants: occupants,
+      activeReservationsCount: active.length,
+      occupancyPercent: pct,
+    };
+  }, [todayBookings, currentTime, resources]);
+
+  // Calculations: Telemetry for selected space
+  const currentTelemetry = useMemo(() => {
+    if (!selectedSpace) {
+      return {
+        nextBooking: 'No space selected',
+        todayCount: 0,
+        lastBooked: 'None',
+      };
+    }
+
+    const spaceBookings = todayBookings
+      .filter((b) => b.resource?.id === selectedSpace.id)
+      .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+
+    const nowMs = currentTime.getTime();
+    const upcoming = spaceBookings.find((b) => new Date(b.endTime).getTime() > nowMs);
+
+    let nextBooking = 'No upcoming bookings today';
+    if (upcoming) {
+      const isOngoing = new Date(upcoming.startTime).getTime() <= nowMs;
+      const startDisplay = isOngoing ? 'Now' : businessTime(upcoming.startTime);
+      const endDisplay = businessTime(upcoming.endTime);
+      const userName = upcoming.user?.fullName || 'User';
+      nextBooking = `${startDisplay} – ${endDisplay} · ${userName}`;
+    }
+
+    const past = spaceBookings.filter((b) => new Date(b.startTime).getTime() <= nowMs);
+    let lastBooked = 'No recent activity';
+    if (past.length > 0) {
+      const last = past[past.length - 1];
+      const diffMins = Math.max(1, Math.round((nowMs - new Date(last.startTime).getTime()) / 60000));
+      if (diffMins < 60) {
+        lastBooked = diffMins === 1 ? 'Just now' : `${diffMins} mins ago`;
+      } else {
+        const hours = Math.round(diffMins / 60);
+        lastBooked = `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
+      }
+    } else if (spaceBookings.length > 0) {
+      lastBooked = 'Scheduled today';
+    }
+
+    return {
+      nextBooking,
+      todayCount: spaceBookings.length,
+      lastBooked,
+    };
+  }, [selectedSpace, todayBookings, currentTime]);
+
+  // Workplace Directory Filter
+  const filteredResources = useMemo(() => {
+    return resources.filter((r) => {
+      if (filterType === 'ALL') return true;
+      if (filterType === 'POD') {
+        return (
+          r.type === ('POD' as ResourceType) ||
+          r.name.toLowerCase().includes('pod') ||
+          r.name.toLowerCase().includes('booth')
+        );
+      }
+      return r.type === filterType;
+    });
+  }, [resources, filterType]);
+
+  // Handler: Open modal for booking
+  const handleOpenBooking = (spaceId?: string) => {
+    const targetId = spaceId || selectedSpace?.id || '';
+    setModalSpaceId(targetId);
+    setIsLocalModalOpen(true);
+  };
+
+  // Status Badges
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'AVAILABLE':
+        return {
+          bg: 'bg-[#E8F5EE]',
+          text: 'text-[#2E7D32]',
+          dot: 'bg-[#4CAF7D]',
+          label: 'Available',
+        };
+      case 'SUSPENDED':
+      case 'BOOKED':
+      case 'OCCUPIED':
+      default:
+        return {
+          bg: 'bg-[#FFEBEE]',
+          text: 'text-[#C62828]',
+          dot: 'bg-[#E05252]',
+          label: status === 'SUSPENDED' ? 'Suspended' : 'Booked',
+        };
+    }
   };
 
   const formatResourceType = (type: string) => {
@@ -51,96 +273,89 @@ export const Dashboard: React.FC = () => {
   };
 
   const getZoneInfo = (resource: Resource) => {
-    const floor = resource.zone?.floor ? resource.zone.floor.replace('Level ', 'L') : 'L3';
-    return `West Wing · ${floor}`;
+    const building = resource.zone?.building || 'Alloca Space';
+    const floor = resource.zone?.floor ? resource.zone.floor.replace('Level ', 'L') : 'L1';
+    return `${building} · ${floor}`;
   };
 
-  // Status Badges - restrained pastel pill with status dot
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'AVAILABLE':
-        return {
-          bg: 'bg-[#E8F5EE]',
-          text: 'text-[#2E7D32]',
-          dot: 'bg-[#4CAF7D]',
-          label: 'Available',
-        };
-      case 'PARTIAL':
-        return {
-          bg: 'bg-[#FFF3E0]',
-          text: 'text-[#E65100]',
-          dot: 'bg-[#E8A020]',
-          label: 'Partial',
-        };
-      case 'BOOKED':
-      case 'OCCUPIED':
-      default:
-        return {
-          bg: 'bg-[#FFEBEE]',
-          text: 'text-[#C62828]',
-          dot: 'bg-[#E05252]',
-          label: 'Booked',
-        };
+  // Formatted date & time for header
+  const headerDateStr = useMemo(() => {
+    const datePart = new Intl.DateTimeFormat('en-US', {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }).format(currentTime);
+    const timePart = new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }).format(currentTime);
+    return `${datePart} · ${timePart}`;
+  }, [currentTime]);
+
+  const headerLocationStr = useMemo(() => {
+    if (!selectedSpace?.zone) return 'Acme Space · West Wing Level 03';
+    return `${selectedSpace.zone.building} · ${selectedSpace.zone.floor}`;
+  }, [selectedSpace]);
+
+  // Dynamic quick days
+  const quickDays = useMemo(() => {
+    const today = businessDate();
+    return [0, 1, 2, 3, 4].map((offset) => {
+      const d = dateAfter(today, offset);
+      const dateObj = new Date(`${d}T00:00:00+07:00`);
+      const formatted = new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }).format(dateObj);
+      const label = offset === 0 ? `Today (${formatted})` : offset === 1 ? `Tomorrow (${formatted})` : formatted;
+      return { value: d, label };
+    });
+  }, []);
+
+  // SVG Line Chart Calculation for Weekly Frequency
+  const { chartPath, chartAreaPath, avgFrequency } = useMemo(() => {
+    const counts = trendPoints.map((p) => (p.confirmedCount || 0) + (p.completedCount || 0));
+    const padded = counts.length >= 7 ? counts.slice(-7) : [...Array(7 - counts.length).fill(0), ...counts];
+    const maxVal = Math.max(...padded, 1);
+    const avg = Math.round(padded.reduce((a, b) => a + b, 0) / padded.length);
+
+    // Map to width=200, height=55 (from x=10 to x=210, y=70 to y=15)
+    const pts = padded.map((c, i) => {
+      const x = 10 + i * (200 / 6);
+      const y = 70 - (c / maxVal) * 55;
+      return { x, y };
+    });
+
+    if (pts.length === 0) {
+      return {
+        chartPath: 'M 10 70 L 210 70',
+        chartAreaPath: 'M 10 70 L 210 70 L 210 80 L 10 80 Z',
+        avgFrequency: 0,
+      };
     }
-  };
 
-  // 6. SPACE TELEMETRY DATA (Replaced TEMP & ACOUSTICS)
-  const getSpaceTelemetry = (spaceId: string) => {
-    const telemetryData: Record<
-      string,
-      { nextBooking: string; todayCount: number; lastBooked: string }
-    > = {
-      'res-301': {
-        nextBooking: '14:00 – 15:30 · Sarah Chen',
-        todayCount: 4,
-        lastBooked: '2 hours ago',
-      },
-      'res-302': {
-        nextBooking: '16:00 – 17:00 · David Miller',
-        todayCount: 2,
-        lastBooked: '45 mins ago',
-      },
-      'res-pod-a': {
-        nextBooking: '15:15 – 16:15 · Alex Kim',
-        todayCount: 5,
-        lastBooked: '10 mins ago',
-      },
-      'res-pod-b': {
-        nextBooking: 'Now – 17:00 · Lisa Wang',
-        todayCount: 3,
-        lastBooked: 'Just now',
-      },
-      'res-studio': {
-        nextBooking: '16:30 – 18:00 · Creative Team',
-        todayCount: 2,
-        lastBooked: '3 hours ago',
-      },
-      'res-desk-12': {
-        nextBooking: '14:30 – 18:00 · Elena Rostova',
-        todayCount: 1,
-        lastBooked: '1 hour ago',
-      },
-      'res-desk-13': {
-        nextBooking: 'Tomorrow 09:00 · Open Desk',
-        todayCount: 0,
-        lastBooked: 'Yesterday',
-      },
-      'res-desk-14': {
-        nextBooking: 'All day · Dev Team Sprint',
-        todayCount: 2,
-        lastBooked: '30 mins ago',
-      },
+    let dLine = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const curr = pts[i];
+      const cx1 = prev.x + (curr.x - prev.x) / 2;
+      const cy1 = prev.y;
+      const cx2 = prev.x + (curr.x - prev.x) / 2;
+      const cy2 = curr.y;
+      dLine += ` C ${cx1} ${cy1}, ${cx2} ${cy2}, ${curr.x} ${curr.y}`;
+    }
+
+    const dArea = `${dLine} L 210 80 L 10 80 Z`;
+    return {
+      chartPath: dLine,
+      chartAreaPath: dArea,
+      avgFrequency: avg,
     };
-    return (
-      telemetryData[spaceId] || {
-        nextBooking: '15:00 – 16:00 · Team Sync',
-        todayCount: 3,
-        lastBooked: '2 hours ago',
-      }
-    );
-  };
-
-  const currentTelemetry = getSpaceTelemetry(selectedSpace.id);
+  }, [trendPoints]);
 
   return (
     <div className="w-full min-h-screen bg-[#F0EDE8] px-8 py-6 space-y-6">
@@ -158,21 +373,27 @@ export const Dashboard: React.FC = () => {
         {/* Date & Location Badges */}
         <div className="flex items-center gap-3 text-[13px] font-[400] text-[#6B6560]">
           <span className="bg-[#FAFAF8] px-3.5 py-1.5 rounded-[4px] shadow-sm text-[#242424] font-medium border-0">
-            Tuesday, Oct 14 · 10:45 AM
+            {headerDateStr}
           </span>
           <span className="bg-[#FAFAF8] px-3.5 py-1.5 rounded-[4px] shadow-sm text-[#242424] font-medium border-0">
-            West Wing · Level 03
+            {headerLocationStr}
           </span>
         </div>
       </div>
 
-      {/* Asymmetric 3-Panel Layout: LEFT (w-[320px] / ~28%), CENTER (flex-1 / ~44%), RIGHT (w-[320px] / ~28%) - Section Gap 24px (gap-6) */}
+      {resourceError && (
+        <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-md">
+          {resourceError}
+        </div>
+      )}
+
+      {/* Asymmetric 3-Panel Layout */}
       <div className="flex flex-col xl:flex-row items-stretch gap-6 w-full">
         {/* ========================================================= */}
-        {/* LEFT PANEL: Booking form card, stacked metric cards       */}
+        {/* LEFT PANEL: Quick Reservation, Metrics                   */}
         {/* ========================================================= */}
         <div className="w-full xl:w-[320px] 2xl:w-[340px] shrink-0 flex flex-col gap-6">
-          {/* 1. Quick Booking Form Card (Card padding 16px: p-4 sm:p-6) */}
+          {/* 1. Quick Reservation Form Card */}
           <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-4 border-0">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em]">
@@ -190,13 +411,18 @@ export const Dashboard: React.FC = () => {
                 <select
                   value={selectedSpaceId}
                   onChange={(e) => setSelectedSpaceId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-semibold text-[#242424] border-0 focus:ring-1 focus:ring-[#8A8070] focus:outline-none"
+                  disabled={loadingResources || resources.length === 0}
+                  className="w-full h-10 px-3 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-semibold text-[#242424] border-0 focus:ring-1 focus:ring-[#8A8070] focus:outline-none disabled:opacity-50"
                 >
-                  {mockResources.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} ({r.type} · Cap {r.capacity})
-                    </option>
-                  ))}
+                  {resources.length === 0 ? (
+                    <option value="">{loadingResources ? 'Loading spaces...' : 'No spaces available'}</option>
+                  ) : (
+                    resources.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} ({r.type} · Cap {r.capacity})
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 
@@ -211,9 +437,11 @@ export const Dashboard: React.FC = () => {
                     onChange={(e) => setQuickDate(e.target.value)}
                     className="w-full h-10 px-2.5 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-medium text-[#242424] border-0 focus:ring-1 focus:ring-[#8A8070] focus:outline-none"
                   >
-                    <option value="Today">Today (Oct 14)</option>
-                    <option value="Tomorrow">Tomorrow (Oct 15)</option>
-                    <option value="Thursday">Thursday (Oct 16)</option>
+                    {quickDays.map((d) => (
+                      <option key={d.value} value={d.value}>
+                        {d.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -226,10 +454,15 @@ export const Dashboard: React.FC = () => {
                     onChange={(e) => setQuickTime(e.target.value)}
                     className="w-full h-10 px-2.5 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-medium text-[#242424] border-0 focus:ring-1 focus:ring-[#8A8070] focus:outline-none"
                   >
+                    <option value="08:00">08:00 AM</option>
                     <option value="09:00">09:00 AM</option>
+                    <option value="10:00">10:00 AM</option>
                     <option value="11:00">11:00 AM</option>
+                    <option value="13:00">01:00 PM</option>
                     <option value="14:00">02:00 PM</option>
+                    <option value="15:00">03:00 PM</option>
                     <option value="16:00">04:00 PM</option>
+                    <option value="17:00">05:00 PM</option>
                   </select>
                 </div>
               </div>
@@ -257,12 +490,13 @@ export const Dashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* 2. CONFIRM ALLOCATION BUTTON: fit-content, centered, px-8, pill shape, #D97757, 500 weight */}
+              {/* Confirm Allocation Button */}
               <div className="flex justify-center pt-2">
                 <button
                   type="button"
-                  onClick={onOpenBookingModal}
-                  className="w-auto px-8 py-2.5 rounded-full bg-[#D97757] text-white text-xs font-[500] hover:bg-[#C56546] shadow-sm hover:shadow transition-all cursor-pointer"
+                  onClick={() => handleOpenBooking(selectedSpaceId)}
+                  disabled={!selectedSpaceId}
+                  className="w-auto px-8 py-2.5 rounded-full bg-[#D97757] text-white text-xs font-[500] hover:bg-[#C56546] shadow-sm hover:shadow transition-all cursor-pointer disabled:opacity-50"
                 >
                   Confirm Allocation
                 </button>
@@ -270,20 +504,24 @@ export const Dashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* 2. Stacked Metric Card: Available Spaces (p-4 sm:p-5) */}
+          {/* 2. Stacked Metric Card: Available Spaces */}
           <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3 border-0">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em]">
                 Available Spaces
               </span>
-              <span className="text-[13px] font-[400] text-[#6B6560]">70% ready</span>
+              <span className="text-[13px] font-[400] text-[#6B6560]">
+                {readyPercent}% ready
+              </span>
             </div>
 
             <div className="flex items-baseline gap-2">
               <span className="text-[56px] font-bold text-[#242424] leading-none tracking-tight">
-                84
+                {availableCount}
               </span>
-              <span className="text-[13px] font-[400] text-[#6B6560]">/ 120 workspaces</span>
+              <span className="text-[13px] font-[400] text-[#6B6560]">
+                / {totalCount} workspaces
+              </span>
             </div>
 
             {/* Warm Gray Progress Bar: #D4CFC9 */}
@@ -291,17 +529,17 @@ export const Dashboard: React.FC = () => {
               <div className="w-full h-2 bg-[#F0EDE8] rounded-[4px] overflow-hidden flex">
                 <div
                   className="h-full bg-[#D4CFC9] rounded-[4px] transition-all duration-500"
-                  style={{ width: '70%' }}
+                  style={{ width: `${readyPercent}%` }}
                 />
               </div>
               <div className="flex items-center justify-between text-[13px] font-[400] text-[#6B6560] mt-2">
-                <span>Free: 84 units</span>
-                <span>Active Holds: 36 units</span>
+                <span>Free: {availableCount} units</span>
+                <span>Unavailable: {Math.max(0, totalCount - availableCount)} units</span>
               </div>
             </div>
           </div>
 
-          {/* 3. Stacked Metric Card: Utilization Rate (p-4 sm:p-5) */}
+          {/* 3. Stacked Metric Card: Utilization Rate */}
           <Link
             to="/analytics"
             className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm flex items-center justify-between border-0 hover:bg-[#F5F2EB] transition-colors group cursor-pointer"
@@ -311,11 +549,10 @@ export const Dashboard: React.FC = () => {
                 Utilization Rate →
               </span>
               <div className="text-[52px] font-bold text-[#242424] leading-none tracking-tight">
-                72%
+                {utilizationPercent}%
               </div>
               <p className="text-[13px] font-[400] text-[#6B6560] flex items-center gap-1">
-                <span>↑ +14%</span>
-                <span>vs past 7 days</span>
+                <span>Past 7 days avg</span>
               </p>
             </div>
 
@@ -332,12 +569,14 @@ export const Dashboard: React.FC = () => {
                   d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   fill="none"
                   stroke="#A89880"
-                  strokeDasharray="72, 100"
+                  strokeDasharray={`${utilizationPercent}, 100`}
                   strokeLinecap="round"
                   strokeWidth="3.8"
                 />
               </svg>
-              <span className="absolute text-[11px] font-bold text-[#242424]">L03</span>
+              <span className="absolute text-[11px] font-bold text-[#242424]">
+                {selectedSpace?.zone?.floor ? selectedSpace.zone.floor.replace('Level ', 'L') : 'L1'}
+              </span>
             </div>
           </Link>
         </div>
@@ -364,7 +603,7 @@ export const Dashboard: React.FC = () => {
                 </span>
               </div>
 
-              {/* Segmented Filter Control: Restrained neutral aesthetic */}
+              {/* Segmented Filter Control */}
               <div className="pt-3">
                 <div className="inline-flex p-1 bg-[#F0EDE8] rounded-[8px] gap-1">
                   {[
@@ -394,7 +633,7 @@ export const Dashboard: React.FC = () => {
               {filteredResources.map((resource) => {
                 const isSelected = selectedSpaceId === resource.id;
                 const badge = getStatusBadge(resource.status);
-                const isBooked = resource.status === 'BOOKED' || resource.status === 'OCCUPIED';
+                const isAvailable = resource.status === 'AVAILABLE';
 
                 return (
                   <div
@@ -424,50 +663,41 @@ export const Dashboard: React.FC = () => {
                         </span>
                       </div>
 
-                      {/* Capacity & Zone Specs */}
-                      <div className="flex items-center gap-2 text-[12px] font-[400] text-[#6B6560]">
-                        <span className="material-symbols-outlined text-[15px] text-[#A8A29E]">group</span>
-                        <span>
-                          {resource.capacity} {resource.capacity === 1 ? 'seat' : 'seats'}
+                      {/* Card Action Row */}
+                      <div className="pt-3 mt-2 border-t border-[#E5E0D8]/40 flex items-center justify-between">
+                        <span className="text-[11px] text-[#A8A29E] font-normal truncate max-w-[130px]">
+                          {getZoneInfo(resource)}
                         </span>
-                        <span className="text-[#D4CFC9]">·</span>
-                        <span className="truncate">{resource.zone?.floor || 'Level 03'}</span>
+                        {!isAvailable ? (
+                          <button
+                            disabled
+                            onClick={(e) => e.stopPropagation()}
+                            className="px-3.5 py-1.5 rounded-[6px] bg-[#F5F2ED] text-[#A8A29E] border border-[#E5E0D8]/60 text-xs font-normal cursor-not-allowed"
+                          >
+                            {badge.label}
+                          </button>
+                        ) : isSelected ? (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenBooking(resource.id);
+                            }}
+                            className="px-3.5 py-1.5 rounded-[6px] bg-[#D97757] text-white hover:bg-[#C56546] text-xs font-medium transition-all shadow-xs cursor-pointer"
+                          >
+                            Book now
+                          </button>
+                        ) : (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenBooking(resource.id);
+                            }}
+                            className="px-3.5 py-1.5 rounded-[6px] bg-white hover:bg-[#242424] text-[#242424] hover:text-white border border-[#E5E0D8] hover:border-[#242424] text-xs font-medium transition-all shadow-xs cursor-pointer"
+                          >
+                            Book now
+                          </button>
+                        )}
                       </div>
-
-                      {/* Type Label */}
-                      <div className="text-[12px] font-[400] text-[#6B6560]">
-                        Type: <span className="text-[#242424] font-medium">{formatResourceType(resource.type)}</span>
-                      </div>
-                    </div>
-
-                    {/* Card Action Row: Restrained monochromatic button, orange accent only on selected */}
-                    <div className="pt-3 mt-2 border-t border-[#E5E0D8]/40 flex items-center justify-between">
-                      <span className="text-[11px] text-[#A8A29E] font-normal">
-                        {getZoneInfo(resource)}
-                      </span>
-                      {isBooked ? (
-                        <button
-                          disabled
-                          onClick={(e) => e.stopPropagation()}
-                          className="px-3.5 py-1.5 rounded-[6px] bg-[#F5F2ED] text-[#A8A29E] border border-[#E5E0D8]/60 text-xs font-normal cursor-not-allowed"
-                        >
-                          Booked
-                        </button>
-                      ) : isSelected ? (
-                        <button
-                          onClick={(e) => handleBookNow(resource, e)}
-                          className="px-3.5 py-1.5 rounded-[6px] bg-[#D97757] text-white hover:bg-[#C56546] text-xs font-medium transition-all shadow-xs cursor-pointer"
-                        >
-                          Book now
-                        </button>
-                      ) : (
-                        <button
-                          onClick={(e) => handleBookNow(resource, e)}
-                          className="px-3.5 py-1.5 rounded-[6px] bg-white hover:bg-[#242424] text-[#242424] hover:text-white border border-[#E5E0D8] hover:border-[#242424] text-xs font-medium transition-all shadow-xs cursor-pointer"
-                        >
-                          Book now
-                        </button>
-                      )}
                     </div>
                   </div>
                 );
@@ -479,64 +709,72 @@ export const Dashboard: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#242424]"></span>
                 <span>
-                  Selected: <strong className="text-[#242424] font-medium">{selectedSpace.name}</strong>
+                  Selected:{' '}
+                  <strong className="text-[#242424] font-medium">
+                    {selectedSpace ? selectedSpace.name : 'None'}
+                  </strong>
                 </span>
               </div>
               <span>
-                Capacity: {selectedSpace.capacity} {selectedSpace.capacity === 1 ? 'seat' : 'seats'}
+                Capacity: {selectedSpace ? selectedSpace.capacity : 0}{' '}
+                {selectedSpace?.capacity === 1 ? 'seat' : 'seats'}
               </span>
             </div>
           </div>
         </div>
 
         {/* ========================================================= */}
-        {/* RIGHT PANEL: People count, space details, frequency       */}
+        {/* RIGHT PANEL: Live Occupancy, Space Telemetry, Trends     */}
         {/* ========================================================= */}
         <div className="w-full xl:w-[320px] 2xl:w-[340px] shrink-0 flex flex-col gap-6">
-          {/* 1. People Count Card (Card padding 16px: p-4 sm:p-5) */}
+          {/* 1. Live Occupancy Card */}
           <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-2 border-0">
             <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em] block">
-              People Count · Live
+              Active Occupancy · Live
             </span>
             <div className="flex items-baseline gap-2">
               <span className="text-[56px] font-bold text-[#242424] leading-none tracking-tight">
-                142
+                {activeOccupants}
               </span>
               <span className="text-[13px] font-[400] text-[#6B6560]">occupants</span>
             </div>
             <p className="text-[13px] font-[400] text-[#6B6560]">
-              Peak activity anticipated at <span className="font-bold text-[#242424]">14:00</span> (88% capacity)
+              Active reservations: <span className="font-bold text-[#242424]">{activeReservationsCount}</span> ({occupancyPercent}% capacity)
             </p>
-            {/* Warm Gray Capacity Gauge: #D4CFC9 */}
+            {/* Capacity Gauge */}
             <div className="pt-2">
               <div className="w-full h-1.5 bg-[#F0EDE8] rounded-[4px] overflow-hidden">
                 <div
-                  className="h-full bg-[#D4CFC9] rounded-[4px]"
-                  style={{ width: '74%' }}
+                  className="h-full bg-[#D4CFC9] rounded-[4px] transition-all duration-500"
+                  style={{ width: `${occupancyPercent}%` }}
                 />
               </div>
             </div>
           </div>
 
-          {/* 2. Space Telemetry Panel (Replaced Temp & Acoustics with operational metrics) */}
+          {/* 2. Space Telemetry Panel */}
           <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3.5 border-0">
             <div className="flex items-center justify-between pb-2 border-b border-[#E5E0D8]/60">
               <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em]">
                 Space Telemetry
               </span>
               <span className="text-xs font-semibold text-[#242424] px-2.5 py-0.5 rounded-[4px] bg-[#F0EDE8]">
-                {selectedSpace.type}
+                {selectedSpace ? selectedSpace.type : 'NONE'}
               </span>
             </div>
 
             <div>
-              <h3 className="text-[15px] font-[600] text-[#242424]">{selectedSpace.name}</h3>
+              <h3 className="text-[15px] font-[600] text-[#242424]">
+                {selectedSpace ? selectedSpace.name : 'Select a workspace'}
+              </h3>
               <p className="text-[13px] font-[400] text-[#6B6560] mt-0.5">
-                Capacity: {selectedSpace.capacity} {selectedSpace.capacity === 1 ? 'seat' : 'seats'} · West Wing
+                Capacity: {selectedSpace ? selectedSpace.capacity : 0}{' '}
+                {selectedSpace?.capacity === 1 ? 'seat' : 'seats'} ·{' '}
+                {selectedSpace?.zone?.building || 'Main'}
               </p>
             </div>
 
-            {/* 6. Operational Telemetry Fields: Next booking, Today's bookings count, Last booked */}
+            {/* Operational Telemetry Fields */}
             <div className="space-y-2 pt-1">
               {/* Next Booking */}
               <div className="p-3 rounded-[6px] bg-[#F0EDE8]/60">
@@ -569,25 +807,28 @@ export const Dashboard: React.FC = () => {
               </div>
             </div>
 
-            {/* 6. Book this Space Button: full-width, outline style with #D97757 */}
+            {/* Book this Space Button */}
             <button
-              onClick={onOpenBookingModal}
-              className="w-full py-2.5 rounded-[6px] border border-[#D97757] text-[#D97757] bg-transparent hover:bg-[#D97757] hover:text-white transition-all text-xs font-[500] cursor-pointer shadow-xs"
+              onClick={() => handleOpenBooking(selectedSpaceId)}
+              disabled={!selectedSpaceId || selectedSpace?.status !== 'AVAILABLE'}
+              className="w-full py-2.5 rounded-[6px] border border-[#D97757] text-[#D97757] bg-transparent hover:bg-[#D97757] hover:text-white transition-all text-xs font-[500] cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Book this Space
             </button>
           </div>
 
-          {/* 3. Frequency Chart: Warm Brown Chart Line #A89880 */}
+          {/* 3. Frequency Chart */}
           <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3 border-0">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em]">
                 Weekly Frequency
               </span>
-              <span className="text-[13px] font-[400] text-[#6B6560]">Avg 68%</span>
+              <span className="text-[13px] font-[400] text-[#6B6560]">
+                Avg {avgFrequency} / day
+              </span>
             </div>
 
-            {/* Smooth SVG Line Chart with Warm Brown #A89880 */}
+            {/* Smooth SVG Line Chart */}
             <div className="h-32 w-full pt-2">
               <svg viewBox="0 0 220 85" className="w-full h-full overflow-visible">
                 <defs>
@@ -597,20 +838,15 @@ export const Dashboard: React.FC = () => {
                   </linearGradient>
                 </defs>
                 {/* Area under curve */}
+                <path d={chartAreaPath} fill="url(#warmBrownGrad)" />
+                {/* Smooth Curve */}
                 <path
-                  d="M 10 70 C 40 70, 45 25, 75 35 C 105 45, 115 15, 145 15 C 175 15, 185 45, 210 40 L 210 80 L 10 80 Z"
-                  fill="url(#warmBrownGrad)"
-                />
-                {/* Smooth Warm Brown Curve */}
-                <path
-                  d="M 10 70 C 40 70, 45 25, 75 35 C 105 45, 115 15, 145 15 C 175 15, 185 45, 210 40"
+                  d={chartPath}
                   fill="none"
                   stroke="#A89880"
                   strokeWidth="2.8"
                   strokeLinecap="round"
                 />
-                {/* Peak Point Accent */}
-                <circle cx="145" cy="15" r="4" fill="#A89880" stroke="#FAFAF8" strokeWidth="2" />
               </svg>
             </div>
 
@@ -626,6 +862,18 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Local Booking Modal pre-filled with selected space */}
+      <BookingModal
+        isOpen={isLocalModalOpen}
+        resources={resources}
+        initialResourceId={modalSpaceId}
+        onClose={() => setIsLocalModalOpen(false)}
+        onBookingSuccess={() => {
+          setIsLocalModalOpen(false);
+          fetchResources();
+        }}
+      />
     </div>
   );
 };

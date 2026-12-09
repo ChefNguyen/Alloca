@@ -2,24 +2,16 @@ import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useSidebar } from '@/context/SidebarContext';
-import { mockNotifications } from '@/mock/data';
 
 export const Sidebar: React.FC = () => {
-  const { user, role, logout, unreadCount, setUnreadCount } = useAuth();
+  const { user, role, logout } = useAuth();
   const { isExpanded, toggleCollapse } = useSidebar();
   const navigate = useNavigate();
 
-  const [showNotifications, setShowNotifications] = useState<boolean>(false);
   const [showProfileMenu, setShowProfileMenu] = useState<boolean>(false);
-  const [notifications, setNotifications] = useState(mockNotifications);
 
   const isManagerOrAdmin = role === 'MANAGER' || role === 'ADMIN';
   const isAdmin = role === 'ADMIN';
-
-  const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    setUnreadCount(0);
-  };
 
   // Nav item style: Active item: background #D97757, white text, rounded-lg
   // Inactive item: #6B6560 text, no background
@@ -175,7 +167,7 @@ export const Sidebar: React.FC = () => {
           </NavLink>
 
           {/* Analytics */}
-          {(isManagerOrAdmin || !isExpanded) && (
+          {isManagerOrAdmin && (
             <NavLink
               to="/analytics"
               className={({ isActive }) =>
@@ -218,68 +210,6 @@ export const Sidebar: React.FC = () => {
             </NavLink>
           )}
 
-          {/* Notifications */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowNotifications(!showNotifications)}
-              className={`w-full flex items-center ${
-                isExpanded ? 'justify-between ' + navItemClass(showNotifications) : navItemCollapsedClass(showNotifications)
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className="material-symbols-outlined text-[20px] shrink-0">
-                  notifications
-                </span>
-                {isExpanded && <span className="truncate">Notifications</span>}
-              </div>
-              {unreadCount > 0 && isExpanded && (
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    showNotifications ? 'bg-white text-[#D97757]' : 'bg-[#D97757] text-white'
-                  }`}
-                >
-                  {unreadCount}
-                </span>
-              )}
-              {!isExpanded && (
-                <div className="absolute left-full ml-3 px-2.5 py-1 bg-[#FAFAF8] border border-[#E5E0D8] text-[#242424] text-[11px] font-semibold rounded-[4px] shadow-lg whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D97757]" />
-                  <span>Notifications ({unreadCount})</span>
-                </div>
-              )}
-            </button>
-
-            {/* Notifications Popover */}
-            {showNotifications && (
-              <div className="absolute left-full ml-3 bottom-0 w-72 bg-[#FAFAF8] border border-[#E5E0D8] rounded-[8px] shadow-xl p-3 z-50 animate-in fade-in zoom-in-95">
-                <div className="flex items-center justify-between pb-2 border-b border-[#E5E0D8] mb-2">
-                  <span className="text-[10px] uppercase font-[500] tracking-[0.08em] text-[#A8A29E]">
-                    Notifications
-                  </span>
-                  <button
-                    onClick={markAllAsRead}
-                    className="text-[11px] text-[#D97757] hover:underline font-semibold cursor-pointer"
-                  >
-                    Mark read
-                  </button>
-                </div>
-                <div className="space-y-1.5 max-h-56 overflow-y-auto">
-                  {notifications.map((n) => (
-                    <div
-                      key={n.id}
-                      className={`p-2 rounded-[4px] text-xs transition-colors ${
-                        !n.isRead ? 'bg-[#F3F2EF] text-[#242424]' : 'text-[#6B6560]'
-                      }`}
-                    >
-                      <p className="font-semibold text-xs leading-tight text-[#242424]">{n.title}</p>
-                      <p className="text-[11px] text-[#6B6560] mt-0.5 leading-snug">{n.body}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
         </nav>
       </div>
 
@@ -293,10 +223,7 @@ export const Sidebar: React.FC = () => {
             <div className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setShowProfileMenu(!showProfileMenu);
-                  setShowNotifications(false);
-                }}
+                onClick={() => setShowProfileMenu(!showProfileMenu)}
                 className="w-full flex items-center justify-between px-2.5 py-2 text-xs hover:bg-[#EAE8E4] transition-colors rounded-lg cursor-pointer group"
               >
                 <div className="flex items-center gap-2.5 min-w-0">

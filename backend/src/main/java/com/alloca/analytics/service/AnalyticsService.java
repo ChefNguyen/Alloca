@@ -8,7 +8,6 @@ import com.alloca.analytics.dto.BookingTrendReportResponse;
 import com.alloca.analytics.dto.UtilizationMetric;
 import com.alloca.analytics.dto.UtilizationReportResponse;
 import com.alloca.analytics.repository.AlertRepository;
-import com.alloca.auth.domain.Role;
 import com.alloca.auth.domain.User;
 import com.alloca.auth.repository.UserRepository;
 import com.alloca.auth.security.UserPrincipal;
@@ -18,7 +17,6 @@ import com.alloca.booking.repository.BookingRepository;
 import com.alloca.common.dto.PageResponse;
 import com.alloca.common.exception.ApiException;
 import com.alloca.common.exception.ErrorCode;
-import com.alloca.notification.service.NotificationService;
 import com.alloca.resource.domain.OperatingSchedule;
 import com.alloca.resource.domain.Resource;
 import com.alloca.resource.domain.ResourceSchedule;
@@ -27,7 +25,6 @@ import com.alloca.resource.domain.ScheduleWindow;
 import com.alloca.resource.dto.ResourceResponse;
 import com.alloca.resource.repository.ResourceRepository;
 import com.alloca.resource.repository.ResourceScheduleRepository;
-import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
@@ -43,10 +40,10 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -63,6 +60,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AnalyticsService {
 
     public static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -73,8 +71,8 @@ public class AnalyticsService {
     private final ResourceScheduleRepository resourceScheduleRepository;
     private final BookingRepository bookingRepository;
     private final AlertRepository alertRepository;
-    private final NotificationService notificationService;
     private final UserRepository userRepository;
+    private final AlertEvaluationWorker alertEvaluationWorker;
 
     @Transactional(readOnly = true)
     public UtilizationReportResponse getUtilizationReport(
@@ -246,113 +244,13 @@ public class AnalyticsService {
         return new BookingTrendReportResponse(from, to, points);
     }
 
-    @Transactional
     public void evaluateDailyUtilizationAlerts(LocalDate evaluationDate, Instant now) {
-        LocalDate periodEnd = evaluationDate;
-        LocalDate periodStart = evaluationDate.minusDays(7);
-        Instant periodStartUtc = periodStart.atStartOfDay(BUSINESS_ZONE).toInstant();
-        Instant periodEndUtc = periodEnd.atStartOfDay(BUSINESS_ZONE).toInstant();
-
-        List<Resource> allResources = resourceRepository.findAll();
-        if (allResources.isEmpty()) {
-            return;
-        }
-
-        List<UUID> resourceIds = allResources.stream().map(Resource::getId).toList();
-        List<ResourceSchedule> allSchedules = resourceScheduleRepository.findByResourceIdIn(resourceIds);
-        Map<UUID, List<ResourceSchedule>> schedulesByResource = new HashMap<>();
-        for (ResourceSchedule s : allSchedules) {
-            schedulesByResource.computeIfAbsent(s.getResourceId(), k -> new ArrayList<>()).add(s);
-        }
-
-        List<Booking> allBookings = bookingRepository.findBookingsIntersectingPeriod(
-                resourceIds, UTILIZATION_BOOKING_STATUSES, periodStartUtc, periodEndUtc);
-        Map<UUID, List<Booking>> bookingsByResource = new HashMap<>();
-        for (Booking b : allBookings) {
-            bookingsByResource.computeIfAbsent(b.getResource().getId(), k -> new ArrayList<>()).add(b);
-        }
-
-        for (Resource resource : allResources) {
-            Optional<Alert> activeAlertOpt = alertRepository.findByResourceIdAndAlertTypeAndStatusIn(
-                    resource.getId(), "HIGH_UTILIZATION", List.of(AlertStatus.OPEN, AlertStatus.ACKNOWLEDGED));
-
-            if (resource.getStatus() != ResourceStatus.AVAILABLE) {
-                activeAlertOpt.ifPresent(alert -> alert.resolve("RESOURCE_UNAVAILABLE", now));
-                continue;
-            }
-
-            List<ResourceSchedule> schedules =
-                    schedulesByResource.getOrDefault(resource.getId(), Collections.emptyList());
-            int operatingMinutes = calculateOperatingMinutes(schedules, periodStart, periodEnd);
-
-            if (operatingMinutes == 0) {
-                // Denominator is 0; rate is null/NA, skip without alerting or resolving
-                continue;
-            }
-
-            List<Booking> bookings =
-                    bookingsByResource.getOrDefault(resource.getId(), Collections.emptyList());
-            int scheduledMinutes = calculateScheduledMinutes(bookings, periodStartUtc, periodEndUtc);
-
-            double rawPercent = (scheduledMinutes * 100.0) / operatingMinutes;
-            BigDecimal actualPercent =
-                    BigDecimal.valueOf(Math.round(rawPercent * 100.0) / 100.0).setScale(2, RoundingMode.HALF_UP);
-
-            BigDecimal threshold = resource.getUtilizationThreshold() != null
-                    ? resource.getUtilizationThreshold()
-                    : ResourceResponse.DEFAULT_UTILIZATION_THRESHOLD;
-
-            boolean breached = actualPercent.compareTo(threshold) > 0;
-
-            if (breached) {
-                if (activeAlertOpt.isPresent()) {
-                    Alert alert = activeAlertOpt.get();
-                    alert.updateMetrics(actualPercent, scheduledMinutes, operatingMinutes, periodStart, periodEnd);
-                } else {
-                    String dedupKey = "HIGH_UTILIZATION:" + resource.getId() + ":" + periodStart + ":" + periodEnd;
-                    Alert newAlert = new Alert(
-                            UuidCreator.getTimeOrderedEpoch(),
-                            resource,
-                            periodStart,
-                            periodEnd,
-                            dedupKey,
-                            threshold,
-                            actualPercent,
-                            scheduledMinutes,
-                            operatingMinutes,
-                            now
-                    );
-                    alertRepository.save(newAlert);
-
-                    if (resource.getDepartment() != null) {
-                        List<User> managers = userRepository.findByDepartment_IdAndRoleAndIsActiveTrue(
-                                resource.getDepartment().getId(), Role.MANAGER);
-                        for (User m : managers) {
-                            notificationService.dispatchUtilizationAlert(
-                                    newAlert.getId(),
-                                    m.getId(),
-                                    resource.getName(),
-                                    actualPercent,
-                                    now
-                            );
-                        }
-                    } else {
-                        List<User> admins = userRepository.findByRoleAndIsActiveTrue(Role.ADMIN);
-                        for (User a : admins) {
-                            notificationService.dispatchUtilizationAlert(
-                                    newAlert.getId(),
-                                    a.getId(),
-                                    resource.getName(),
-                                    actualPercent,
-                                    now
-                            );
-                        }
-                    }
-                }
-            } else {
-                if (activeAlertOpt.isPresent()) {
-                    activeAlertOpt.get().resolve("RATE_NORMALIZED", now);
-                }
+        // Each resource commits independently through a separate proxied worker.
+        for (UUID resourceId : resourceRepository.findAll().stream().map(Resource::getId).toList()) {
+            try {
+                alertEvaluationWorker.evaluate(resourceId, evaluationDate, now);
+            } catch (RuntimeException ex) {
+                log.error("Alert evaluation failed for resource {} ({})", resourceId, ex.getClass().getSimpleName());
             }
         }
     }
@@ -392,6 +290,10 @@ public class AnalyticsService {
                     "Only managers and admins can acknowledge alerts");
         }
 
+        UUID resourceId = alertRepository.findResourceIdById(alertId)
+                .orElseThrow(() -> ApiException.notFound(ErrorCode.ALERT_NOT_FOUND, "Alert not found: " + alertId));
+        resourceRepository.findByIdForUpdate(resourceId)
+                .orElseThrow(() -> ApiException.notFound(ErrorCode.ALERT_NOT_FOUND, "Alert resource not found"));
         Alert alert = alertRepository.findWithRelationsById(alertId)
                 .orElseThrow(() -> ApiException.notFound(ErrorCode.ALERT_NOT_FOUND, "Alert not found: " + alertId));
 
@@ -416,7 +318,7 @@ public class AnalyticsService {
         return AlertResponse.from(alert);
     }
 
-    public int calculateOperatingMinutes(
+    public static int calculateOperatingMinutes(
             List<ResourceSchedule> schedules, LocalDate from, LocalDate to) {
         if (schedules == null || schedules.isEmpty() || !from.isBefore(to)) {
             return 0;
@@ -443,7 +345,7 @@ public class AnalyticsService {
         return totalMinutes;
     }
 
-    public int calculateScheduledMinutes(
+    public static int calculateScheduledMinutes(
             List<Booking> bookings, Instant periodStartUtc, Instant periodEndUtc) {
         if (bookings == null || bookings.isEmpty()) {
             return 0;

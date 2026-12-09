@@ -31,6 +31,9 @@ public interface AlertRepository extends JpaRepository<Alert, UUID>, JpaSpecific
     @EntityGraph(attributePaths = {"resource", "resource.zone", "resource.department", "acknowledgedBy"})
     Page<Alert> findAll(Specification<Alert> spec, Pageable pageable);
 
+    @Query("select a.resource.id from Alert a where a.id = :id")
+    Optional<UUID> findResourceIdById(@Param("id") UUID id);
+
     @EntityGraph(attributePaths = {"resource", "resource.zone", "resource.department", "acknowledgedBy"})
     @Query("SELECT a FROM Alert a WHERE a.id = :id")
     Optional<Alert> findWithRelationsById(@Param("id") UUID id);

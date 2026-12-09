@@ -36,11 +36,10 @@ const BookingForm: React.FC<BookingModalProps> = ({
   const canDelegate = user?.role === 'ADMIN' || (user?.role === 'MANAGER' && !!user.department);
   const [options, setOptions] = useState<Resource[]>(resources ?? []);
   const [resourceId, setResourceId] = useState(initialResourceId || resources?.find(r => r.status === 'AVAILABLE')?.id || '');
-  const [resourceQuery, setResourceQuery] = useState('');
   const [resourcePage, setResourcePage] = useState(0);
   const [moreResources, setMoreResources] = useState(false);
   const [catalogRevision, setCatalogRevision] = useState(0);
-  const catalogKey = `${resourceQuery}/${resourcePage}/${catalogRevision}`;
+  const catalogKey = `${resourcePage}/${catalogRevision}`;
   const [catalogResult, setCatalogResult] = useState<{ key: string; error?: string } | null>(null);
   const resourcesLoading = !resources && catalogResult?.key !== catalogKey;
   const catalogError = catalogResult?.key === catalogKey ? catalogResult.error : null;
@@ -49,11 +48,10 @@ const BookingForm: React.FC<BookingModalProps> = ({
   const [end, setEnd] = useState(() => initialEndTime || '');
   const [purpose, setPurpose] = useState('');
   const [ownerId, setOwnerId] = useState('');
-  const [ownerQuery, setOwnerQuery] = useState('');
   const [ownerPage, setOwnerPage] = useState(0);
   const [owners, setOwners] = useState<BookingOwner[]>([]);
   const [moreOwners, setMoreOwners] = useState(false);
-  const ownerKey = `${ownerQuery}/${ownerPage}`;
+  const ownerKey = `${ownerPage}`;
   const [ownerResult, setOwnerResult] = useState<{ key: string; error?: string } | null>(null);
   const ownerError = ownerResult?.key === ownerKey ? ownerResult.error : null;
   const ownersLoading = canDelegate && ownerResult?.key !== ownerKey;
@@ -68,7 +66,7 @@ const BookingForm: React.FC<BookingModalProps> = ({
     if (resources) return;
     let active = true;
     const timer = setTimeout(() => {
-      searchBookingResources(resourceQuery, resourcePage).then(result => {
+      searchBookingResources('', resourcePage).then(result => {
         if (!active) return;
         setOptions(previous => resourcePage === 0 ? result.items : [...previous, ...result.items]);
         setMoreResources(!result.page.last);
@@ -76,12 +74,12 @@ const BookingForm: React.FC<BookingModalProps> = ({
       }).catch(e => { if (active) setCatalogResult({ key: catalogKey, error: message(e) }); });
     }, 200);
     return () => { active = false; clearTimeout(timer); };
-  }, [resources, resourceQuery, resourcePage, catalogKey]);
+  }, [resources, resourcePage, catalogKey]);
   useEffect(() => {
     if (!canDelegate) return;
     let active = true;
     const timer = setTimeout(() => {
-      searchBookingOwners(ownerQuery, ownerPage).then(result => {
+      searchBookingOwners('', ownerPage).then(result => {
         if (!active) return;
         setOwners(previous => ownerPage === 0 ? result.items : [...previous, ...result.items]);
         setMoreOwners(!result.page.last);
@@ -89,7 +87,7 @@ const BookingForm: React.FC<BookingModalProps> = ({
       }).catch(e => { if (active) setOwnerResult({ key: ownerKey, error: message(e) }); });
     }, 200);
     return () => { active = false; clearTimeout(timer); };
-  }, [canDelegate, ownerQuery, ownerPage, ownerKey]);
+  }, [canDelegate, ownerPage, ownerKey]);
   useEffect(() => {
     if (!resourceId || !date) return;
     let active = true;
@@ -126,32 +124,25 @@ const BookingForm: React.FC<BookingModalProps> = ({
       </div>
       <form onSubmit={handleSubmit} className="p-5 space-y-4">
         {error && <p role="alert" className="p-3 text-sm bg-[#FFEBEE] text-[#C62828] rounded">{error}</p>}
-        {!resources && <label className="block text-xs">Find resource<input aria-label="Find resource" className={inputClass} value={resourceQuery} disabled={submitting}
-          onChange={e => { setResourceQuery(e.target.value); setResourcePage(0); setResourceId(''); setStart(''); setEnd(''); }} /></label>}
-        <label className="block text-xs">Resource<select aria-label="Resource" className={inputClass} value={resourceId} disabled={submitting || resourcesLoading} required onChange={e => { setResourceId(e.target.value); setStart(''); setEnd(''); }}>
+        <label className="relative block text-xs">Resource{resourcesLoading && <span role="status" className="absolute right-0 top-0 text-[#8A8070]">Loading resources…</span>}<select aria-label="Resource" className={inputClass} value={resourceId} disabled={submitting || resourcesLoading} required onChange={e => { setResourceId(e.target.value); setStart(''); setEnd(''); }}>
           <option value="">Select a resource</option>
           {options.map(resource => <option key={resource.id} value={resource.id} disabled={resource.status !== 'AVAILABLE'}>{resource.name} · {resource.type}{resource.status !== 'AVAILABLE' ? ` (${resource.status})` : ''}</option>)}
         </select></label>
-        {resourcesLoading && <p role="status" className="text-xs">Loading resources…</p>}
         {catalogError && <p role="alert">{catalogError} <button type="button" onClick={() => setCatalogRevision(r => r + 1)}>Retry resources</button></p>}
         {!resources && moreResources && <button type="button" disabled={resourcesLoading} onClick={() => setResourcePage(p => p + 1)} className="text-xs underline">Load more resources</button>}
         {!resourcesLoading && !catalogError && options.length === 0 && <p role="status" className="text-xs">No available resources found.</p>}
         {canDelegate && <fieldset className="space-y-2" disabled={submitting}>
-          <label className="block text-xs">Find a person<input aria-label="Find a person" className={inputClass} value={ownerQuery}
-            onChange={e => { setOwnerQuery(e.target.value); setOwnerPage(0); setOwnerId(''); }} /></label>
-          <label className="block text-xs">Book for<select aria-label="Book for" className={inputClass} value={ownerId} disabled={ownersLoading} onChange={e => setOwnerId(e.target.value)}>
+          <label className="relative block text-xs">Book for{ownersLoading && <span role="status" className="absolute right-0 top-0 text-[#8A8070]">Loading people…</span>}<select aria-label="Book for" className={inputClass} value={ownerId} disabled={ownersLoading} onChange={e => setOwnerId(e.target.value)}>
             <option value="">Myself</option>{owners.filter(owner => owner.id !== user?.id).map(owner => <option key={owner.id} value={owner.id}>{owner.username}</option>)}
           </select></label>
-          {ownersLoading && <p role="status" className="text-xs">Loading people…</p>}
           {ownerError && <p role="alert">{ownerError} You can still book for yourself.</p>}
           {moreOwners && <button type="button" disabled={ownersLoading} onClick={() => setOwnerPage(p => p + 1)} className="text-xs underline">Load more people</button>}
         </fieldset>}
         <label className="block text-xs">Date<input aria-label="Date" type="date" required className={inputClass} value={date} min={businessDate()} max={dateAfter(businessDate(), 30)} disabled={submitting} onChange={e => { setDate(e.target.value); setStart(''); setEnd(''); }} /></label>
-        {resourceId && !current && <p role="status" className="text-sm">Loading availability…</p>}
         {current?.error && <div role="alert" className="text-sm text-[#C62828]">{current.error} <button type="button" onClick={() => setRefresh(r => r + 1)} className="underline">Retry availability</button></div>}
         {current?.value && slots.length === 0 && <p role="status" className="text-sm">No bookable slots on this date. Try another date or resource.</p>}
         <div className="grid grid-cols-2 gap-3">
-          <label className="block text-xs">Start time<select aria-label="Start time" required className={inputClass} value={start} disabled={submitting || !slots.length} onChange={e => { setStart(e.target.value); setEnd(''); }}>
+          <label className="relative block text-xs">Start time{resourceId && !current && <span role="status" className="absolute right-0 top-0 text-[#8A8070]">Loading availability…</span>}<select aria-label="Start time" required className={inputClass} value={start} disabled={submitting || !slots.length} onChange={e => { setStart(e.target.value); setEnd(''); }}>
             <option value="">Select start</option>{slots.map(slot => <option key={slot.startTime} value={slot.startTime}>{businessTime(slot.startTime)}</option>)}
           </select></label>
           <label className="block text-xs">End time<select aria-label="End time" required className={inputClass} value={end} disabled={submitting || !ends.length} onChange={e => setEnd(e.target.value)}>

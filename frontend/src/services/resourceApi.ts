@@ -1,4 +1,5 @@
 import { apiRequest } from '../lib/api.ts';
+import { resourceCache } from '../lib/resourceCache.ts';
 import type {
   DayOfWeek,
   Department,
@@ -57,27 +58,76 @@ export interface ResourceListParams {
   minCapacity?: number;
 }
 
-export const listResources = (params: ResourceListParams = {}) => {
+const resourceListKey = (params: ResourceListParams): string => {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined) query.set(key, String(value));
   });
-  return apiRequest<Page<Resource>>(`/api/v1/resources?${query}`);
+  // Sort for a stable cache key regardless of param insertion order.
+  query.sort();
+  return `resources:${query}`;
+};
+
+/**
+ * Fetches a page of resources with stale-while-revalidate caching.
+ *
+ * - If a fresh (<60 s) cached response exists, it is returned immediately.
+ * - If the cache is stale but present, the stale data is returned as-is
+ *   AND a background re-fetch updates the cache for the next caller.
+ * - Cache is invalidated automatically on any write (create/update/delete).
+ */
+export const listResources = (params: ResourceListParams = {}): Promise<Page<Resource>> => {
+  const key = resourceListKey(params);
+  const cached = resourceCache.get<Page<Resource>>(key);
+
+  if (cached) {
+    // Kick off a background refresh so the next navigation is fresh.
+    if (resourceCache.isStale(key)) {
+      void fetchAndCache(key, params);
+    }
+    return Promise.resolve(cached);
+  }
+
+  return fetchAndCache(key, params);
+};
+
+const fetchAndCache = (key: string, params: ResourceListParams): Promise<Page<Resource>> => {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined) query.set(k, String(v));
+  });
+  return apiRequest<Page<Resource>>(`/api/v1/resources?${query}`).then((page) => {
+    resourceCache.set(key, page);
+    return page;
+  });
 };
 
 /** Includes the weekly schedule; a DELETED resource is reported as 404. */
 export const getResource = (id: string) => apiRequest<ResourceDetail>(`/api/v1/resources/${id}`);
 
 export const createResource = (input: ResourceCreateInput) =>
-  apiRequest<Resource>('/api/v1/resources', { method: 'POST', ...json(input) });
+  apiRequest<Resource>('/api/v1/resources', { method: 'POST', ...json(input) }).then((r) => {
+    resourceCache.invalidate();
+    return r;
+  });
 
 export const updateResource = (id: string, input: ResourceUpdateInput) =>
-  apiRequest<ResourceDetail>(`/api/v1/resources/${id}`, { method: 'PATCH', ...json(input) });
+  apiRequest<ResourceDetail>(`/api/v1/resources/${id}`, { method: 'PATCH', ...json(input) }).then((r) => {
+    resourceCache.invalidate();
+    return r;
+  });
 
 export const updateResourceStatus = (id: string, status: Exclude<ResourceStatus, 'DELETED'>, reason?: string) =>
-  apiRequest<Resource>(`/api/v1/resources/${id}/status`, { method: 'PATCH', ...json({ status, reason }) });
+  apiRequest<Resource>(`/api/v1/resources/${id}/status`, { method: 'PATCH', ...json({ status, reason }) }).then((r) => {
+    resourceCache.invalidate();
+    return r;
+  });
 
-export const deleteResource = (id: string) => apiRequest<void>(`/api/v1/resources/${id}`, { method: 'DELETE' });
+export const deleteResource = (id: string) =>
+  apiRequest<void>(`/api/v1/resources/${id}`, { method: 'DELETE' }).then((r) => {
+    resourceCache.invalidate();
+    return r;
+  });
 
 export const listZones = () => apiRequest<Zone[]>('/api/v1/zones');
 

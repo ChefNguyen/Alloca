@@ -1,5 +1,6 @@
 package com.alloca.notification.service;
 
+import com.alloca.auth.domain.Role;
 import com.alloca.auth.domain.User;
 import com.alloca.booking.domain.Booking;
 import com.alloca.notification.domain.NotificationType;
@@ -27,18 +28,27 @@ public class NotificationService {
     }
 
     public void confirmBooking(Booking booking, Instant now) {
-        notifyRecipient(booking, booking.getUser(), NotificationType.BOOKING_CONFIRMED,
+        User owner = booking.getUser();
+        User creator = booking.getCreatedBy();
+        notifyRecipient(booking, owner, NotificationType.BOOKING_CONFIRMED,
                 "Booking confirmed", "Your booking has been confirmed.", now);
+        if (!owner.getId().equals(creator.getId()) && creator.getRole() == Role.MANAGER) {
+            notifyRecipient(booking, creator, NotificationType.BOOKING_CONFIRMED,
+                    "Booking confirmed", "The booking you created for " + owner.getFullname() + " has been confirmed.", now);
+        }
     }
 
     public void cancelBooking(Booking booking, Instant now) {
         User owner = booking.getUser();
         User creator = booking.getCreatedBy();
-        notifyRecipient(booking, owner, NotificationType.BOOKING_CANCELLED,
-                "Booking cancelled", "Your booking has been cancelled.", now);
+        String actor = booking.getCancelledBy() == null ? "An authorized user" : booking.getCancelledBy().getFullname();
+        String reason = booking.getCancelReason();
+        String resource = booking.getResource() == null ? "Booking" : booking.getResource().getName();
+        String message = resource + " (" + booking.getStartTime() + ") cancelled by " + actor
+                + (reason == null || reason.isBlank() ? "." : ". Reason: " + reason);
+        notifyRecipient(booking, owner, NotificationType.BOOKING_CANCELLED, "Booking cancelled", message, now);
         if (!owner.getId().equals(creator.getId())) {
-            notifyRecipient(booking, creator, NotificationType.BOOKING_CANCELLED,
-                    "Booking cancelled", "A booking you created has been cancelled.", now);
+            notifyRecipient(booking, creator, NotificationType.BOOKING_CANCELLED, "Booking cancelled", message, now);
         }
     }
 
@@ -51,6 +61,16 @@ public class NotificationService {
         notificationRepository.insertBookingNotification(
                 UuidCreator.getTimeOrderedEpoch(), recipient.getId(), booking.getId(),
                 type.name(), dedupKey, title, message, now);
+    }
+
+    public boolean remindBooking(Booking booking, Instant now) {
+        User owner = booking.getUser();
+        if (!owner.isActive()) return false;
+        String key = NotificationType.BOOKING_REMINDER.name() + ":" + booking.getId() + ":" + owner.getId();
+        int inserted = notificationRepository.insertBookingNotification(UuidCreator.getTimeOrderedEpoch(), owner.getId(),
+                booking.getId(), NotificationType.BOOKING_REMINDER.name(), key, "Booking reminder",
+                "Your booking starts soon.", now);
+        return inserted == 1 || notificationRepository.existsByDedupKey(key);
     }
 
     public void dispatchUtilizationAlert(UUID alertId, UUID recipientUserId, String resourceName, BigDecimal rate, Instant now) {

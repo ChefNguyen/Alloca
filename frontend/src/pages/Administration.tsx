@@ -6,6 +6,8 @@ import { ResourceScheduleModal } from '@/components/admin/ResourceScheduleModal'
 import { SimpleField, SimpleFormModal } from '@/components/admin/SimpleFormModal';
 import { UserFormModal, UserFormValues } from '@/components/admin/UserFormModal';
 import { ApiError } from '@/lib/api';
+import { BUSINESS_ZONE } from '@/lib/bookingTime';
+import { notificationApi } from '@/services/notificationApi';
 import {
   createDepartment,
   createResource,
@@ -77,6 +79,33 @@ export const Administration: React.FC = () => {
   const [userFormFieldErrors, setUserFormFieldErrors] = useState<Record<string, string>>({});
 
   const [reminderLeadTime, setReminderLeadTime] = useState<number>(15);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [settingsRevision, setSettingsRevision] = useState(0);
+  useEffect(() => {
+    if (activeTab !== 'settings') return;
+    let active = true;
+    setSettingsLoading(true); setSettingsError(null); setSettingsReady(false);
+    notificationApi.getSettings().then(value => {
+      if (active) { setReminderLeadTime(value.reminderMinutesBefore); setSettingsReady(true); }
+    }).catch(error => { if (active) setSettingsError(describeError(error)); })
+      .finally(() => { if (active) setSettingsLoading(false); });
+    return () => { active = false; };
+  }, [activeTab, settingsRevision]);
+
+  const saveSettings = async () => {
+    if (!Number.isInteger(reminderLeadTime) || reminderLeadTime < 1 || reminderLeadTime > 1440) {
+      setSettingsError('Reminder lead time must be an integer from 1 to 1440 minutes.'); return;
+    }
+    setSettingsLoading(true); setSettingsError(null); setFeedback(null);
+    try {
+      const saved = await notificationApi.updateSettings(reminderLeadTime);
+      setReminderLeadTime(saved.reminderMinutesBefore);
+      setFeedback({ kind: 'success', message: 'System settings saved successfully.' });
+    } catch (error) { setSettingsError(describeError(error)); }
+    finally { setSettingsLoading(false); }
+  };
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
 
   // `editing === undefined` means the modal is closed; `null` means create mode.
@@ -911,7 +940,7 @@ export const Administration: React.FC = () => {
                   <span className="text-[11px] text-[#8A8070] font-mono">{dept.id}</span>
                 </div>
                 <p className="text-xs text-[#8A8070]">
-                  Created: {new Date(dept.createdAt).toLocaleDateString()}
+                  Created: {new Date(dept.createdAt).toLocaleDateString(undefined, { timeZone: BUSINESS_ZONE })}
                 </p>
                 <div className="pt-2.5 border-t border-[#E5E0D8]/60 flex items-center justify-between text-xs">
                   <span className="font-medium text-[#22C55E]">● Active department</span>
@@ -948,10 +977,12 @@ export const Administration: React.FC = () => {
             </h2>
           </div>
 
+          {settingsError && <p role="alert" className="text-sm text-red-700">{settingsError} <button type="button" onClick={() => setSettingsRevision(v => v + 1)}>Reload settings</button></p>}
+          {settingsLoading && <p role="status" className="text-sm">Loading settings…</p>}
           <div className="space-y-4">
             {/* Reminder Lead Time */}
             <div className="p-4 rounded-[6px] bg-[#F0EDE8]/40 space-y-2">
-              <label className="block text-xs font-bold text-[#242424]">
+              <label htmlFor="reminder-lead-time" className="block text-xs font-bold text-[#242424]">
                 Booking Reminder Lead Time (Minutes)
               </label>
               <p className="text-xs text-[#8A8070]">
@@ -959,9 +990,11 @@ export const Administration: React.FC = () => {
               </p>
               <div className="flex items-center gap-3 pt-1">
                 <input
+                  id="reminder-lead-time"
                   type="number"
                   min="1"
                   max="1440"
+                  disabled={settingsLoading || !settingsReady}
                   value={reminderLeadTime}
                   onChange={(e) => setReminderLeadTime(Number(e.target.value))}
                   className="w-28 h-10 px-3 rounded-[6px] bg-[#FAFAF8] shadow-card text-sm font-bold text-[#242424] border-0 focus:ring-1 focus:ring-[#8A8070] focus:outline-none"
@@ -992,7 +1025,8 @@ export const Administration: React.FC = () => {
             </div>
 
             <button
-              onClick={() => showNotice('System settings saved successfully.')}
+              onClick={() => void saveSettings()}
+              disabled={settingsLoading || !settingsReady}
               className="px-5 py-2.5 rounded-[6px] bg-[#242424] hover:bg-black text-white text-xs font-bold shadow-card transition-colors cursor-pointer"
             >
               Save Settings

@@ -38,13 +38,34 @@ class NotificationServiceTest {
     }
 
     @Test
-    void confirmationIsSentOnlyToOwnerEvenForDelegatedBooking() {
+    void confirmationNotifiesOwnerAndManagerWhoCreatedBooking() {
         User owner = user(UUID.randomUUID());
-        User creator = user(UUID.randomUUID());
+        User creator = manager(UUID.randomUUID());
         Booking booking = booking(owner, creator);
 
         notificationService.confirmBooking(booking, NOW);
 
+        verifyNotification(booking, owner, "BOOKING_CONFIRMED");
+        verifyNotification(booking, creator, "BOOKING_CONFIRMED");
+        verifyNoMoreInteractions(notificationRepository);
+    }
+
+    @Test
+    void confirmationForSelfBookingIsNotDuplicated() {
+        UUID id = UUID.randomUUID();
+        Booking booking = booking(manager(id), manager(id));
+        notificationService.confirmBooking(booking, NOW);
+        verifyNotification(booking, booking.getUser(), "BOOKING_CONFIRMED");
+        verifyNoMoreInteractions(notificationRepository);
+    }
+
+    @Test
+    void confirmationSkipsInactiveManager() {
+        User owner = user(UUID.randomUUID());
+        User creator = manager(UUID.randomUUID());
+        creator.deactivate();
+        Booking booking = booking(owner, creator);
+        notificationService.confirmBooking(booking, NOW);
         verifyNotification(booking, owner, "BOOKING_CONFIRMED");
         verifyNoMoreInteractions(notificationRepository);
     }
@@ -55,8 +76,12 @@ class NotificationServiceTest {
         User creator = user(UUID.randomUUID());
         Booking booking = booking(owner, creator);
         booking.setCancelledBy(user(UUID.randomUUID()));
+        booking.setCancelReason("Changed plans");
 
         notificationService.cancelBooking(booking, NOW);
+        verify(notificationRepository, times(2)).insertBookingNotification(any(UUID.class), any(UUID.class),
+                eq(booking.getId()), eq("BOOKING_CANCELLED"), anyString(), eq("Booking cancelled"),
+                eq("Booking (" + booking.getStartTime() + ") cancelled by Test User. Reason: Changed plans"), eq(NOW));
 
         verifyNotification(booking, owner, "BOOKING_CANCELLED");
         verifyNotification(booking, creator, "BOOKING_CANCELLED");
@@ -143,6 +168,11 @@ class NotificationServiceTest {
     private static User user(UUID id) {
         return new User(id, "user-" + id, id + "@example.test", "unused-hash", "Test User",
                 Role.EMPLOYEE, null);
+    }
+
+    private static User manager(UUID id) {
+        return new User(id, "manager-" + id, id + "@example.test", "unused-hash", "Test Manager",
+                Role.MANAGER, null);
     }
 
     private static Booking booking(User owner, User creator) {

@@ -786,35 +786,51 @@ paths:
   /notifications/{notificationId}/read:
     parameters:
       - { $ref: '#/components/parameters/NotificationId' }
-    post:
+    patch:
       tags: [Notifications]
       operationId: markNotificationRead
-      summary: Đánh dấu thông báo đã đọc
+      summary: Đánh dấu một thông báo đã đọc
+      description: Chỉ người nhận của thông báo mới được thực hiện; trả 404 nếu không tìm thấy hoặc không phải của mình.
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
       responses:
-        '204': { description: Thông báo đã được đánh dấu là đã đọc }
+        '200':
+          description: Thông báo đã được đánh dấu là đã đọc; trả về bản ghi cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notification' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /notification-settings:
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      operationId: markAllNotificationsRead
+      summary: Đánh dấu toàn bộ thông báo của người dùng hiện tại là đã đọc
+      description: Chỉ ảnh hưởng đến thông báo chưa đọc của chính người dùng; không trả lỗi nếu không có thông báo nào.
+      x-roles: [EMPLOYEE, MANAGER, ADMIN]
+      responses:
+        '204': { description: Tất cả thông báo đã được đánh dấu là đã đọc }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /system/settings:
     get:
       tags: [Notifications]
-      operationId: getNotificationSettings
-      summary: Lấy cấu hình reminder toàn hệ thống
+      operationId: getSystemSettings
+      summary: Lấy cấu hình hệ thống (reminder lead time)
       x-roles: [ADMIN]
       responses:
         '200':
-          description: Cấu hình reminder toàn hệ thống
+          description: Cấu hình hệ thống hiện tại
           content:
             application/json:
               schema: { $ref: '#/components/schemas/NotificationSettings' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-    put:
+    patch:
       tags: [Notifications]
-      operationId: replaceNotificationSettings
-      summary: Cập nhật cấu hình reminder toàn hệ thống
-      description: Áp dụng cho booking chưa được nhắc; không gửi lại booking đã nhắc.
+      operationId: updateSystemSettings
+      summary: Cập nhật cấu hình hệ thống (reminder lead time)
+      description: Áp dụng ngay cho booking chưa được nhắc; không gửi lại booking đã có reminder_sent_at.
       x-roles: [ADMIN]
       requestBody:
         required: true
@@ -1579,22 +1595,23 @@ components:
 
     Notification:
       type: object
-      required: [id, type, title, body, isRead, createdAt]
+      required: [id, type, title, message, isRead, createdAt]
       properties:
         id: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/NotificationType' }
         title: { type: string }
-        body: { type: string }
+        message: { type: string }
         bookingId:
           type: [string, 'null']
           format: uuid
-        resourceId:
+        alertId:
           type: [string, 'null']
           format: uuid
         isRead: { type: boolean }
         readAt:
           type: [string, 'null']
           format: date-time
+          description: Thời điểm chuyển sang đã đọc đầu tiên (UTC); gọi lại không thay đổi. Null nếu chưa đọc hoặc dữ liệu legacy đã đọc nhưng không lưu thời điểm.
         createdAt: { type: string, format: date-time }
     PagedNotifications:
       type: object
@@ -1832,6 +1849,9 @@ components:
             - BOOKING_NOT_FOUND
             - BOOKING_TIME_CONFLICT
             - BOOKING_CANNOT_BE_CANCELLED
+            - NOTIFICATION_NOT_FOUND
+            - ALERT_NOT_FOUND
+            - ALERT_CANNOT_BE_ACKNOWLEDGED
             - INTERNAL_SERVER_ERROR
         message: { type: string }
         path: { type: string }

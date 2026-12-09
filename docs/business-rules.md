@@ -69,7 +69,7 @@ Phiên bản 1.1 — 2026-10-11. Tài liệu nguồn cho SRS, API, sơ đồ và
 
 | Sự kiện | Recipient |
 | --- | --- |
-| Tạo booking | Chủ booking |
+| Tạo booking | Chủ booking và Manager tạo booking nếu đặt hộ; không trùng recipient |
 | Reminder | Chủ booking |
 | Cancellation | Chủ booking và người tạo nếu khác chủ booking; không trùng recipient |
 | Alert resource department | Manager active của department sở hữu resource |
