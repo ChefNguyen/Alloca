@@ -1,0 +1,7 @@
+**
+!backend/
+!backend/target/
+!backend/target/alloca-backend.jar
+!deploy/
+!deploy/aws/
+!deploy/aws/backend.Dockerfile

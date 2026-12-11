@@ -12,9 +12,9 @@ Tài liệu này là **Single Source of Truth** cho việc thiết kế Notifica
 
 | Sự kiện (Event) | Người nhận (Recipients) | Kênh bắt buộc | Kênh phụ (Tùy chọn) |
 | :--- | :--- | :---: | :---: |
-| **Xác nhận đặt chỗ** (Booking Created) | Chủ booking (`user_id`) | In-app | Email qua HTTPS API |
+| **Xác nhận đặt chỗ** (Booking Created) | Chủ booking (`user_id`) và Manager tạo booking nếu đặt hộ | In-app | Email qua HTTPS API |
 | **Nhắc lịch sắp tới** (Booking Reminder) | Chủ booking (`user_id`) | In-app | Email qua HTTPS API |
-| **Hủy đặt chỗ** (Booking Cancelled) | Chủ booking (`user_id`) và Người thao tác hủy (`created_by`) nếu khác nhau (khử trùng recipient) | In-app | Email qua HTTPS API |
+| **Hủy đặt chỗ** (Booking Cancelled) | Chủ booking (`user_id`) và người tạo ban đầu (`created_by`) nếu khác nhau (khử trùng recipient); người hủy (`cancelled_by`) không tự có thêm thông báo | In-app | Email qua HTTPS API |
 | **Cảnh báo sử dụng Resource phòng ban** | Toàn bộ **Manager active** của phòng ban sở hữu resource | In-app | Email qua HTTPS API |
 | **Cảnh báo sử dụng Resource dùng chung** | Toàn bộ **Admin active** trên hệ thống | In-app | Email qua HTTPS API |
 
@@ -26,7 +26,7 @@ Tài liệu này là **Single Source of Truth** cho việc thiết kế Notifica
   - Đặt chỗ phút chót: Nếu người dùng đặt chỗ sau mốc thời gian nhắc (`createdAt > due`), hệ thống **không gửi thông báo nhắc lịch bù/hồi tố**.
 - **Tính lũy thừa & Cơ chế Catch-up (Idempotent & Catch-up Jobs)**:
   - Các job chạy nền (hoàn tất booking, nhắc lịch, đánh giá alert) phải an toàn khi chạy lại nhiều lần (idempotent).
-  - Môi trường cloud miễn phí (Render Free Tier) có thể "ngủ" (spin-down). Khi service thức dậy (wake-up) hoặc restart, scheduler phải tự động **quét bù (catch-up)** các tác vụ hợp lệ.
+  - Khi EC2 bật lại hoặc backend restart, scheduler tự động **quét bù (catch-up)** các tác vụ hợp lệ.
 
 ### BR-JOB-01 — Mặc định triển khai (Implementation Defaults)
 - **Công thức tính mốc nhắc lịch**:
@@ -118,9 +118,11 @@ sequenceDiagram
 - `user_id`: UUID (FK `users.id`, người nhận thông báo).
 - `title`: String (Tiêu đề thông báo ngắn gọn).
 - `message`: Text (Nội dung chi tiết).
-- `type`: Enum (`BOOKING_CONFIRMED`, `BOOKING_REMINDER`, `BOOKING_CANCELLED`, `UTILIZATION_ALERT`).
-- `reference_id`: UUID (ID của Booking hoặc Alert liên quan).
+- `event_type`: Enum (`BOOKING_CONFIRMED`, `BOOKING_REMINDER`, `BOOKING_CANCELLED`, `UTILIZATION_ALERT`), được trả qua API dưới tên `type`.
+- `booking_id` hoặc `alert_id`: đúng một FK tham chiếu nguồn sự kiện; API trả `bookingId`/`alertId`.
+- `dedup_key`: unique theo event/booking-or-alert-episode/recipient.
 - `is_read`: Boolean (mặc định `false`).
+- `read_at`: Timestamp UTC của lần chuyển unread → read đầu tiên; gọi lại không đổi. Legacy đã đọc nhưng chưa có timestamp giữ `null`, không tạo thời gian giả.
 - `created_at`: Timestamp UTC.
 
 ---
@@ -128,17 +130,19 @@ sequenceDiagram
 ## 4. API Endpoints liên quan
 
 - `GET /api/v1/notifications` — Lấy danh sách thông báo của người dùng hiện tại (hỗ trợ phân trang, lọc chưa đọc).
-- `PATCH /api/v1/notifications/{id}/read` — Đánh dấu thông báo đã đọc.
-- `PATCH /api/v1/notifications/read-all` — Đánh dấu toàn bộ thông báo của người dùng là đã đọc.
-- `GET /api/v1/system/settings` — Xem cấu hình hệ thống bao gồm `reminder_lead_time_minutes` (Admin only).
-- `PATCH /api/v1/system/settings` — Cập nhật `reminder_lead_time_minutes` (Admin only).
+- `PATCH /api/v1/notifications/{id}/read` — Trả `200` notification cập nhật; `404` nếu không tồn tại hoặc không phải của người gọi.
+- `PATCH /api/v1/notifications/read-all` — Trả `204`, chỉ cập nhật own unread; không có bản ghi vẫn thành công.
+- `GET /api/v1/system/settings` — Xem cấu hình `reminderMinutesBefore` (Admin only).
+- `PATCH /api/v1/system/settings` — Cập nhật `reminderMinutesBefore` integer 1–1440, trả `200` giá trị durable (Admin only).
+
+Chuông header dùng API và polling 60 giây khi tab visible, không phải push real-time. Badge lấy tổng unread từ metadata của truy vấn `read=false`, không phải số item trên trang. Đọc notification không mở rộng booking scope. Completion job được đặc tả ở trên nhưng là task riêng, không nằm trong delivery ALC-42/44/45/46; email ALC-47 cũng ngoài phạm vi delivery này.
 
 ---
 
 ## 5. Tiêu chí kiểm thử nghiệm thu (Acceptance Test Checklist)
 
 - [ ] **TC-NOTIF-01**: Tạo booking thành công tạo đúng 1 bản ghi `BOOKING_CONFIRMED` cho `owner` trong bảng `notifications`.
-- [ ] **TC-NOTIF-02**: Quản lý đặt hộ cho nhân viên, thông báo xác nhận gửi cho chủ booking (`user_id`).
+- [ ] **TC-NOTIF-02**: Quản lý đặt hộ cho nhân viên, thông báo xác nhận gửi cho chủ booking (`user_id`) và Manager tạo booking.
 - [ ] **TC-NOTIF-03**: Khi hủy booking, nếu `created_by != user_id`, cả hai người đều nhận được thông báo hủy, không trùng lặp nếu là cùng một người.
 - [ ] **TC-NOTIF-04**: Booking tạo sau mốc `due` (ví dụ tạo trước giờ họp 10 phút khi lead time là 15 phút) **không** nhận được thông báo nhắc lịch khi scheduler chạy.
 - [ ] **TC-NOTIF-05**: Khi scheduler chạy quét, booking đủ điều kiện nhận đúng 1 thông báo nhắc lịch và `reminder_sent_at` được gán mốc thời gian; lần chạy kế tiếp không gửi lại.

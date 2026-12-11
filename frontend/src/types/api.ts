@@ -2,7 +2,7 @@
 
 export type Role = 'EMPLOYEE' | 'MANAGER' | 'ADMIN';
 
-export type ResourceType = 'MEETING_ROOM' | 'DESK' | 'EQUIPMENT';
+export type ResourceType = 'ROOM' | 'DESK' | 'EQUIPMENT';
 
 export type ResourceStatus = 'AVAILABLE' | 'SUSPENDED' | 'DELETED' | 'PARTIAL' | 'BOOKED' | 'OCCUPIED';
 
@@ -16,7 +16,14 @@ export type NotificationType =
 
 export type AlertStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
 
-export type DayOfWeek = 1 | 2 | 3 | 4 | 5 | 6 | 7; // 1 = Monday .. 7 = Sunday
+export type DayOfWeek =
+  | 'MONDAY'
+  | 'TUESDAY'
+  | 'WEDNESDAY'
+  | 'THURSDAY'
+  | 'FRIDAY'
+  | 'SATURDAY'
+  | 'SUNDAY';
 
 export interface DepartmentSummary {
   id: string;
@@ -59,6 +66,41 @@ export interface MapPosition {
   y: number;
   width: number;
   height: number;
+}
+
+export type DailyMarkerAvailability =
+  | 'AVAILABLE'
+  | 'PARTIALLY_AVAILABLE'
+  | 'UNAVAILABLE'
+  | 'UNAVAILABLE_SUSPENDED';
+
+export interface ZoneMapAvailabilityMarker {
+  resourceId: string;
+  status: ResourceStatus;
+  mapPosition: MapPosition;
+  availability: DailyMarkerAvailability;
+}
+
+export interface ZoneMapDailyAvailability {
+  zoneId: string;
+  date: string;
+  timezone: 'Asia/Ho_Chi_Minh';
+  markers: ZoneMapAvailabilityMarker[];
+}
+
+export interface ZoneMapIntervalAvailabilityMarker {
+  resourceId: string;
+  status: ResourceStatus;
+  mapPosition: MapPosition;
+  available: boolean;
+}
+
+export interface ZoneMapIntervalAvailability {
+  zoneId: string;
+  timezone: 'Asia/Ho_Chi_Minh';
+  startTime: string;
+  endTime: string;
+  markers: ZoneMapIntervalAvailabilityMarker[];
 }
 
 export interface ResourceSchedule {
@@ -146,6 +188,13 @@ export interface BookingTrendPoint {
   confirmedCount: number;
   completedCount: number;
   cancelledCount: number;
+}
+
+export interface BookingTrendReport {
+  from: string;
+  to: string;
+  timezone: 'Asia/Ho_Chi_Minh';
+  points: BookingTrendPoint[];
 }
 
 export interface UtilizationAlert {

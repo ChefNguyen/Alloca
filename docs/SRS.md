@@ -77,20 +77,19 @@ Booking concurrency dùng SELECT FOR UPDATE trên hàng resource trong PostgreSQ
 
 ### 2.4 Deployment chuẩn
 
-Nguồn chuẩn: diagrams/deployment.mmd.
+Nguồn chuẩn: diagrams/deployment.mmd và architecture/aws-deployment.md.
 
-- Frontend: Vercel Hobby, React/Vite trên CDN.
-- Backend: Render Free Web Service, Spring Boot/Java 17, HTTPS public; có cold start/ngủ khi không hoạt động theo giới hạn gói.
-- Database: Supabase PostgreSQL, kết nối JDBC qua TLS và Session Pooler phù hợp driver/transaction.
-- File: Cloudflare R2 qua S3-compatible API HTTPS; ảnh floor map không lưu trên filesystem tạm của Render.
-- Email: HTTPS Email API tùy chọn; không yêu cầu SMTP nội bộ.
-- DNS: Cloudflare tùy chọn khi có tên miền.
-- Free-tier limits có thể thay đổi, cần kiểm tra nhà cung cấp trước triển khai. Không cam kết luôn miễn phí hoặc luôn sẵn sàng.
-- Docker Compose/PostgreSQL container có thể dùng để phát triển/integration test, không phải deployment chuẩn của bản demo.
+- Frontend: React/Vite trên Cloudflare Workers Static Assets.
+- Backend: Spring Boot/Java 17 đóng gói Docker trên EC2. Worker chuyển `/api/*` tới Caddy qua Workers VPC và Tunnel, cùng origin với frontend.
+- Database: Amazon RDS PostgreSQL trong private subnet, kết nối JDBC qua TLS.
+- File: Amazon S3 private lưu ảnh floor map. Caddy đọc qua Mountpoint và trả ảnh qua Worker.
+- DNS và TLS: Cloudflare cấp hostname `workers.dev` và HTTPS.
+- Phát hành: GitHub Actions dùng AWS OIDC, ECR và Systems Manager cho backend, sau đó deploy Worker và frontend. Email tùy chọn ngoài đợt triển khai.
+- Docker Compose/PostgreSQL container dùng cho phát triển và integration test.
 
 ### 2.5 Demo và nghiệm thu
 
-Free-tier chỉ bảo đảm logic đúng khi xử lý request/job; không hứa latency khi cold start hoặc reminder đúng giờ trong lúc backend ngủ. Môi trường nghiệm thu performance/scheduler phải always-on, ghi cấu hình, dataset và thời gian đo. Catch-up không thay thế SLA nhắc trước giờ bắt đầu. Đảm bảo không mất database/upload khi redeploy backend vẫn là yêu cầu ở mọi môi trường.
+Khi EC2 dừng hoặc khởi động lại, backend và scheduler gián đoạn. Môi trường nghiệm thu performance/scheduler phải always-on, ghi cấu hình, dataset và thời gian đo. Catch-up không thay thế SLA nhắc trước giờ bắt đầu. Đảm bảo không mất database/upload khi redeploy backend vẫn là yêu cầu ở mọi môi trường.
 
 ### 2.6 HTTP contract
 
@@ -205,7 +204,7 @@ Admin tạo/sửa/suspend/reactivate/soft-delete resource. Suspend giữ booking
 
 ### 4.6 Floor Map
 
-- FR-MAP-01: Admin upload PNG/JPEG theo zone, mặc định max10 MiB; kiểm tra nội dung, upload R2, không dùng filesystem Render làm storage lâu dài. SVG chỉ là overlay UI.
+- FR-MAP-01: Admin upload PNG/JPEG theo zone, mặc định max10 MiB; kiểm tra nội dung, upload Amazon S3 để lưu bền vững. SVG chỉ là overlay UI.
 - FR-MAP-02: Admin gán x,y,width,height theo pixel ảnh gốc; trong biên ảnh và kích thước dương. Trả kích thước ảnh để UI scale; thay ảnh kiểm tra mapping cũ.
 - FR-MAP-03: bước ngày: xanh tất cả slot hợp lệ trống, vàng một phần, đỏ không có; SUSPENDED xám; DELETED ẩn non-admin. Sau chọn range: xanh nếu đủ toàn khoảng, đỏ nếu không; không dùng vàng cho khoảng invalid. Kèm text không chỉ màu.
 - FR-MAP-04: click resource trống mở form prefill; submit vẫn dùng Booking Engine và có thể409 do người khác vừa đặt. Không giữ slot bằng việc xem map.
@@ -214,7 +213,7 @@ Admin tạo/sửa/suspend/reactivate/soft-delete resource. Suspend giữ booking
 
 ### 5.1 Hiệu năng
 
-- NFR-PERF-01: create booking dưới1 giây ở môi trường nghiệm thu warmed-up, dưới50 request đang đồng thời; ghi dataset/cấu hình/kết quả theo test-plan.md. Không áp SLA này cho free-tier cold start.
+- NFR-PERF-01: create booking dưới1 giây ở môi trường nghiệm thu warmed-up, dưới50 request đang đồng thời; ghi dataset/cấu hình/kết quả theo test-plan.md. Đo sau khi backend đã khởi động và sẵn sàng.
 - NFR-PERF-02: API list resource/availability dưới500ms với điều kiện nghiệm thu tương tự; kiểm tra pagination và giới hạn query.
 - NFR-PERF-03: 20 create request đồng thời cùng resource và cùng interval xung đột, ban đầu trống -> đúng một201, còn lại409; database đúng một record. Nếu interval không overlap, các request hợp lệ đều có thể thành công.
 
@@ -229,8 +228,8 @@ Admin tạo/sửa/suspend/reactivate/soft-delete resource. Suspend giữ booking
 ### 5.3 Độ tin cậy
 
 - NFR-REL-01: ACID booking, không hai CONFIRMED overlap trên cùng resource. Lock/transaction là authoritative, không dựa UI availability.
-- NFR-REL-02: Supabase giữ dữ liệu qua redeploy backend; R2 giữ upload. Không dùng ephemeral disk Render cho dữ liệu nghiệp vụ. Backup/restore được kiểm tra bằng dữ liệu test; free-tier không là cam kết backup SLA.
-- NFR-REL-03: job restart/retry không tạo duplicate state history, alert episode hoặc notification; sleep có thể làm job trễ/bỏ reminder ngoài catch-up window theo policy, phải hiển thị giới hạn demo.
+- NFR-REL-02: RDS giữ dữ liệu quan hệ và S3 giữ ảnh qua lần redeploy backend. Kiểm tra backup/restore bằng dữ liệu test.
+- NFR-REL-03: job restart/retry không tạo duplicate state history, alert episode hoặc notification; việc dừng EC2 có thể làm job trễ hoặc bỏ reminder ngoài cửa sổ quét bù.
 
 ### 5.4 Bảo trì
 
@@ -254,10 +253,10 @@ Admin tạo/sửa/suspend/reactivate/soft-delete resource. Suspend giữ booking
 - Single organization, nội bộ username/password; không SSO/OAuth integration Phase1.
 - Quy mô mục tiêu10–200 user hoạt động; điều này khác số request đang xử lý đồng thời. NFR performance có workload kiểm thử riêng, không suy diễn capacity200 concurrent requests từ số user.
 - Admin có kỹ năng cấu hình cơ bản; user/department nhập tay; mạng ổn định ở môi trường nghiệm thu.
-- Cấu hình deployment miễn phí phục vụ demo, có thể ngủ hoặc giới hạn database. Giá/hạn mức thay đổi theo provider, kiểm tra lại trước triển khai.
+- Môi trường demo chạy trên AWS theo lịch thử nghiệm và báo cáo. Kiểm tra chi phí và hạn mức trước triển khai.
 - Lịch sử department/schedule không version trong MVP; scope/report theo cấu hình hiện tại, phải công bố. Nếu cần báo cáo lịch sử bất biến, thêm effective-dated snapshots ở giai đoạn sau.
 - Tất cả ngày/giờ dùng Asia/Ho_Chi_Minh cho nghiệp vụ và UTC lưu/trao đổi; server clock quyết định due và timeout.
-- Reminder trễ quá5 phút hoặc đến sau start không gửi; booking late-created không gửi reminder hồi tố. Đây là mặc định triển khai đi cùng lựa chọn catch-up, không cam kết reminder đúng giờ trên sleeping service.
+- Reminder trễ quá5 phút hoặc đến sau start không gửi; booking late-created không gửi reminder hồi tố. Khi EC2 bật lại, job chỉ quét bù các reminder còn hợp lệ.
 - Không tự hủy booking khi disable user, chuyển department, suspend resource hoặc sửa schedule. Schedule invalid bị chặn; Admin xử lý theo policy hủy trước start.
 
 ## 7. Trạng thái, lỗi và truy vết

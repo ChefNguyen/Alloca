@@ -57,7 +57,12 @@ Version1.1 — 2026-10-11. Đây là kế hoạch kiểm thử, **chưa phải k
 | TC-NOTIF-02 | AD hủy booking MA tạo cho A1; owner=creator variant | A1 và MA mỗi người một cancellation; variant một recipient, không trùng |
 | TC-NOTIF-03 | A1 list/read notification MA bằng ID | Không truy cập/mark-read được; mark-read của A1 idempotent |
 | TC-NOTIF-04 | Admin đổi reminder lead; nonadmin đổi; lead0/1441; booking đã nhắc | Chỉ Admin; invalid400; lead mới chỉ ảnh hưởng chưa nhắc; đã nhắc không gửi lại |
-| TC-NOTIF-05 | Email API timeout/retry | Booking/in-app vẫn thành công; không giữ resource lock khi gọi email; không log secrets |
+| TC-NOTIF-05 | Email API timeout/retry (ALC-47, ngoài delivery này) | Booking/in-app vẫn thành công; không giữ resource lock khi gọi email; không log secrets |
+| TC-NOTIF-06 | Read/read-all lặp lại, legacy read không có timestamp, user khác ID | Read timestamp đầu không đổi, legacy vẫn null, user khác 404 và không đổi DB |
+| TC-NOTIF-07 | Concurrent reminder worker, cancellation/rollback và retry | Một event/recipient, marker/event atomic, cancellation thắng thì không reminder |
+| TC-NOTIF-08 | Cùng alert chạy song song; hồi phục rồi vượt lại trong cùng kỳ | Một active episode/notification mỗi recipient; sau recovery tạo episode mới |
+
+Các ID trong bảng này khác checklist lịch sử tại `specs/notifications-and-jobs.md`; đối chiếu theo hành vi, không dùng cùng mã làm bằng chứng cho case khác.
 
 ## 6. Catch-up — FR-JOB-01/02, FR-BOOK-06; ALC-44/50 và local job tasks
 
@@ -83,7 +88,7 @@ Version1.1 — 2026-10-11. Đây là kế hoạch kiểm thử, **chưa phải k
 
 | ID | Input/tình huống | Kết quả kỳ vọng |
 | --- | --- | --- |
-| TC-MAP-01 | PNG/JPEG thật<=10MiB; fake extension; SVG; oversized | Chỉ ảnh hợp lệ;415/400 cho nội dung sai theo contract,413 quá giới hạn; resource URL không dựa disk Render |
+| TC-MAP-01 | PNG/JPEG thật ≤10 MiB, đuôi giả, SVG và ảnh quá kích thước | Ảnh hợp lệ đọc được từ S3 qua Worker. Nội dung sai trả 415 hoặc 400 theo contract. Ảnh quá giới hạn trả 413. |
 | TC-MAP-02 | Tọa độ trong/ngoài ảnh, width<=0; tablet resize; thay ảnh nhỏ hơn | Valid render đúng tỉ lệ; invalid bị400/409 theo contract; không giữ mapping ngoài ảnh âm thầm |
 | TC-MAP-03 | Ngày toàn trống/một phần/đầy/đóng; SUSPENDED/DELETED; ngày hiện tại đã qua slot | Xanh/vàng/đỏ phù hợp; suspended xám, deleted ẩn; không slot quá khứ xanh; kèm label |
 | TC-MAP-04 | Chọn range xung đột một phần; người khác đặt sau khi map xanh | Range đỏ không vàng; create revalidate trả409 nếu vừa mất slot, không tạo overlap |
@@ -99,7 +104,7 @@ Version1.1 — 2026-10-11. Đây là kế hoạch kiểm thử, **chưa phải k
 
 ## 10. Deployment và NFR — ALC-58/60/61/62/63
 
-- TC-DEPLOY-01: staging/demo Vercel->Render HTTPS, JDBC TLS->Supabase, ảnhR2; redeploy Render không mất DB/ảnh; CORS allowlist; secrets không trong code/log; restore thử dữ liệu giả. Sleep/wake đúng catch-up và thông báo giới hạn demo.
+- TC-DEPLOY-01 kiểm tra HTTPS trên workers.dev, Tunnel tới EC2, JDBC TLS tới RDS private và upload/đọc ảnh S3. Xác nhận deep link, đăng nhập, refresh cookie, Bearer token, CORS allowlist, redeploy giữ DB/ảnh, restore snapshot và catch-up sau restart. Chạy workflow phát hành từ main và lưu kết quả smoke theo Git SHA.
 - TC-DEPLOY-02: benchmark warmed-up always-on bằng workload<50 in-flight, ghi machine/provider/database version/dataset/run durations, từng latency và p50/p95/p99/max. NFR gốc yêu cầu dưới1s create và500ms list/availability: báo cả vi phạm từng request, không lặng lẽ thay bằng p95. Cold-start đo riêng không gộp. Concurrency testTC-CONC-01 bắt buộc độc lập benchmark.
 - Coverage unit service>=70%, integration/PostgreSQL trong pipeline cùng Booking Engine. Lint OpenAPI + validate examples; parse/render Mermaid; regenerate SRS PDF và kiểm tra text/Unicode. CI build/test trên push khi có app source.
 

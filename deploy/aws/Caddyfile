@@ -1,0 +1,34 @@
+http://:8081 {
+	bind 127.0.0.1
+	header -Server
+
+	@api path /api /api/*
+	handle @api {
+		header >Cache-Control "no-store"
+		reverse_proxy 127.0.0.1:8080 {
+			# Cloudflare terminates public HTTPS; this listener is private to cloudflared.
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /maps/zones/* {
+		uri strip_prefix /maps/zones
+		root * /srv/alloca/maps
+		header Cache-Control "public, max-age=300"
+		file_server
+	}
+
+	@otherMaps path /maps /maps/*
+	handle @otherMaps {
+		respond 404
+	}
+
+	handle {
+		respond 404
+	}
+
+	handle_errors {
+		header Cache-Control "no-store"
+		respond "{err.status_code} {err.status_text}" {err.status_code}
+	}
+}

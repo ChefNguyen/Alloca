@@ -12,8 +12,6 @@ info:
 servers:
   - url: /api/v1
     description: Base path tương đối cho môi trường hiện tại
-  - url: https://alloca-api.onrender.com/api/v1
-    description: URL Render mẫu, thay bằng hostname thực tế khi triển khai
 tags:
   - name: Authentication
     description: Đăng nhập, refresh token và hồ sơ cá nhân
@@ -40,6 +38,9 @@ security:
 
 paths:
   /auth/login:
+    parameters:
+      - $ref: '#/components/parameters/AuthOrigin'
+      - $ref: '#/components/parameters/AuthRequestHeader'
     post:
       tags: [Authentication]
       operationId: login
@@ -54,26 +55,32 @@ paths:
       responses:
         '200':
           description: Đăng nhập thành công
+          headers:
+            Set-Cookie:
+              description: Host-only alloca_refresh cookie; HttpOnly, Secure, SameSite=Lax by default, Path=/api/v1/auth. Refresh token is never returned in JSON.
+              schema: { type: string }
+            Cache-Control:
+              schema: { type: string, const: no-store }
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
   /auth/refresh:
+    parameters:
+      - $ref: '#/components/parameters/AuthOrigin'
+      - $ref: '#/components/parameters/AuthRequestHeader'
     post:
       tags: [Authentication]
       operationId: refreshAccessToken
       summary: Cấp access token mới
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshTokenRequest'
+      description: Reads alloca_refresh from the HttpOnly cookie. No JSON body is required; body tokens are not accepted as credentials. Invalid or missing cookies return 401 and expire the cookie.
+      security:
+        - refreshCookie: []
       responses:
         '200':
           description: Access token mới
@@ -83,7 +90,27 @@ paths:
                 $ref: '#/components/schemas/AccessTokenResponse'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: Clear this browser's refresh cookie
+      description: Requires trusted Origin and X-Requested-With. Does not require an access token or revoke copied JWTs. Clear access token memory on the client too.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AuthOrigin'
+        - $ref: '#/components/parameters/AuthRequestHeader'
+      responses:
+        '204':
+          description: Cookie expired, including when already absent
+          headers:
+            Set-Cookie:
+              description: Same cookie name/path/flags with Max-Age=0.
+              schema: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /auth/me:
     get:
@@ -433,7 +460,8 @@ paths:
     delete:
       tags: [Zones]
       operationId: deleteZone
-      summary: Xóa khu vực không chứa tài nguyên
+      summary: Xóa mềm khu vực không còn tài nguyên chưa xóa
+      description: Bị chặn (409 ZONE_IN_USE) khi còn resource chưa bị xóa mềm trong khu vực. Resource đã xóa mềm vẫn giữ tham chiếu tới khu vực để phục vụ lịch sử, nên khu vực chỉ bị ẩn (deleted_at), không bị xóa vật lý; sau đó nó được coi như không tồn tại (404).
       x-roles: [ADMIN]
       responses:
         '204': { description: Khu vực đã xóa }
@@ -756,35 +784,51 @@ paths:
   /notifications/{notificationId}/read:
     parameters:
       - { $ref: '#/components/parameters/NotificationId' }
-    post:
+    patch:
       tags: [Notifications]
       operationId: markNotificationRead
-      summary: Đánh dấu thông báo đã đọc
+      summary: Đánh dấu một thông báo đã đọc
+      description: Chỉ người nhận của thông báo mới được thực hiện; trả 404 nếu không tìm thấy hoặc không phải của mình.
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
       responses:
-        '204': { description: Thông báo đã được đánh dấu là đã đọc }
+        '200':
+          description: Thông báo đã được đánh dấu là đã đọc; trả về bản ghi cập nhật
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notification' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
-  /notification-settings:
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      operationId: markAllNotificationsRead
+      summary: Đánh dấu toàn bộ thông báo của người dùng hiện tại là đã đọc
+      description: Chỉ ảnh hưởng đến thông báo chưa đọc của chính người dùng; không trả lỗi nếu không có thông báo nào.
+      x-roles: [EMPLOYEE, MANAGER, ADMIN]
+      responses:
+        '204': { description: Tất cả thông báo đã được đánh dấu là đã đọc }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /system/settings:
     get:
       tags: [Notifications]
-      operationId: getNotificationSettings
-      summary: Lấy cấu hình reminder toàn hệ thống
+      operationId: getSystemSettings
+      summary: Lấy cấu hình hệ thống (reminder lead time)
       x-roles: [ADMIN]
       responses:
         '200':
-          description: Cấu hình reminder toàn hệ thống
+          description: Cấu hình hệ thống hiện tại
           content:
             application/json:
               schema: { $ref: '#/components/schemas/NotificationSettings' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-    put:
+    patch:
       tags: [Notifications]
-      operationId: replaceNotificationSettings
-      summary: Cập nhật cấu hình reminder toàn hệ thống
-      description: Áp dụng cho booking chưa được nhắc; không gửi lại booking đã nhắc.
+      operationId: updateSystemSettings
+      summary: Cập nhật cấu hình hệ thống (reminder lead time)
+      description: Áp dụng ngay cho booking chưa được nhắc; không gửi lại booking đã có reminder_sent_at.
       x-roles: [ADMIN]
       requestBody:
         required: true
@@ -879,6 +923,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /reports/utilization/export:
+    get:
+      tags: [Analytics]
+      operationId: exportUtilizationReportCsv
+      summary: Xuất báo cáo utilization dạng CSV (ALC-53)
+      description: Xuất dữ liệu tỷ lệ sử dụng theo kỳ dưới dạng tệp CSV UTF-8; tuân thủ phạm vi quyền (Admin toàn hệ thống, Manager chỉ phòng ban sở hữu). PDF không nằm trong Phase 1.
+      x-roles: [MANAGER, ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/ReportFrom' }
+        - { $ref: '#/components/parameters/ReportTo' }
+        - name: resourceId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: departmentId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Tệp CSV báo cáo utilization
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /alerts/utilization:
     get:
       tags: [Alerts]
@@ -929,7 +999,7 @@ paths:
       tags: [Bookings]
       operationId: listBookings
       summary: Lấy lịch sử booking theo phạm vi role
-      description: Employee chỉ xem bản thân, Manager xem phòng ban, Admin xem toàn hệ thống.
+      description: Employee chỉ xem bản thân, Manager xem owner thuộc department hiện tại và booking của mình, Admin xem toàn hệ thống. Manager không có department chỉ xem booking của mình. Scope được áp trước phân trang và totalElements; mọi filter chỉ thu hẹp scope. from/to chọn booking giao với khoảng nửa mở [from,to), from phải nhỏ hơn to. Mặc định sort=startTime,desc; hỗ trợ startTime, endTime, createdAt, status và id, với id làm tiêu chí phụ ổn định. Lịch sử của resource đã soft-delete vẫn được giữ và trả theo scope owner.
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
       parameters:
         - { $ref: '#/components/parameters/Page' }
@@ -967,7 +1037,7 @@ paths:
       tags: [Bookings]
       operationId: createBooking
       summary: Tạo booking
-      description: userId bỏ trống nghĩa là đặt cho bản thân. Manager scope dựa trên department của booking owner; shared resource (departmentId=null) bookable cho mọi tài khoản active. startTime/endTime phải theo biên 30 phút tại Asia/Ho_Chi_Minh, kéo dài 30 phút đến 8 giờ, cùng một ngày địa phương, không ở quá khứ và không quá 30 ngày địa phương tính từ hôm nay.
+      description: userId bỏ trống nghĩa là đặt cho bản thân. Manager chỉ đặt hộ cho tài khoản active trong department hiện tại; Admin đặt hộ toàn hệ thống. createdBy luôn lấy từ principal. Department của resource không giới hạn người đặt. startTime/endTime phải theo biên 30 phút tại Asia/Ho_Chi_Minh, kéo dài 30 phút đến 8 giờ, cùng một ngày địa phương, startTime lớn hơn serverNow và không vượt quá serverNow + 30 ngày.
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
       requestBody:
         required: true
@@ -1014,7 +1084,7 @@ paths:
       tags: [Bookings]
       operationId: cancelBooking
       summary: Hủy booking trước giờ bắt đầu
-      description: Chỉ owner, Manager có department hiện tại trùng department của owner, hoặc Admin được hủy; tất cả chỉ khi booking CONFIRMED và trước start. Creator khác owner chỉ nhận thông báo bổ sung, không có quyền hủy riêng; không gửi trùng cho owner.
+      description: Chỉ owner, Manager có department hiện tại trùng department của owner, hoặc Admin được hủy; tất cả chỉ khi booking CONFIRMED và trước start. Creator khác owner chỉ nhận thông báo bổ sung, không có quyền hủy riêng; không gửi trùng cho owner. Hủy lại booking CANCELLED hoặc COMPLETED trả 409 BOOKING_CANNOT_BE_CANCELLED và không ghi thêm history hoặc notification.
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
       requestBody:
         required: false
@@ -1036,6 +1106,7 @@ paths:
       tags: [Bookings]
       operationId: getBookingStatusHistory
       summary: Lấy lịch sử chuyển trạng thái booking
+      description: Kiểm tra cùng owner scope như chi tiết booking trước khi đọc history; không cấp quyền riêng cho creator. Kết quả theo changedAt tăng dần, cùng thời điểm thì theo id; changedBy=null đại diện System.
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
       responses:
         '200':
@@ -1051,12 +1122,28 @@ paths:
 
 components:
   securitySchemes:
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: alloca_refresh
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
 
   parameters:
+    AuthOrigin:
+      name: Origin
+      in: header
+      required: true
+      description: Exact frontend origin from CORS_ALLOWED_ORIGINS. The browser sets this automatically; CLI clients must supply it.
+      schema: { type: string, format: uri }
+    AuthRequestHeader:
+      name: X-Requested-With
+      in: header
+      required: true
+      description: Required together with the trusted Origin to protect cookie-auth endpoints against CSRF.
+      schema: { type: string, const: Alloca }
     Page:
       name: page
       in: query
@@ -1177,12 +1264,6 @@ components:
       properties:
         username: { type: string, minLength: 3, maxLength: 50, example: nguyen.van.an }
         password: { type: string, minLength: 8, maxLength: 100, format: password }
-    RefreshTokenRequest:
-      type: object
-      additionalProperties: false
-      required: [refreshToken]
-      properties:
-        refreshToken: { type: string, minLength: 20 }
     AccessTokenResponse:
       type: object
       required: [accessToken, tokenType, expiresIn]
@@ -1194,9 +1275,8 @@ components:
       allOf:
         - { $ref: '#/components/schemas/AccessTokenResponse' }
         - type: object
-          required: [refreshToken, refreshExpiresIn, user]
+          required: [refreshExpiresIn, user]
           properties:
-            refreshToken: { type: string }
             refreshExpiresIn: { type: integer, const: 604800, description: Số giây }
             user: { $ref: '#/components/schemas/User' }
     ProfileUpdateRequest:
@@ -1513,22 +1593,23 @@ components:
 
     Notification:
       type: object
-      required: [id, type, title, body, isRead, createdAt]
+      required: [id, type, title, message, isRead, createdAt]
       properties:
         id: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/NotificationType' }
         title: { type: string }
-        body: { type: string }
+        message: { type: string }
         bookingId:
           type: [string, 'null']
           format: uuid
-        resourceId:
+        alertId:
           type: [string, 'null']
           format: uuid
         isRead: { type: boolean }
         readAt:
           type: [string, 'null']
           format: date-time
+          description: Thời điểm chuyển sang đã đọc đầu tiên (UTC); gọi lại không thay đổi. Null nếu chưa đọc hoặc dữ liệu legacy đã đọc nhưng không lưu thời điểm.
         createdAt: { type: string, format: date-time }
     PagedNotifications:
       type: object
@@ -1753,6 +1834,7 @@ components:
             - EMAIL_ALREADY_EXISTS
             - DEPARTMENT_NOT_FOUND
             - DEPARTMENT_IN_USE
+            - DEPARTMENT_NAME_ALREADY_EXISTS
             - ZONE_NOT_FOUND
             - ZONE_IN_USE
             - RESOURCE_NOT_FOUND
@@ -1765,6 +1847,9 @@ components:
             - BOOKING_NOT_FOUND
             - BOOKING_TIME_CONFLICT
             - BOOKING_CANNOT_BE_CANCELLED
+            - NOTIFICATION_NOT_FOUND
+            - ALERT_NOT_FOUND
+            - ALERT_CANNOT_BE_ACKNOWLEDGED
             - INTERNAL_SERVER_ERROR
         message: { type: string }
         path: { type: string }

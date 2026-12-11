@@ -32,15 +32,15 @@ flowchart TB
         scheduler -.-> analytics
     end
     subgraph data["Tầng dữ liệu"]
-        postgres[("Supabase Free PostgreSQL")]
-        uploads[("Cloudflare R2 Free Tier<br/>ảnh sơ đồ mặt bằng")]
+        postgres[("Amazon RDS PostgreSQL")]
+        uploads[("Amazon S3<br/>ảnh sơ đồ mặt bằng")]
     end
     subgraph external["Dịch vụ ngoài"]
         emailApi["Email API qua HTTPS<br/>(tùy chọn, sau commit)"]
     end
     user --> web
     apiClient -- "HTTPS + JSON / JWT" --> security
-    repositories -- "JPA / transaction / row lock<br/>qua Session Pooler" --> postgres
+    repositories -- "JPA / transaction / row lock<br/>JDBC TLS" --> postgres
     floorMap --> uploads
     notification -. "gửi email sau commit" .-> emailApi
     classDef actor fill:#EFF6FF,stroke:#2563EB,stroke-width:1.5px,color:#0F172A;

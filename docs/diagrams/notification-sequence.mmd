@@ -3,10 +3,10 @@ sequenceDiagram
     autonumber
     actor Actor as Người tạo booking hoặc người hủy được ủy quyền
     participant Booking as BookingService
-    participant Scheduler as Spring Scheduler<br/>(best effort khi Render thức)
+    participant Scheduler as Spring Scheduler<br/>(chạy khi EC2 online)
     participant Analytics as AnalyticsService
     participant Notif as NotificationService
-    participant DB as Supabase PostgreSQL
+    participant DB as Amazon RDS PostgreSQL
     participant EmailAPI as Email API qua HTTPS (tùy chọn)
     participant Web as Ứng dụng React
 
@@ -21,7 +21,7 @@ sequenceDiagram
     end
 
     rect rgb(250, 250, 250)
-        Note over Scheduler,DB: Reminder/catch-up idempotent; không bảo đảm đúng giờ khi Render ngủ
+        Note over Scheduler,DB: Reminder/catch-up idempotent; khi EC2 dừng, reminder quá cửa sổ 5 phút được bỏ qua
         Scheduler->>DB: Tìm CONFIRMED: due <= now < start, due trong 5 phút; created_at <= due; reminder_sent_at null
         loop Mỗi booking đủ điều kiện
             Scheduler->>Notif: bookingReminder(owner)
