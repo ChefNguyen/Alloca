@@ -1,13 +1,13 @@
 %%{init: {"theme":"base","themeVariables":{"background":"#F8FAFC","actorBkg":"#FEFCE8","actorBorder":"#CA8A04","actorTextColor":"#0F172A","actorLineColor":"#94A3B8","signalColor":"#64748B","signalTextColor":"#0F172A","labelBoxBkgColor":"#FAFAFA","labelBoxBorderColor":"#94A3B8","labelTextColor":"#0F172A","loopTextColor":"#475569","noteBkgColor":"#FFF7ED","noteBorderColor":"#FDBA74","noteTextColor":"#7C2D12","sequenceNumberColor":"#64748B"}}}%%
 sequenceDiagram
     autonumber
-    participant Scheduler as Spring Scheduler<br/>(best effort khi Render thức)
+    participant Scheduler as Spring Scheduler<br/>(chạy khi EC2 online)
     participant Analytics as AnalyticsService
     participant Resources as ResourceRepository
     participant Bookings as BookingRepository
     participant Alerts as AlertRepository
     participant Notif as NotificationService
-    participant DB as Supabase PostgreSQL
+    participant DB as Amazon RDS PostgreSQL
     actor Recipients as Manager/Admin
 
     Note over Scheduler,DB: Mỗi ngày đánh giá 7 ngày local đã hoàn tất trước đó; khi thức lại chỉ chạy đánh giá hiện tại, không replay alert cũ

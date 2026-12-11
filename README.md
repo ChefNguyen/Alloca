@@ -76,6 +76,10 @@ No Map Zone) so resources can be created in the Administration page.
 > seed them into a shared, staging or production environment. Seed data lives in
 > `backend/scripts/dev-seed.sql` and is intentionally not a Flyway migration.
 
+## Deploy trên AWS và Cloudflare
+
+Xem [runbook](docs/architecture/aws-deployment.md) và [sơ đồ triển khai](docs/diagrams/deployment.mmd). Workflow [Deploy Alloca to AWS and Cloudflare](.github/workflows/deploy-aws.yml) phát hành Spring Boot lên EC2 và React lên Cloudflare Workers từ nhánh `main`.
+
 ## Team workflow
 
 The backend is intentionally a scaffold. Implement each work item end to end:
