@@ -36,7 +36,7 @@ Workers VPC hiện là beta và miễn phí trong giai đoạn beta. Kiểm tra 
 
 Tạo `/etc/alloca/backend.env` từ [file mẫu](../../deploy/aws/backend.env.example) với quyền `0600`. Đặt `CORS_ALLOWED_ORIGINS` và `ALLOCA_VIEWER_ORIGIN` thành URL HTTPS chính xác của Worker. Bật secure cookies. Lưu [RDS CA bundle](https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem) tại `/etc/alloca/rds-global-bundle.pem` và dùng JDBC `sslmode=verify-full`.
 
-GitHub environment `aws-demo` chỉ cho `main` deploy. Role AWS tin cậy audience `sts.amazonaws.com` và subject `repo:ChefNguyen/Alloca:environment:aws-demo`. Quyền role giới hạn vào repository ECR, instance EC2 và tài liệu SSM `AWS-RunShellScript` dùng trong workflow. Tạo API token Cloudflare giới hạn vào tài khoản chứa Worker, có quyền Workers Scripts (Edit), Account Settings (Read) và Connectivity Directory Bind. Lưu vào GitHub environment secret `CLOUDFLARE_API_TOKEN`.
+GitHub environment `aws-demo` chỉ cho `main` deploy. Role AWS tin cậy audience `sts.amazonaws.com` và subject `repo:ChefNguyen@153198803/Alloca@1417189174:environment:aws-demo`. Để kiểm tra định dạng hiện hành, chạy `gh api repos/ChefNguyen/Alloca/actions/oidc/customization/sub --jq .sub_claim_prefix` và thêm `:environment:aws-demo` vào giá trị trả về. Quyền role giới hạn vào repository ECR, instance EC2 và tài liệu SSM `AWS-RunShellScript` dùng trong workflow. Tạo API token Cloudflare giới hạn vào tài khoản chứa Worker, có quyền Workers Scripts (Edit), Account Settings (Read) và Connectivity Directory Bind. Lưu vào GitHub environment secret `CLOUDFLARE_API_TOKEN`.
 
 | Tên | Giá trị |
 | --- | --- |
