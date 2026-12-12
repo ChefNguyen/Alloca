@@ -58,4 +58,22 @@ Get-ChildItem docs/diagrams -Filter *.mmd | ForEach-Object {
 }
 ```
 
-Generated SVG/PNG files are build artifacts and should not be committed.
+Keep local Mermaid renders out of Git. The two deployment PNGs below are published copies for reading on GitHub.
+
+## Sơ đồ triển khai
+
+- [Hạ tầng vận hành](alloca-aws-runtime.png) cho thấy Cloudflare phục vụ React và chuyển API, ảnh sơ đồ tầng qua Tunnel tới AWS.
+- [Luồng CI/CD](alloca-aws-cicd.png) cho thấy GitHub Actions phát hành backend lên ECR/EC2 trước, rồi phát hành Worker và kiểm tra URL công khai.
+
+Xem [runbook AWS và Cloudflare](../architecture/aws-deployment.md) để biết cách vận hành và rollback. [Bản vẽ CloudFront](aws-deployment.drawio) mô tả phương án trước đây.
+
+Để tạo lại ảnh, cài Graphviz (`dot`) và chạy từ thư mục gốc:
+
+```powershell
+python -m pip install diagrams==0.25.1
+python docs/tools/build_aws_diagrams.py
+```
+
+Script tạo hai cặp SVG và PNG trong `docs/diagrams/generated/`. Khi sơ đồ thay đổi, chép hai PNG cần chia sẻ từ thư mục này sang `docs/diagrams/`. SVG chứa icon nhúng và có thể xuất riêng khi cần.
+
+Các icon của AWS và một số dịch vụ khác đi kèm gói `diagrams`. Hai icon [Workers](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/workers.svg) và [Tunnel](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/tunnel.svg) lấy từ Cloudflare Docs.

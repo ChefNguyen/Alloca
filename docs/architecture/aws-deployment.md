@@ -1,6 +1,6 @@
 # Phát hành Alloca lên AWS và Cloudflare
 
-Môi trường demo dùng EC2, ECR, RDS và S3 ở Sydney (`ap-southeast-2`). React được phát hành qua Workers Static Assets tại `https://alloca.lloca.workers.dev`. Cloudflare cấp hostname và TLS cho URL này. [Sơ đồ triển khai](deployment.mmd).
+Môi trường demo dùng EC2, ECR, RDS và S3 ở Sydney (`ap-southeast-2`). React được phát hành qua Workers Static Assets tại `https://alloca.hcmut.workers.dev`. Cloudflare cấp hostname và TLS cho URL này. [Sơ đồ triển khai](deployment.mmd).
 
 ## 1. Tài nguyên AWS
 
@@ -57,3 +57,24 @@ Chạy [Deploy Alloca to AWS and Cloudflare](../../.github/workflows/deploy-aws.
 - Kiểm tra schema Flyway trên RDS, kết nối Tunnel sau reboot và ảnh bên trong Mountpoint vẫn đọc được.
 - Nếu bản backend không khởi động, `deploy-backend.sh` khôi phục container trước đó. Khi rollback cả hai phần, chọn image ECR tương thích với schema hiện tại và phiên bản tương ứng của Worker trên Cloudflare.
 - Khi dừng EC2, các endpoint API, ảnh và scheduled jobs tạm dừng. Frontend tĩnh vẫn được Cloudflare phục vụ.
+
+## 6. Vận hành môi trường demo
+
+Các cấu hình bên dưới được đặt trực tiếp trên AWS và EC2. Workflow phát hành cập nhật image và Worker. Nó không tạo các tài nguyên hoặc áp dụng lại các thiết lập vận hành này.
+
+| Hạng mục | Cấu hình đã thực hiện | Cách kiểm tra |
+| --- | --- | --- |
+| EC2 | 1 GiB swap, khai báo trong `/etc/fstab` để tự bật lại khi khởi động | Qua Systems Manager, chạy `swapon --show` và `free -h`. |
+| RDS | Bật deletion protection và giữ automated backups trong 7 ngày | Trong RDS, xem cấu hình instance và khoảng thời gian khôi phục. Đã thử point-in-time restore sang instance tạm và xóa instance thử sau khi kiểm tra. Khi cần phục hồi, tạo instance mới, kiểm tra dữ liệu rồi mới đổi endpoint ứng dụng. |
+| ECR | Quét image khi push. Lifecycle policy dọn image untagged sau 14 ngày | Trong ECR, xem image scan và Lifecycle policy của `alloca-backend`. Giữ tag SHA cần cho rollback. |
+| CloudWatch và SNS | EC2 status check gửi cảnh báo qua SNS | Xem alarm và subscription trong AWS. Người nhận đã xác nhận subscription và nhận email test từ SNS. Email test xác nhận đường gửi thư. |
+
+Cảnh báo EC2 theo dõi trạng thái máy ảo. Kiểm tra HTTP từ bên ngoài và mã hóa ổ EBS gốc vẫn là các mục chưa triển khai tại lần bàn giao này.
+
+### Khi đổi hostname Worker
+
+1. Cập nhật URL smoke test trong [workflow phát hành](../../.github/workflows/deploy-aws.yml).
+2. Trên EC2, đặt `CORS_ALLOWED_ORIGINS` và `ALLOCA_VIEWER_ORIGIN` trong `/etc/alloca/backend.env` theo URL HTTPS mới. Chạy lại quy trình deploy backend để container đọc các giá trị mới.
+3. Kiểm tra trang chủ, gọi `/api/v1/auth/me` khi chưa đăng nhập để thấy HTTP 401 và đăng nhập từ hostname mới để tạo lại phiên. Cập nhật runbook và sơ đồ sau khi xác nhận.
+
+[Workflow run xác nhận domain hiện tại](https://github.com/ChefNguyen/Alloca/actions/runs/48960715551).
