@@ -116,8 +116,8 @@ jobs:
       - name: Verify public frontend and backend routing
         shell: bash
         run: |
-          url=https://alloca.lloca.workers.dev
-          for route in / /bookings; do
+          url=https://alloca.hcmut.workers.dev
+          for route in / /my-bookings; do
             curl --silent --show-error --fail --retry 5 --retry-all-errors --max-time 15 \
               --output "$RUNNER_TEMP/alloca-page.html" "$url$route"
             grep -Fq 'id="root"' "$RUNNER_TEMP/alloca-page.html"
