@@ -28,7 +28,7 @@ jobs:
           cache: maven
 
       - name: Build and run tests
-        run: ./mvnw -B test
+        run: ./mvnw -B -ntp verify
 
   frontend:
     name: Frontend Build & Test
@@ -57,3 +57,7 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Test Cloudflare Worker routing
+        working-directory: .
+        run: node --test deploy/cloudflare/worker.test.mjs

@@ -1,6 +1,6 @@
 # Alloca diagrams
 
-This directory contains the versioned Mermaid source diagrams for Alloca. The
+This directory contains the versioned Mermaid and editable draw.io diagrams for Alloca. The
 business rules in [../business-rules.md](../business-rules.md) are canonical for
 Phase 1 behavior; the API contract is `../api/openapi.yaml` and verification is
 specified by `../test-plan.md`.
@@ -24,7 +24,7 @@ normalized to UTC.
 | Resource status | [resource-status-state.mmd](resource-status-state.mmd) | Resource suspension and safe soft deletion |
 | Components | [component.mmd](component.mmd) | Logical application architecture |
 | Data model | [erd.mmd](erd.mmd) | Persistent entities, deduplication, durable outbox, and settings |
-| Deployment | [deployment.mmd](deployment.mmd) | Canonical free-tier deployment: Vercel, Render, Supabase, R2, optional HTTPS email |
+| Deployment and CI/CD | [Mermaid source](deployment.mmd) | AWS and Cloudflare architecture and release flow |
 
 ## Key model constraints
 
@@ -38,7 +38,7 @@ normalized to UTC.
   valid slots), gray (suspended), and hidden for deleted resources. A selected
   interval is binary bookable/not bookable and must have at least 30 free
   minutes.
-- Scheduler work on Render Free is best effort. Its restart catch-up is
+- Scheduler runs while EC2 is online. Its restart catch-up is
   idempotent: complete overdue bookings, send only eligible reminders within
   five minutes of due time, and evaluate only the current alert period.
 - In-app confirmation and cancellation notifications are transactionally
@@ -46,16 +46,11 @@ normalized to UTC.
 
 ## Deployment boundary
 
-[deployment.mmd](deployment.mmd) is the deployment source of truth: Vercel
-Hobby hosts the frontend, Render Free hosts Spring Boot, Supabase Free provides
-PostgreSQL, and Cloudflare R2 stores floor-map images. An HTTPS email provider
-is optional. Docker Compose is suitable only for local development or testing,
-not the approved deployment architecture.
+The [deployment runbook](../architecture/aws-deployment.md) covers configuration, release and rollback.
 
 ## Rendering and validation
 
-All diagrams are Mermaid source. Edit `.mmd` files rather than generated image
-artifacts. If Mermaid CLI is available, render each file to validate syntax:
+The Mermaid diagrams remain editable as `.mmd` source. If Mermaid CLI is available, render each file to validate syntax:
 
 ```powershell
 Get-ChildItem docs/diagrams -Filter *.mmd | ForEach-Object {
@@ -63,4 +58,22 @@ Get-ChildItem docs/diagrams -Filter *.mmd | ForEach-Object {
 }
 ```
 
-Generated SVG/PNG files are build artifacts and should not be committed.
+Keep local Mermaid renders out of Git. The two deployment PNGs below are published copies for reading on GitHub.
+
+## Sơ đồ triển khai
+
+- [Hạ tầng vận hành](alloca-aws-runtime.png) cho thấy Cloudflare phục vụ React và chuyển API, ảnh sơ đồ tầng qua Tunnel tới AWS.
+- [Luồng CI/CD](alloca-aws-cicd.png) cho thấy GitHub Actions phát hành backend lên ECR/EC2 trước, rồi phát hành Worker và kiểm tra URL công khai.
+
+Xem [runbook AWS và Cloudflare](../architecture/aws-deployment.md) để biết cách vận hành và rollback. [Bản vẽ CloudFront](aws-deployment.drawio) mô tả phương án trước đây.
+
+Để tạo lại ảnh, cài Graphviz (`dot`) và chạy từ thư mục gốc:
+
+```powershell
+python -m pip install diagrams==0.25.1
+python docs/tools/build_aws_diagrams.py
+```
+
+Script tạo hai cặp SVG và PNG trong `docs/diagrams/generated/`. Khi sơ đồ thay đổi, chép hai PNG cần chia sẻ từ thư mục này sang `docs/diagrams/`. SVG chứa icon nhúng và có thể xuất riêng khi cần.
+
+Các icon của AWS và một số dịch vụ khác đi kèm gói `diagrams`. Hai icon [Workers](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/workers.svg) và [Tunnel](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/tunnel.svg) lấy từ Cloudflare Docs.

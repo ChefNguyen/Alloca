@@ -43,7 +43,7 @@ to Managers in that resource's department.
 
 `GET /notifications` returns only the authenticated recipient's notifications with page/size/sort and optional `read` and `type` filters. `PATCH /notifications/{id}/read` returns the updated notification; another recipient's ID and a missing ID both return 404. `PATCH /notifications/read-all` returns 204 and only affects the caller's unread notifications. `readAt` records the first transition to read and remains unchanged on retry; legacy read rows may have `readAt: null` because their original timestamp is unknown.
 
-Admins configure `reminderMinutesBefore` through `GET`/`PATCH /system/settings` (1–1440). The bell polls unread totals while the tab is visible; it is not a real-time push channel. Reminder catch-up only processes notifications due no more than five minutes ago and before start. Render Free may sleep longer, so reminders are best effort in that environment. The booking completion job and email delivery remain separate work.
+Admins configure `reminderMinutesBefore` through `GET`/`PATCH /system/settings` (1–1440). The bell polls unread totals while the tab is visible; it is not a real-time push channel. Reminder catch-up only processes notifications due no more than five minutes ago and before start. Restarting EC2 runs booking completion and checks the current alert period. A reminder outside its catch-up window is skipped. Email delivery remains optional.
 
 ## Booking and schedule rules
 

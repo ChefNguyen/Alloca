@@ -4,7 +4,7 @@ Phiên bản 1.1 — 2026-10-11. Tài liệu nguồn cho SRS, API, sơ đồ và
 
 ## 1. Nguồn chuẩn và trạng thái quyết định
 
-- Deployment: `architecture/deployment.mmd` — Vercel, Render Free, Supabase PostgreSQL, Cloudflare R2, Email API HTTPS tùy chọn. Docker Compose chỉ có thể dùng local/test, không phải deployment chuẩn.
+- Deployment: [Runbook AWS và Cloudflare](architecture/aws-deployment.md) và [sơ đồ triển khai](diagrams/deployment.mmd).
 - Nghiệp vụ: tài liệu này và `SRS.md`; HTTP contract: `api/openapi.yaml`; kiểm thử: `test-plan.md`.
 - Các đặc tả module hóa chi tiết (kèm sơ đồ Mermaid & test checklist) tại `specs/`:
   - Booking & Time: [`specs/booking-and-time.md`](specs/booking-and-time.md)
@@ -77,11 +77,11 @@ Phiên bản 1.1 — 2026-10-11. Tài liệu nguồn cho SRS, API, sơ đồ và
 
 - In-app bắt buộc; Email API HTTPS là kênh phụ, lỗi email không rollback booking.
 - Reminder lead time configurable, mặc định 15 phút. Booking phút chót vẫn được tạo; nếu tạo sau thời điểm reminder thì không gửi reminder hồi tố.
-- Có job completion, reminder, alert; idempotent và catch-up khi backend hoạt động lại. Free-tier không bảo đảm chạy đúng giờ lúc service ngủ.
+- Có job completion, reminder, alert; idempotent và catch-up khi backend hoạt động lại. Scheduler ngừng khi EC2 dừng và quét bù lúc backend khởi động.
 
 ### BR-JOB-01 — Mặc định triển khai
 
-- Lead time toàn hệ thống do Admin cấu hình (1–1440 phút); lưu durable trong database, không trong filesystem Render. Thay đổi áp dụng cho booking chưa được nhắc, không gửi lại booking đã nhắc.
+- Lead time toàn hệ thống do Admin cấu hình (1–1440 phút); lưu durable trong PostgreSQL. Thay đổi áp dụng cho booking chưa được nhắc, không gửi lại booking đã nhắc.
 - `due = start - configuredLeadTime`. Reminder chỉ đủ điều kiện khi `createdAt <= due`, `due <= now < start`, `now - due <= 5 minutes`, trạng thái còn `CONFIRMED`, chưa có reminder đã gửi.
 - Booking tạo sau due không được nhắc bù. Catch-up chỉ dành cho booking vốn đủ điều kiện nhưng job trễ. Ví dụ start10:00, due09:45: tạo09:30, wake09:48 -> gửi; tạo09:50 -> không gửi; wake09:51 -> không gửi.
 - Mốc đúng due vẫn hợp lệ; trễ đúng 5 phút còn hợp lệ; tại start không gửi. Đánh dấu đã nhắc cùng transaction tạo notification; unique event/recipient key chống trùng khi retry.
@@ -123,7 +123,7 @@ Phiên bản 1.1 — 2026-10-11. Tài liệu nguồn cho SRS, API, sơ đồ và
 - Khoảng đã chọn: xanh nếu toàn bộ khoảng đặt được; đỏ nếu không đặt được; không dùng vàng để gợi ý rằng booking xung đột có thể được chấp nhận.
 - Resource SUSPENDED: xám, không clickable booking; DELETED: không hiển thị cho non-admin. Không dùng màu làm tín hiệu duy nhất: kèm label/legend.
 - Tọa độ dùng pixel của ảnh gốc, có kích thước ảnh để scale trên UI; tọa độ/width/height nằm trong ảnh, width/height dương. Thay ảnh phải kiểm tra hoặc yêu cầu đặt lại vị trí không còn hợp lệ.
-- Giới hạn upload mặc định 10 MiB, PNG/JPEG thực tế qua kiểm tra nội dung; URL ảnh R2 có thể công khai theo deployment, không nhúng thông tin nhạy cảm vào map.
+- Giới hạn upload mặc định 10 MiB, PNG/JPEG qua kiểm tra nội dung thực tế. URL cùng origin hiển thị ảnh được lưu trên S3. Ảnh sơ đồ demo chỉ chứa thông tin được phép công bố.
 
 ## 7. Account security
 
@@ -140,7 +140,7 @@ Phiên bản 1.1 — 2026-10-11. Tài liệu nguồn cho SRS, API, sơ đồ và
 
 ## 8. Nghiệm thu và giới hạn demo
 
-- Free-tier không bảo đảm SLA hoặc reminder đúng giờ khi ngủ; báo rõ trong README/demo. Môi trường kiểm thử luôn chạy dùng để nghiệm thu scheduler và latency; không thay đổi lựa chọn cloud demo.
+- Nghiệm thu scheduler và latency khi EC2 đang chạy ổn định. Khi dừng EC2, reminder có thể vượt cửa sổ quét bù.
 - Correctness không được giảm theo môi trường: không trùng booking, không vượt scope, không tạo trùng notification vì retry.
 - Test phải có PostgreSQL integration cho transaction/row lock, không chỉ mock repository. Test thời gian dùng clock kiểm soát được.
 - Tham chiếu `test-plan.md` và `backlog/README.md`. Không coi chỉnh tài liệu là test ứng dụng đã chạy.

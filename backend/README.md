@@ -15,7 +15,7 @@ shells. It does **not** implement a Phase 1 feature.
 - Empty controller/service shells with TODO guidance tied to the Jira issue keys.
 - `/actuator/health` for a basic startup check and database health check.
 - A UTC `Clock` and `Asia/Ho_Chi_Minh` `ZoneId` bean for future business-time logic.
-- Supabase PostgreSQL `DataSource`, JPA validation mode and Flyway are wired to
+- PostgreSQL `DataSource`, JPA validation mode and Flyway are wired to
   environment variables; the migration directory intentionally has no schema yet.
 
 ## Intentionally not implemented
@@ -24,7 +24,7 @@ shells. It does **not** implement a Phase 1 feature.
 - Login, JWT issuance/validation, CORS policy and role/scope authorization.
 - Resource, schedule, booking, notification, analytics and floor-map workflows.
 - API endpoint mappings and success responses.
-- Scheduled jobs, R2/email integrations, exports and frontend API integration.
+- AWS deployment settings and release procedure are in [the AWS runbook](../docs/architecture/aws-deployment.md).
 
 The temporary security configuration permits requests so the clean scaffold can
 start locally. It must be replaced as part of Sprint 1 Auth & RBAC work, before
@@ -114,7 +114,8 @@ timezone is not recorded.
 .\backend\mvnw.cmd -f .\backend\pom.xml spring-boot:run
 ```
 
-The application imports `backend/.env` for local development and reads the same
-variables from the Render environment in deployment. Add the first migration
-before implementing database-backed features. Keep real secrets out of source
-control.
+The application imports `backend/.env` for local development and reads
+production variables injected on EC2 via `/etc/alloca/backend.env` (see
+[the AWS runbook](../docs/architecture/aws-deployment.md)). Add the first
+migration before implementing database-backed features. Keep real secrets out of
+source control.

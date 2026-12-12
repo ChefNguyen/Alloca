@@ -38,12 +38,12 @@ Do not set it to false in production. `SameSite=None` with Secure disabled fails
 startup rather than silently producing an unusable cookie.
 
 The frontend uses relative `/api/...` requests and `credentials: include`.
-Vite already proxies `/api` to localhost:8080. For Vercel/Render, configure a
-same-origin reverse proxy for `/api` and preserve Origin and Set-Cookie headers;
+Vite already proxies `/api` to localhost:8080. For deployment, the Cloudflare Worker serves
+the frontend and proxies same-origin `/api/*` traffic to EC2 through a private Tunnel. Keep API caching disabled. Preserve Origin, Authorization, X-Requested-With, cookies, and Set-Cookie;
 allow the actual frontend origin in the backend. Cookies are host-only (no
 Domain attribute), so they work through the proxy. Set Secure=true in production.
 
-If a future deployment calls Render directly from a different site, adapt the
+If a future deployment calls the EC2 origin directly from a different site, adapt the
 frontend API base URL and configure SameSite=None + Secure with exact CORS origins.
 Third-party-cookie blocking can still prevent that arrangement; a same-origin
 proxy avoids that dependency. HttpOnly prevents JS from reading the refresh
