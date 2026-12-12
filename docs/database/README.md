@@ -2,6 +2,8 @@
 
 Tài liệu đặc tả chi tiết mô hình dữ liệu quan hệ của hệ thống **Alloca Phase 1**, vận hành trên nền **Amazon RDS for PostgreSQL 15+**.
 
+Xem [bộ dữ liệu demo](rds-demo.md) để tạo fixture và đối chiếu dữ liệu trên RDS.
+
 ---
 
 ## 1. Sơ đồ Thực thể Quan hệ (Entity Relationship Diagram - ERD)
