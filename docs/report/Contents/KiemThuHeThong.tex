@@ -77,7 +77,7 @@ Bên cạnh bộ unit test chạy tức thời, nhóm thiết kế \textbf{07 b�
 \subsection{Ma trận đối chiếu tiêu chí nghiệm thu (Acceptance Test Traceability)}
 Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), Bảng~\ref{tab:acceptance_matrix} đối chiếu các nhóm ca kiểm thử nghiệm thu trọng tâm với cơ chế cài đặt và kiểm chứng tương ứng.
 
-\begin{longtable}{|p{2.9cm}|p{5.0cm}|p{4.8cm}|p{2.0cm}|}
+\begin{longtable}{|>{\raggedright\arraybackslash}p{3.2cm}|p{4.6cm}|>{\raggedright\arraybackslash}p{4.9cm}|p{1.9cm}|}
 \caption{Ma trận truy vết tiêu chí nghiệm thu hệ thống Alloca}
 \label{tab:acceptance_matrix} \\
 \hline
@@ -90,16 +90,16 @@ Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), 
 \textbf{Nhóm TC} & \textbf{Nội dung kịch bản} & \textbf{Cài đặt / Test bao phủ} & \textbf{Đánh giá} \\
 \hline
 \endhead
-\texttt{TC-TIME-01..06} & Lưới 30 phút, độ dài 30p--8h, trong ngày \texttt{Asia/Ho\_Chi\_Minh}, không quá khứ, hạn 30 ngày, khoảng tiếp giáp hợp lệ. & \texttt{BookingTimeRulesTest}, \texttt{AvailabilityCalculatorTest}, \texttt{bookingTime.ts} test & Đạt (Unit + UI) \\ \hline
-\texttt{TC-CONC-01..05} & 20 luồng đồng thời chỉ 1 thành công; hủy trễ trả \texttt{409}; không tự hủy khi sửa lịch hay khóa user. & \texttt{BookingConcurrencyIT}, \texttt{BookingServiceTest} & Đạt (CI + Unit) \\ \hline
-\texttt{TC-SCOPE-01..04} & Manager chỉ đặt/xem/hủy booking của user cùng phòng ban; đặt phòng ban khác vẫn được nếu tài nguyên rảnh. & \texttt{BookingQueryServiceTest}, \texttt{BookingQueryIT}, \texttt{AnalyticsServiceTest} & Đạt (Unit + IT) \\ \hline
-\texttt{TC-RES-01..04} & Không cho xóa trực tiếp khi \texttt{AVAILABLE}; chặn xóa nếu còn booking chưa xong; ẩn \texttt{DELETED}. & \texttt{ResourceServiceTest}, \texttt{ResourceScheduleServiceTest} & Đạt (Unit) \\ \hline
-\texttt{TC-NOTIF-01..08} & Xác nhận đặt/hủy, khử trùng người nhận, loại trừ đặt phút chót, đánh dấu đọc \texttt{read\_at}, quyền đọc riêng tư. & \texttt{NotificationServiceTest}, \texttt{ReminderWorkerTest}, \texttt{NotificationPersistenceIT} & Đạt (Unit + IT) \\ \hline
-\texttt{TC-JOB-01..04} & Hoàn tất tự động \texttt{changed\_by=null}, bỏ qua nhắc trễ quá 5 phút, quét bù khi restart không trùng lặp. & \texttt{BookingCompletionWorkerTest}, \texttt{BookingCompletionIT}, \texttt{ReminderConcurrencyIT} & Đạt (Unit + IT) \\ \hline
-\texttt{TC-STAT-01..06} & Bỏ qua \texttt{CANCELLED}, cắt khoảng nửa mở, mẫu số 0 trả \texttt{null}, ngưỡng $> 85\%$ tuyệt đối, chống spam V5, xuất CSV. & \texttt{AnalyticsServiceTest}, \texttt{AlertEvaluationJobTest}, \texttt{AlertNotificationIT} & Đạt (Unit + IT) \\ \hline
-\texttt{TC-MAP-01..04} & Chặn SVG/giả mạo bằng magic bytes, vượt 10 MiB trả 413, quy trình 2 bước (4 màu $\to$ 2 màu), click-to-book. & \texttt{FloorMapImageValidatorTest}, \texttt{FloorMapServiceTest}, \texttt{floormap.ui.test.tsx} & Đạt (Unit + UI) \\ \hline
-\texttt{TC-AUTH-01..04} & Tài khoản khóa bị chặn ngay \texttt{401}, đổi mật khẩu vô hiệu refresh token, cookie HttpOnly + CSRF origin. & \texttt{AuthServiceTest}, \texttt{RefreshCookieTest}, \texttt{CookieAuthCsrfFilterTest}, \texttt{AuthIT} & Đạt (Unit + IT + JS) \\ \hline
-\texttt{TC-DEPLOY-01..02} & Định tuyến Worker, SPA deep reload, TLS RDS, khôi phục khi rollback container. & \texttt{worker.test.mjs}, \texttt{deploy-aws.yml} smoke test & Đạt (Demo env) \\ \hline
+\texttt{\seqsplit{TC-TIME-01..06}} & Lưới 30 phút, độ dài 30p--8h, trong ngày \texttt{Asia/Ho\_Chi\_Minh}, không quá khứ, hạn 30 ngày, khoảng tiếp giáp hợp lệ. & \texttt{\seqsplit{BookingTimeRulesTest}}, \texttt{\seqsplit{AvailabilityCalculatorTest}}, \texttt{\seqsplit{bookingTime.ts}} test & Đạt (Unit + UI) \\ \hline
+\texttt{\seqsplit{TC-CONC-01..05}} & 20 luồng đồng thời chỉ 1 thành công; hủy trễ trả \texttt{409}; không tự hủy khi sửa lịch hay khóa user. & \texttt{\seqsplit{BookingConcurrencyIT}}, \texttt{\seqsplit{BookingServiceTest}} & Đạt (CI + Unit) \\ \hline
+\texttt{\seqsplit{TC-SCOPE-01..04}} & Manager chỉ đặt/xem/hủy booking của user cùng phòng ban; đặt phòng ban khác vẫn được nếu tài nguyên rảnh. & \texttt{\seqsplit{BookingQueryServiceTest}}, \texttt{\seqsplit{BookingQueryIT}}, \texttt{\seqsplit{AnalyticsServiceTest}} & Đạt (Unit + IT) \\ \hline
+\texttt{\seqsplit{TC-RES-01..04}} & Không cho xóa trực tiếp khi \texttt{AVAILABLE}; chặn xóa nếu còn booking chưa xong; ẩn \texttt{DELETED}. & \texttt{\seqsplit{ResourceServiceTest}}, \texttt{\seqsplit{ResourceScheduleServiceTest}} & Đạt (Unit) \\ \hline
+\texttt{\seqsplit{TC-NOTIF-01..08}} & Xác nhận đặt/hủy, khử trùng người nhận, loại trừ đặt phút chót, đánh dấu đọc \texttt{read\_at}, quyền đọc riêng tư. & \texttt{\seqsplit{NotificationServiceTest}}, \texttt{\seqsplit{ReminderWorkerTest}}, \texttt{\seqsplit{NotificationPersistenceIT}} & Đạt (Unit + IT) \\ \hline
+\texttt{\seqsplit{TC-JOB-01..04}} & Hoàn tất tự động \texttt{changed\_by=null}, bỏ qua nhắc trễ quá 5 phút, quét bù khi restart không trùng lặp. & \texttt{\seqsplit{BookingCompletionWorkerTest}}, \texttt{\seqsplit{BookingCompletionIT}}, \texttt{\seqsplit{ReminderConcurrencyIT}} & Đạt (Unit + IT) \\ \hline
+\texttt{\seqsplit{TC-STAT-01..06}} & Bỏ qua \texttt{CANCELLED}, cắt khoảng nửa mở, mẫu số 0 trả \texttt{null}, ngưỡng $> 85\%$ tuyệt đối, chống spam V5, xuất CSV. & \texttt{\seqsplit{AnalyticsServiceTest}}, \texttt{\seqsplit{AlertEvaluationJobTest}}, \texttt{\seqsplit{AlertNotificationIT}} & Đạt (Unit + IT) \\ \hline
+\texttt{\seqsplit{TC-MAP-01..04}} & Chặn SVG/giả mạo bằng magic bytes, vượt 10 MiB trả 413, quy trình 2 bước (4 màu $\to$ 2 màu), click-to-book. & \texttt{\seqsplit{FloorMapImageValidatorTest}}, \texttt{\seqsplit{FloorMapServiceTest}}, \texttt{\seqsplit{floormap.ui.test.tsx}} & Đạt (Unit + UI) \\ \hline
+\texttt{\seqsplit{TC-AUTH-01..04}} & Tài khoản khóa bị chặn ngay \texttt{401}, đổi mật khẩu vô hiệu refresh token, cookie HttpOnly + CSRF origin. & \texttt{\seqsplit{AuthServiceTest}}, \texttt{\seqsplit{RefreshCookieTest}}, \texttt{\seqsplit{CookieAuthCsrfFilterTest}}, \texttt{\seqsplit{AuthIT}} & Đạt (Unit + IT + JS) \\ \hline
+\texttt{\seqsplit{TC-DEPLOY-01..02}} & Định tuyến Worker, SPA deep reload, TLS RDS, khôi phục khi rollback container. & \texttt{\seqsplit{worker.test.mjs}}, \texttt{\seqsplit{deploy-aws.yml}} smoke test & Đạt (Demo env) \\ \hline
 \end{longtable}
 
 \subsection{Đánh giá trung thực về giới hạn kiểm thử hiện tại}
