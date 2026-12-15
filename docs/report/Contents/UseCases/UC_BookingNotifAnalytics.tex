@@ -5,19 +5,19 @@
 \ucrow{Tiền điều kiện}{Người dùng đã đăng nhập (\texttt{is\_active = true}). Khoảng $[start, end)$ chia hết cho 30 phút, thời lượng 30p--8h, cùng một ngày \texttt{Asia/\allowbreak Ho\_Chi\_Minh}, $start > now_{server}$, không quá 30 ngày kể từ hiện tại.}
 \ucrow{Hậu điều kiện}{Tạo bản ghi \texttt{bookings} với \texttt{status = 'CONFIRMED'}, bản ghi \texttt{booking\_status\_history}, và tạo thông báo xác nhận bền vững cho chủ booking; trả về \texttt{201 Created}.}
 \ucrow{Luồng tương tác chính}{
-1. Frontend gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak bookings} gồm \texttt{resourceId}, \texttt{startTime}, \texttt{endTime}, \texttt{purpose}.\\
-2. Backend xác thực tài khoản active và toàn bộ quy tắc thời gian tại tầng miền.\\
-3. Mở giao dịch DB và khóa bi quan hàng tài nguyên (\texttt{SELECT ... FOR UPDATE}).\\
-4. Kiểm tra tài nguyên tồn tại, chưa xóa mềm, trạng thái \texttt{AVAILABLE}.\\
-5. Kiểm tra $[start, end)$ nằm trọn trong các khung giờ hoạt động đã hợp nhất của thứ tương ứng.\\
-6. Kiểm tra không tồn tại bản ghi \texttt{CONFIRMED} nào có $\text{start} < \text{existing.end} \land \text{end} > \text{existing.start}$.\\
-7. Lưu booking mới, ghi lịch sử trạng thái và lưu notification/outbox trong cùng transaction rồi commit.\\
+1. Frontend gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak bookings} gồm \texttt{resourceId}, \texttt{startTime}, \texttt{endTime}, \texttt{purpose}.\newline
+2. Backend xác thực tài khoản active và toàn bộ quy tắc thời gian tại tầng miền.\newline
+3. Mở giao dịch DB và khóa bi quan hàng tài nguyên (\texttt{SELECT ... FOR UPDATE}).\newline
+4. Kiểm tra tài nguyên tồn tại, chưa xóa mềm, trạng thái \texttt{AVAILABLE}.\newline
+5. Kiểm tra $[start, end)$ nằm trọn trong các khung giờ hoạt động đã hợp nhất của thứ tương ứng.\newline
+6. Kiểm tra không tồn tại bản ghi \texttt{CONFIRMED} nào có $\text{start} < \text{existing.end} \land \text{end} > \text{existing.start}$.\newline
+7. Lưu booking mới, ghi lịch sử trạng thái và lưu notification/outbox trong cùng transaction rồi commit.\newline
 8. Sau commit, kích hoạt phát thông báo (và adapter email nếu bật), trả về \texttt{201 Created}.
 }
 \ucrow{Luồng thay thế}{Không có.}
 \ucrow{Luồng ngoại lệ}{
--- \textbf{Vi phạm lưới 30 phút, quá khứ, qua đêm hoặc vượt 30 ngày:} Trả về \texttt{400 Bad Request}.\\
--- \textbf{Tài nguyên \texttt{SUSPENDED} hoặc nằm ngoài giờ mở cửa:} Trả về \texttt{409 Conflict} hoặc \texttt{400 Bad Request}.\\
+-- \textbf{Vi phạm lưới 30 phút, quá khứ, qua đêm hoặc vượt 30 ngày:} Trả về \texttt{400 Bad Request}.\newline
+-- \textbf{Tài nguyên \texttt{SUSPENDED} hoặc nằm ngoài giờ mở cửa:} Trả về \texttt{409 Conflict} hoặc \texttt{400 Bad Request}.\newline
 -- \textbf{Xung đột lịch do đã có đặt chỗ trước hoặc luồng song song chiếm khóa thành công:} Rollback transaction, trả về \texttt{409 Conflict}.
 }
 \end{usecasespec}
@@ -29,14 +29,14 @@
 \ucrow{Tiền điều kiện}{Người được đặt hộ (\texttt{owner}) tồn tại và có \texttt{is\_active = true}. Nếu người gọi là Manager, cả Manager và \texttt{owner} phải có \texttt{departmentId} khác null và trùng khớp nhau.}
 \ucrow{Hậu điều kiện}{Tạo booking với \texttt{user\_id = owner.id} và \texttt{created\_by = caller.id}. Gửi thông báo xác nhận tới cả \texttt{owner} và người tạo hộ (khử trùng nếu trùng ID).}
 \ucrow{Luồng tương tác chính}{
-1. Người gọi chọn người sở hữu thông qua bộ lọc người dùng được phép (\texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak users}).\\
-2. Gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak bookings} với trường \texttt{userId} là ID của nhân viên được đặt hộ.\\
-3. Backend kiểm tra vai trò và phạm vi: Employee chỉ đặt được cho chính mình; Manager chỉ đặt cho người cùng phòng ban; Admin đặt cho mọi tài khoản active.\\
+1. Người gọi chọn người sở hữu thông qua bộ lọc người dùng được phép (\texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak users}).\newline
+2. Gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak bookings} với trường \texttt{userId} là ID của nhân viên được đặt hộ.\newline
+3. Backend kiểm tra vai trò và phạm vi: Employee chỉ đặt được cho chính mình; Manager chỉ đặt cho người cùng phòng ban; Admin đặt cho mọi tài khoản active.\newline
 4. Thực thi toàn bộ quy trình kiểm tra lịch, khóa \texttt{FOR UPDATE} và lưu giao dịch tương tự \texttt{UC-12}.
 }
 \ucrow{Luồng thay thế}{Không có.}
 \ucrow{Luồng ngoại lệ}{
--- \textbf{Employee đặt hộ người khác hoặc Manager đặt hộ nhân viên phòng ban khác:} Trả về \texttt{403 Forbidden}.\\
+-- \textbf{Employee đặt hộ người khác hoặc Manager đặt hộ nhân viên phòng ban khác:} Trả về \texttt{403 Forbidden}.\newline
 -- \textbf{Người được đặt hộ đã bị khóa (\texttt{is\_active = false}):} Trả về \texttt{400 Bad Request} hoặc \texttt{409 Conflict}.
 }
 \end{usecasespec}
@@ -48,13 +48,13 @@
 \ucrow{Tiền điều kiện}{Đã đăng nhập hợp lệ.}
 \ucrow{Hậu điều kiện}{Trả về dữ liệu lọc phân trang hoặc lịch sử trạng thái kèm tác nhân thay đổi (System là \texttt{null}).}
 \ucrow{Luồng tương tác chính}{
-1. Frontend gửi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak bookings} (lọc theo trạng thái, khoảng thời gian, tài nguyên, phạm vi).\\
-2. Backend tự động áp đặt bộ lọc scope dựa trên \textit{phòng ban hiện tại của chủ booking (\texttt{user\_id})}: Employee chỉ thấy của mình; Manager thấy của mình và nhân viên cùng phòng ban; Admin thấy toàn bộ.\\
+1. Frontend gửi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak bookings} (lọc theo trạng thái, khoảng thời gian, tài nguyên, phạm vi).\newline
+2. Backend tự động áp đặt bộ lọc scope dựa trên \textit{phòng ban hiện tại của chủ booking (\texttt{user\_id})}: Employee chỉ thấy của mình; Manager thấy của mình và nhân viên cùng phòng ban; Admin thấy toàn bộ.\newline
 3. Người dùng chọn một booking để gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak bookings/\allowbreak \{bookingId\}} và \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak bookings/\allowbreak \{bookingId\}/\allowbreak history}.
 }
 \ucrow{Luồng thay thế}{Không có.}
 \ucrow{Luồng ngoại lệ}{
--- \textbf{Truy cập booking ngoài phạm vi phân quyền:} Trả về \texttt{403 Forbidden}.\\
+-- \textbf{Truy cập booking ngoài phạm vi phân quyền:} Trả về \texttt{403 Forbidden}.\newline
 -- \textbf{Booking không tồn tại:} Trả về \texttt{404 Not Found}.
 }
 \end{usecasespec}
@@ -66,14 +66,14 @@
 \ucrow{Tiền điều kiện}{Booking đang có trạng thái \texttt{CONFIRMED} và thời điểm máy chủ thỏa mãn $now < \text{start\_time}$. Người gọi có quyền trên chủ booking theo đúng \texttt{BR-SCOPE-01}.}
 \ucrow{Hậu điều kiện}{Chuyển trạng thái sang \texttt{CANCELLED}, lưu \texttt{cancelled\_by}, \texttt{cancel\_reason}, ghi dòng lịch sử mới, phát thông báo hủy tới chủ booking và người tạo ban đầu (khử trùng người hủy và trùng ID).}
 \ucrow{Luồng tương tác chính}{
-1. Frontend gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak bookings/\allowbreak \{bookingId\}/\allowbreak cancel} kèm \texttt{\{"reason": "... "\}}.\\
-2. Backend mở transaction, tải booking và kiểm tra quyền sở hữu/phòng ban trên \texttt{booking.user\_id}.\\
-3. Kiểm tra trạng thái còn \texttt{CONFIRMED} và $now_{server} < \text{start\_time}$.\\
+1. Frontend gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak bookings/\allowbreak \{bookingId\}/\allowbreak cancel} kèm \texttt{\{"reason": "... "\}}.\newline
+2. Backend mở transaction, tải booking và kiểm tra quyền sở hữu/phòng ban trên \texttt{booking.user\_id}.\newline
+3. Kiểm tra trạng thái còn \texttt{CONFIRMED} và $now_{server} < \text{start\_time}$.\newline
 4. Cập nhật \texttt{status = 'CANCELLED'}, ghi \texttt{booking\_status\_history}, tạo thông báo cho các bên liên quan (ngoại trừ chính người hủy), commit transaction và trả \texttt{204 No Content}.
 }
 \ucrow{Luồng thay thế}{Không có.}
 \ucrow{Luồng ngoại lệ}{
--- \textbf{Không đúng chủ sở hữu hoặc ngoài phạm vi phòng ban:} Trả về \texttt{403 Forbidden}.\\
+-- \textbf{Không đúng chủ sở hữu hoặc ngoài phạm vi phòng ban:} Trả về \texttt{403 Forbidden}.\newline
 -- \textbf{Booking đã đến giờ bắt đầu ($now \ge \text{start\_time}$), đã hoàn tất hoặc đã hủy trước đó:} Trả về \texttt{409 Conflict} (\texttt{BOOKING\_CANNOT\_BE\_CANCELLED}).
 }
 \end{usecasespec}
@@ -85,8 +85,8 @@
 \ucrow{Tiền điều kiện}{Người dùng đã xác thực.}
 \ucrow{Hậu điều kiện}{Trả về danh sách thông báo của riêng người gọi kèm tổng số chưa đọc; khi đánh dấu đã đọc lần đầu, trường \texttt{is\_read = true} và \texttt{read\_at = now()}.}
 \ucrow{Luồng tương tác chính}{
-1. Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak notifications} (hỗ trợ tham số \texttt{read=false} để lấy bộ đếm chưa đọc từ metadata tổng phần tử).\\
-2. Khi người dùng click vào một thông báo, gửi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak notifications/\allowbreak \{notificationId\}/\allowbreak read}. Backend cập nhật \texttt{is\_read = true} và chỉ gán \texttt{read\_at} ở lần chuyển unread $\to$ read đầu tiên.\\
+1. Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak notifications} (hỗ trợ tham số \texttt{read=false} để lấy bộ đếm chưa đọc từ metadata tổng phần tử).\newline
+2. Khi người dùng click vào một thông báo, gửi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak notifications/\allowbreak \{notificationId\}/\allowbreak read}. Backend cập nhật \texttt{is\_read = true} và chỉ gán \texttt{read\_at} ở lần chuyển unread $\to$ read đầu tiên.\newline
 3. Khi người dùng chọn ``Đánh dấu tất cả đã đọc'', gửi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak notifications/\allowbreak read-all} và trả về \texttt{204 No Content}.
 }
 \ucrow{Luồng thay thế}{Không có.}
@@ -102,13 +102,13 @@
 \ucrow{Tiền điều kiện}{Tài khoản \texttt{ADMIN}.}
 \ucrow{Hậu điều kiện}{Cập nhật bảng đơn dòng \texttt{app\_settings} (\texttt{singleton\_id = 1}) hoặc cột \texttt{utilization\_threshold} trên bảng \texttt{resources}.}
 \ucrow{Luồng tương tác chính}{
-1. Đọc cấu hình hiện tại qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak system/\allowbreak settings}.\\
-2. Admin thay đổi số phút nhắc lịch (mặc định 15 phút) và gửi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak system/\allowbreak settings}; Backend kiểm tra $1 \le \text{value} \le 1440$, cập nhật \texttt{updated\_by}, \texttt{updated\_at} và trả về giá trị mới.\\
+1. Đọc cấu hình hiện tại qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak system/\allowbreak settings}.\newline
+2. Admin thay đổi số phút nhắc lịch (mặc định 15 phút) và gửi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak system/\allowbreak settings}; Backend kiểm tra $1 \le \text{value} \le 1440$, cập nhật \texttt{updated\_by}, \texttt{updated\_at} và trả về giá trị mới.\newline
 3. Để cấu hình ngưỡng riêng cho tài nguyên, Admin cập nhật \texttt{utilizationThreshold} qua \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{resourceId\}} (đặt \texttt{null} để quay về mặc định 85\%).
 }
 \ucrow{Luồng thay thế}{Không có.}
 \ucrow{Luồng ngoại lệ}{
--- \textbf{Giá trị ngoài khoảng hợp lệ ($<1$ hoặc $>1440$ phút; ngưỡng $<0$ hoặc $>100$):} Trả về \texttt{400 Bad Request}.\\
+-- \textbf{Giá trị ngoài khoảng hợp lệ ($<1$ hoặc $>1440$ phút; ngưỡng $<0$ hoặc $>100$):} Trả về \texttt{400 Bad Request}.\newline
 -- \textbf{Nhân viên hoặc Quản lý truy cập cấu hình:} Trả về \texttt{403 Forbidden}.
 }
 \end{usecasespec}
@@ -120,14 +120,14 @@
 \ucrow{Tiền điều kiện}{Vai trò \texttt{MANAGER} hoặc \texttt{ADMIN}. Nếu Manager không gắn phòng ban nào, không có quyền xem dữ liệu của phòng ban khác.}
 \ucrow{Hậu điều kiện}{Hiển thị báo cáo/biểu đồ chính xác theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh}; xác nhận cảnh báo chuyển trạng thái \texttt{OPEN} $\to$ \texttt{ACKNOWLEDGED}; tải xuống tệp \texttt{.csv} khi yêu cầu.}
 \ucrow{Luồng tương tác chính}{
-1. Nạp bảng tỷ lệ sử dụng qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak analytics/\allowbreak utilization} và \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak reports/\allowbreak utilization} (tính tổng phút giao của \texttt{CONFIRMED} + \texttt{COMPLETED} chia cho tổng phút mở cửa tuần cấu hình; bỏ qua \texttt{CANCELLED}; nếu mẫu số $=0$ trả về \texttt{null}).\\
-2. Nạp xu hướng đặt chỗ theo ngày bắt đầu địa phương qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak analytics/\allowbreak trends}.\\
-3. Nạp danh sách cảnh báo qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak alerts/\allowbreak utilization}. Khi nhấn ``Xác nhận đã xem'', gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak alerts/\allowbreak \{alertId\}/\allowbreak acknowledge} để chuyển từ \texttt{OPEN} sang \texttt{ACKNOWLEDGED} và lưu \texttt{acknowledged\_by}.\\
+1. Nạp bảng tỷ lệ sử dụng qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak analytics/\allowbreak utilization} và \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak reports/\allowbreak utilization} (tính tổng phút giao của \texttt{CONFIRMED} + \texttt{COMPLETED} chia cho tổng phút mở cửa tuần cấu hình; bỏ qua \texttt{CANCELLED}; nếu mẫu số $=0$ trả về \texttt{null}).\newline
+2. Nạp xu hướng đặt chỗ theo ngày bắt đầu địa phương qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak analytics/\allowbreak trends}.\newline
+3. Nạp danh sách cảnh báo qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak alerts/\allowbreak utilization}. Khi nhấn ``Xác nhận đã xem'', gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak alerts/\allowbreak \{alertId\}/\allowbreak acknowledge} để chuyển từ \texttt{OPEN} sang \texttt{ACKNOWLEDGED} và lưu \texttt{acknowledged\_by}.\newline
 4. Khi nhấn Xuất báo cáo, gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak reports/\allowbreak utilization/\allowbreak export} để tải xuống tệp CSV có cấu trúc trong đúng phạm vi quyền.
 }
 \ucrow{Luồng thay thế}{Không có.}
 \ucrow{Luồng ngoại lệ}{
--- \textbf{Employee truy cập phân tích hoặc Manager yêu cầu lọc \texttt{departmentId} không thuộc mình:} Trả về \texttt{403 Forbidden}.\\
+-- \textbf{Employee truy cập phân tích hoặc Manager yêu cầu lọc \texttt{departmentId} không thuộc mình:} Trả về \texttt{403 Forbidden}.\newline
 -- \textbf{Xác nhận cảnh báo không ở trạng thái \texttt{OPEN}:} Trả về \texttt{409 Conflict}.
 }
 \end{usecasespec}

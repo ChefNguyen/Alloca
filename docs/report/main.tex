@@ -158,22 +158,21 @@
 
 % Reusable Use Case Specification Table Environment
 \newenvironment{usecasespec}[1]{
-  \needspace{6\baselineskip}
+  \needspace{12\baselineskip}
   \subsection{#1}
+  \nopagebreak
+  \begingroup
+  \small
   \renewcommand{\arraystretch}{1.22}
-  \begin{longtable}{|p{3.4cm}|p{11.8cm}|}
+  \noindent\begin{tabular}{|p{3.9cm}|p{11.3cm}|}
   \hline
   \rowcolor{AllocaHeaderBg}
   \textbf{Thuộc tính} & \textbf{Nội dung chi tiết} \\
   \hline
-  \endfirsthead
-  \hline
-  \rowcolor{AllocaHeaderBg}
-  \textbf{Thuộc tính} & \textbf{Nội dung chi tiết (tiếp theo)} \\
-  \hline
-  \endhead
 }{
-  \end{longtable}
+  \end{tabular}
+  \endgroup
+  \par\medskip
 }
 
 % Helper command for Use Case row
