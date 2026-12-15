@@ -1,0 +1,67 @@
+\subsection{Phần hiện thực của Nguyễn Thanh Tân (MSSV: 2353079)}
+
+\begin{ownerbox}
+\textbf{Phạm vi đóng góp cá nhân -- Nguyễn Thanh Tân (2353079):} Hiện thực trọn vẹn từ Backend đến Frontend cho ba phân hệ trọng yếu: (1) Xác thực, JWT, Cookie HttpOnly \& Bảo vệ CSRF (\texttt{ALC-8/\allowbreak 9/\allowbreak 25/\allowbreak 26/\allowbreak 27}, \texttt{browser-auth}); (2) Động cơ Đặt chỗ, Khóa bi quan, Đặt hộ, Hủy, Lịch sử \& Job Hoàn tất (\texttt{ALC-34..41}, \texttt{booking-completion}); (3) Hệ thống Thông báo bền vững, Cài đặt nhắc lịch \& Job Nhắc lịch (\texttt{ALC-42..46}); cùng cấu hình triển khai AWS/Cloudflare.
+\end{ownerbox}
+
+\subsubsection{Phân hệ Xác thực và Bảo mật phiên trình duyệt}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Chuỗi bộ lọc bảo mật (\texttt{SecurityConfig}, \texttt{JwtAuthenticationFilter}, \texttt{CookieAuthCsrfFilter}):}
+    \begin{itemize}[leftmargin=1.2em,nosep]
+      \item Cấu hình phiên phi trạng thái (\texttt{SessionCreationPolicy.STATELESS}), chỉ mở công khai \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak login}, \texttt{/\allowbreak refresh}, \texttt{/\allowbreak logout}, tài liệu Swagger/OpenAPI (\texttt{/\allowbreak swagger-ui/\allowbreak **}, \texttt{/\allowbreak v3/\allowbreak api-docs/\allowbreak **}) và \texttt{/\allowbreak actuator/\allowbreak health}.
+      \item \texttt{JwtAuthenticationFilter} xác thực chữ ký Access JWT thông qua \texttt{JwtService} (Nimbus JWT / Spring OAuth2 Resource Server), đồng thời truy vấn lại DB qua \texttt{UserRepository} để kiểm tra trạng thái \texttt{is\_active} và nạp vai trò/phòng ban hiện hành vào \texttt{UserPrincipal}. Nếu tài khoản vừa bị vô hiệu hóa, request lập tức nhận \texttt{401 Unauthorized} thông qua \texttt{JwtAuthenticationEntryPoint}.
+      \item \texttt{CookieAuthCsrfFilter} bảo vệ ba endpoint dùng cookie (\texttt{login}, \texttt{refresh}, \texttt{logout}): từ chối với mã \texttt{403} nếu thiếu hoặc sai header \texttt{X-Requested-With: Alloca}, hoặc \texttt{Origin} không nằm trong danh sách \texttt{CORS\_ALLOWED\_ORIGINS}.
+    \end{itemize}
+  \item \textbf{Cookie \texttt{HttpOnly} và \texttt{credentials\_version} (\texttt{AuthController}, \texttt{AuthService}, \texttt{RefreshCookie}):}
+    Khi đăng nhập thành công, Refresh Token (7 ngày) chứa claim \texttt{credentials\_version} được gửi qua header \texttt{Set-Cookie: alloca\_refresh=...; Path=/\allowbreak api/\allowbreak v1/\allowbreak auth; HttpOnly; SameSite=Lax} (bật \texttt{Secure=true} trên môi trường HTTPS). Khi người dùng gọi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak change-password}, \texttt{AuthService} cập nhật mật khẩu BCrypt và tăng nguyên tử \texttt{credentials\_version = credentials\_version + 1} trong cùng transaction, làm toàn bộ refresh token cũ mất hiệu lực ngay lập tức.
+  \item \textbf{Quản lý phiên RAM phía Frontend (\texttt{authStorage.ts}, \texttt{AuthContext.tsx}, \texttt{Login.tsx}):}
+    Lưu Access Token thuần trong bộ nhớ JavaScript qua external store, chủ động xóa khóa cũ \texttt{alloca.session} nếu còn sót lại trong Web Storage, dùng biến đếm \texttt{sessionVersion} ngăn phản hồi \texttt{/\allowbreak refresh} đến muộn ghi đè trạng thái đã đăng xuất hoặc phiên tài khoản mới đăng nhập.
+\end{itemize}
+
+\subsubsection{Động cơ Đặt chỗ, Chống tương tranh và Tự động hoàn tất}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Tầng miền kiểm định thời gian (\texttt{BookingTimeRules}, \texttt{AvailabilityCalculator}, \texttt{TimeSlot}):}
+    Cài đặt độc lập mọi quy tắc của \texttt{BR-TIME-01/\allowbreak 02}: xác minh giờ phút chia hết cho 30 phút (giây và nano giây bằng 0), độ dài từ 30 đến 480 phút, cùng một ngày địa phương \texttt{Asia/\allowbreak Ho\_Chi\_Minh}, $start > now_{server}$, không vượt quá 30 ngày, và tính tập khoảng trống còn lại sau khi trừ hợp của các booking \texttt{CONFIRMED}.
+  \item \textbf{Tuần tự hóa tương tranh (\texttt{BookingService}, \texttt{BookingRepository}):}
+    Phương thức \texttt{createBooking} chạy trong \texttt{@Transactional}, gọi truy vấn \texttt{findByIdForUpdate} (sử dụng \texttt{@Lock(LockModeType.PESSIMISTIC\_WRITE)} dịch thành \texttt{SELECT ... FROM resources WHERE id = ? FOR UPDATE}) để khóa độc quyền bản ghi tài nguyên trước khi kiểm tra trạng thái \texttt{AVAILABLE}, kiểm tra lịch mở cửa tuần và truy vấn xung đột nửa mở ($\text{start} < \text{existing.end} \land \text{end} > \text{existing.start}$). Toàn bộ thao tác tạo booking, ghi \texttt{BookingStatusHistory} (\texttt{old\_status=null, new\_status=CONFIRMED}) và ghi thông báo bền vững diễn ra nguyên tử trước khi nhả khóa.
+  \item \textbf{Đặt hộ, Hủy và Lịch sử phân quyền (\texttt{BookingQueryController}, \texttt{BookingQueryService}, \texttt{MyBookings.tsx}, \texttt{BookingModal.tsx}):}
+    Kiểm tra phạm vi đặt hộ và hủy dựa hoàn toàn trên phòng ban hiện tại của \texttt{booking.getUser()} (chủ đặt chỗ). Hủy đặt chỗ chỉ hợp lệ khi trạng thái còn \texttt{CONFIRMED} và $now < \text{start\_time}$; mọi cố gắng hủy trễ ném \texttt{BOOKING\_CANNOT\_BE\_CANCELLED} (\texttt{409}). Giao diện \texttt{MyBookings.tsx} cho phép lọc lịch sử đặt chỗ theo trạng thái, xem nhật ký chuyển trạng thái và hủy kèm lý do.
+  \item \textbf{Tiến trình tự động hoàn tất (\texttt{BookingCompletionJob}, \texttt{BookingCompletionWorker}):}
+    Chạy định kỳ mỗi 60 giây (\texttt{@Scheduled(fixedDelayString = "\$\{alloca.completion.interval-ms:60000\}")}) và quét bù ngay khi ứng dụng sẵn sàng (\texttt{ApplicationReadyEvent}). Với mỗi booking \texttt{CONFIRMED} có $\text{end\_time} \le now$, worker tuần tự hóa khóa và chuyển sang \texttt{COMPLETED} kèm đúng một bản ghi \texttt{booking\_status\_history} có \texttt{changed\_by = null}.
+\end{itemize}
+
+\subsubsection{Phân hệ Thông báo bền vững, Cài đặt và Nhắc lịch}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Định tuyến và khử trùng thông báo (\texttt{NotificationService}, \texttt{NotificationRepository}):}
+    Hỗ trợ đầy đủ 04 loại sự kiện (\texttt{BOOKING\_CONFIRMED}, \texttt{BOOKING\_REMINDER}, \texttt{BOOKING\_CANCELLED}, \texttt{UTILIZATION\_ALERT}). Khi đặt hộ tạo bởi Manager, hệ thống phát thông báo xác nhận tới cả chủ đặt chỗ và người tạo; khi hủy đặt chỗ, loại bỏ người tự bấm hủy và khử trùng trường hợp người tạo trùng với chủ đặt chỗ. Mỗi bản ghi có \texttt{dedup\_key} duy nhất và cột \texttt{read\_at} (V4) chỉ gán ở lần đọc đầu tiên.
+  \item \textbf{Tiến trình nhắc lịch tự phục hồi (\texttt{NotificationDeliveryJob}, \texttt{ReminderWorker}):}
+    Quét mỗi 60 giây và khi khởi động theo chỉ mục từng phần \texttt{V6} (\texttt{idx\_bookings\_pending\_reminders}). Áp dụng trọn vẹn bộ lọc 5 điều kiện (\texttt{created\_at <= due}, \texttt{due <= now < start\_time}, $now - \text{due} \le 5\text{ phút}$, \texttt{CONFIRMED}, \texttt{reminder\_sent\_at IS NULL}) kết hợp cập nhật nguyên tử \texttt{reminder\_sent\_at} để bảo đảm không gửi nhắc lặp lại hoặc làm phiền khi đặt phút chót.
+  \item \textbf{Giao diện và Cài đặt (\texttt{NotificationBell.tsx}, \texttt{NotificationController}, \texttt{NotificationSettingsController}):}
+    Cung cấp API lấy danh sách có lọc \texttt{read=false}, đánh dấu đã đọc từng mục hoặc toàn bộ, quản trị viên chỉnh thời gian nhắc trước \texttt{reminderMinutesBefore} (1--1440 phút) trong bảng đơn dòng \texttt{app\_settings}. Trên giao diện, chuông thông báo thăm dò tổng số chưa đọc mỗi 60 giây khi tab đang mở.
+\end{itemize}
+
+\subsubsection{Tổng hợp API do Nguyễn Thanh Tân phụ trách}
+Bảng~\ref{tab:api_tan} liệt kê nhóm endpoint chính thuộc các phân hệ Auth, Booking và Notification.
+
+\begin{longtable}{|p{1.5cm}|p{5.8cm}|p{2.7cm}|p{4.6cm}|}
+\caption{Danh mục API thuộc các phân hệ của Nguyễn Thanh Tân (2353079)}
+\label{tab:api_tan} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn (\texttt{/\allowbreak api/\allowbreak v1})} & \textbf{Quyền truy cập} & \textbf{Chức năng chính} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn} & \textbf{Quyền} & \textbf{Chức năng} \\
+\hline
+\endhead
+\texttt{POST} & \texttt{/\allowbreak auth/\allowbreak login}, \texttt{/\allowbreak refresh}, \texttt{/\allowbreak logout} & Public + CSRF guard & Đăng nhập, cấp access token từ HttpOnly cookie, đăng xuất xóa cookie. \\ \hline
+\texttt{POST} & \texttt{/\allowbreak auth/\allowbreak change-password} & Authenticated & Đổi mật khẩu và tăng \texttt{credentials\_version}. \\ \hline
+\texttt{POST} & \texttt{/\allowbreak bookings} & Authenticated (Scope) & Tạo đặt chỗ dưới khóa \texttt{FOR UPDATE}, hỗ trợ đặt hộ đúng scope. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak bookings}, \texttt{/\allowbreak bookings/\allowbreak \{id\}}, \texttt{/\allowbreak history} & Authenticated (Scope) & Tra cứu danh sách/chi tiết/lịch sử theo phòng ban của chủ đặt chỗ. \\ \hline
+\texttt{POST} & \texttt{/\allowbreak bookings/\allowbreak \{id\}/\allowbreak cancel} & Owner / Manager / Admin & Hủy booking trước \texttt{start\_time}, ghi lý do và phát thông báo. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak notifications} & Authenticated (Own) & Liệt kê thông báo cá nhân, hỗ trợ lọc \texttt{read=false}. \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak notifications/\allowbreak \{id\}/\allowbreak read}, \texttt{/\allowbreak read-all} & Authenticated (Own) & Đánh dấu đã đọc một hoặc toàn bộ thông báo cá nhân. \\ \hline
+\texttt{GET/\allowbreak PATCH} & \texttt{/\allowbreak system/\allowbreak settings} & \texttt{ADMIN} & Đọc và cập nhật \texttt{reminderMinutesBefore} (1--1440 phút). \\ \hline
+\end{longtable}

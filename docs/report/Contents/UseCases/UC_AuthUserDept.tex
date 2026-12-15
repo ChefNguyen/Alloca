@@ -1,0 +1,106 @@
+\begin{usecasespec}{UC-01: Đăng nhập hệ thống}
+\ucrow{Tác nhân}{Nhân viên, Quản lý, Quản trị viên (mọi tài khoản hợp lệ).}
+\ucrow{Mô tả}{Người dùng xác thực bằng tên đăng nhập và mật khẩu để nhận Access Token (lưu trên bộ nhớ RAM) và Refresh Token (lưu trong cookie \texttt{HttpOnly}).}
+\ucrow{Điều kiện kích hoạt}{Người dùng truy cập trang \texttt{/\allowbreak login}, nhập thông tin tài khoản và nhấn nút Đăng nhập.}
+\ucrow{Tiền điều kiện}{Tài khoản đã được Quản trị viên khởi tạo trong bảng \texttt{users} và đang ở trạng thái kích hoạt (\texttt{is\_active = true}). Yêu cầu HTTP đi kèm header \texttt{Origin} hợp lệ và \texttt{X-Requested-With: Alloca}.}
+\ucrow{Hậu điều kiện}{Trả về mã \texttt{200 OK} kèm Access Token (thời hạn 30 phút), hồ sơ người dùng hiện tại và thiết lập cookie \texttt{alloca\_refresh} (thời hạn 7 ngày, gắn \texttt{credentials\_version}). Ghi log xác thực.}
+\ucrow{Luồng tương tác chính}{
+1. Người dùng nhập \texttt{username} và \texttt{password} trên biểu mẫu đăng nhập.\\
+2. Frontend gửi yêu cầu \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak login} với \texttt{credentials: include} và header \texttt{X-Requested-With: Alloca}.\\
+3. Backend kiểm tra \texttt{Origin} thuộc danh sách \texttt{CORS\_ALLOWED\_ORIGINS}.\\
+4. Hệ thống truy vấn \texttt{users} theo \texttt{username}, đối chiếu mật khẩu bằng \texttt{BCrypt}.\\
+5. Kiểm tra \texttt{is\_active = true}; phát hành cặp Access JWT và Refresh JWT.\\
+6. Frontend lưu Access Token vào bộ nhớ RAM và điều hướng vào Dashboard.
+}
+\ucrow{Luồng thay thế}{Không có.}
+\ucrow{Luồng ngoại lệ}{
+-- \textbf{Sai mật khẩu hoặc tài khoản không tồn tại:} Trả về \texttt{401 Unauthorized}.\\
+-- \textbf{Tài khoản bị khóa (\texttt{is\_active = false}):} Trả về \texttt{401 Unauthorized}.\\
+-- \textbf{Thiếu hoặc sai \texttt{Origin} / \texttt{X-Requested-With}:} Bộ lọc CSRF trả về \texttt{403 Forbidden}.
+}
+\end{usecasespec}
+
+\begin{usecasespec}{UC-02: Làm mới phiên và Đăng xuất}
+\ucrow{Tác nhân}{Người dùng có phiên đăng nhập trên trình duyệt.}
+\ucrow{Mô tả}{Cấp lại Access Token mới khi tải lại trang hoặc khi Access Token hết hạn thông qua cookie \texttt{HttpOnly}; đồng thời hỗ trợ xóa cookie khi đăng xuất.}
+\ucrow{Điều kiện kích hoạt}{Trình duyệt tải lại trang (\textit{reload}), Access Token hết hạn dẫn tới phản hồi \texttt{401}, hoặc người dùng bấm Đăng xuất.}
+\ucrow{Tiền điều kiện}{Trình duyệt giữ cookie \texttt{alloca\_refresh} tại đường dẫn \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth} (đối với luồng làm mới) và gửi kèm \texttt{Origin} hợp lệ + \texttt{X-Requested-With: Alloca}.}
+\ucrow{Hậu điều kiện}{Khi làm mới thành công: cấp Access Token mới không kéo dài hạn cookie gốc. Khi đăng xuất: xóa Access Token trên bộ nhớ và hết hạn cookie \texttt{alloca\_refresh} (\texttt{Max-Age=0}).}
+\ucrow{Luồng tương tác chính}{
+\textbf{Luồng A -- Làm mới phiên (Refresh):}\\
+1. Frontend phát hiện cần khôi phục phiên hoặc nhận \texttt{401}; đồng bộ các yêu cầu đồng thời dùng chung một lời gọi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak refresh}.\\
+2. Backend đọc \texttt{alloca\_refresh} từ cookie HTTP, xác minh chữ ký JWT và hạn dùng.\\
+3. Truy vấn DB kiểm tra \texttt{is\_active = true} và \texttt{token.credentials\_version == user.credentials\_version}.\\
+4. Trả về \texttt{200 OK} kèm Access Token mới.\\
+\textbf{Luồng B -- Đăng xuất (Logout):}\\
+1. Frontend gọi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak logout} (không yêu cầu Access Token còn hạn).\\
+2. Server đặt cookie \texttt{alloca\_refresh} hết hạn ngay lập tức và trả \texttt{204 No Content}.\\
+3. Frontend xóa Access Token khỏi RAM và đưa về \texttt{/\allowbreak login}.
+}
+\ucrow{Luồng thay thế}{Nếu lỗi mạng tạm thời xảy ra khi khởi động, Frontend hiển thị nút \textit{Thử lại} thay vì tự xóa trạng thái sai lệch.}
+\ucrow{Luồng ngoại lệ}{
+-- \textbf{Thiếu cookie, cookie hết hạn, tài khoản bị khóa hoặc \texttt{credentials\_version} không khớp:} Server xóa cookie, trả \texttt{401 Unauthorized}; Frontend chuyển về màn hình đăng nhập.\\
+-- \textbf{Vi phạm Origin/CSRF header:} Trả về \texttt{403 Forbidden}.
+}
+\end{usecasespec}
+
+\begin{usecasespec}{UC-03: Quản lý hồ sơ cá nhân và Đổi mật khẩu}
+\ucrow{Tác nhân}{Nhân viên, Quản lý, Quản trị viên.}
+\ucrow{Mô tả}{Người dùng xem thông tin cá nhân, cập nhật họ tên/email cá nhân hoặc đổi mật khẩu mới.}
+\ucrow{Điều kiện kích hoạt}{Người dùng mở trang \texttt{/\allowbreak profile} và chọn cập nhật thông tin hoặc đổi mật khẩu.}
+\ucrow{Tiền điều kiện}{Người dùng đã đăng nhập với Access Token hợp lệ và tài khoản đang kích hoạt.}
+\ucrow{Hậu điều kiện}{Thông tin hồ sơ được cập nhật trong bảng \texttt{users}. Nếu đổi mật khẩu thành công, trường \texttt{credentials\_version} tăng lên 1, vô hiệu hóa toàn bộ Refresh Token cũ.}
+\ucrow{Luồng tương tác chính}{
+1. Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak me} để nạp hồ sơ, vai trò và phòng ban.\\
+2. Để sửa họ tên/email, Frontend gửi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak me}; Backend kiểm tra tính duy nhất email và lưu thay đổi.\\
+3. Để đổi mật khẩu, người dùng nhập mật khẩu cũ và mật khẩu mới, gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak change-password}.\\
+4. Backend xác minh mật khẩu cũ bằng BCrypt, cập nhật hash mật khẩu mới và tăng \texttt{credentials\_version = credentials\_version + 1} trong cùng transaction.\\
+5. Trả về \texttt{204 No Content}; giao diện xóa phiên cục bộ và yêu cầu đăng nhập lại.
+}
+\ucrow{Luồng thay thế}{Không có.}
+\ucrow{Luồng ngoại lệ}{
+-- \textbf{Mật khẩu hiện tại sai:} Trả về \texttt{401 Unauthorized} hoặc \texttt{400 Bad Request}.\\
+-- \textbf{Email mới trùng tài khoản khác:} Trả về \texttt{409 Conflict}.\\
+-- \textbf{Mật khẩu mới không đạt độ dài/điều kiện:} Trả về \texttt{400 Bad Request}.
+}
+\end{usecasespec}
+
+\begin{usecasespec}{UC-04: Quản trị tài khoản và Phân quyền người dùng}
+\ucrow{Tác nhân}{Quản trị viên (Admin); Nhân viên/Quản lý chỉ có quyền xem danh sách trong phạm vi cho phép.}
+\ucrow{Mô tả}{Admin tạo mới, chỉnh sửa, kích hoạt/vô hiệu hóa tài khoản hoặc gán lại vai trò (\texttt{role}) và phòng ban (\texttt{departmentId}). Manager truy vấn danh sách nhân viên cùng phòng ban để phục vụ đặt chỗ hộ.}
+\ucrow{Điều kiện kích hoạt}{Admin truy cập mục Quản trị tài khoản tại \texttt{/\allowbreak administration}, hoặc Manager mở danh sách chọn người được đặt hộ.}
+\ucrow{Tiền điều kiện}{Tài khoản thực thi có Access Token hợp lệ và vai trò tương ứng.}
+\ucrow{Hậu điều kiện}{Bản ghi người dùng được tạo/cập nhật; nếu bị vô hiệu hóa (\texttt{is\_active = false}), mọi yêu cầu bảo vệ tiếp theo bị từ chối \texttt{401}.}
+\ucrow{Luồng tương tác chính}{
+1. Danh sách người dùng được truy vấn qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak users} (tự động lọc theo phạm vi phòng ban nếu người gọi là Manager).\\
+2. Admin tạo tài khoản qua \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak users} (nhập username, email, mật khẩu khởi tạo, họ tên, vai trò, phòng ban).\\
+3. Admin cập nhật thông tin qua \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak \{userId\}}, hoặc thay đổi quyền/phòng ban qua \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak \{userId\}/\allowbreak access}.\\
+4. Khi cần thu hồi quyền truy cập, Admin gọi \texttt{DELETE /\allowbreak api/\allowbreak v1/\allowbreak users/\allowbreak \{userId\}} để đặt \texttt{is\_active = false} và tăng \texttt{credentials\_version}; hệ thống vẫn giữ nguyên các booking đã đặt trước đó và ghi \texttt{activity\_logs}.
+}
+\ucrow{Luồng thay thế}{Không có.}
+\ucrow{Luồng ngoại lệ}{
+-- \textbf{Nhân viên/Quản lý gọi API tạo/sửa/xóa user:} Trả về \texttt{403 Forbidden}.\\
+-- \textbf{Trùng username hoặc email:} Trả về \texttt{409 Conflict}.\\
+-- \textbf{Phòng ban gán không tồn tại:} Trả về \texttt{404 Not Found}.
+}
+\end{usecasespec}
+
+\begin{usecasespec}{UC-05: Quản lý phòng ban (Department)}
+\ucrow{Tác nhân}{Quản trị viên (Admin); mọi người dùng đã đăng nhập có quyền xem danh sách.}
+\ucrow{Mô tả}{Quản lý danh mục phòng ban dùng để tổ chức nhân sự, phân quyền Manager và định tuyến báo cáo/cảnh báo sử dụng tài nguyên.}
+\ucrow{Điều kiện kích hoạt}{Admin mở tab Phòng ban tại \texttt{/\allowbreak administration}.}
+\ucrow{Tiền điều kiện}{Đã đăng nhập hợp lệ.}
+\ucrow{Hậu điều kiện}{Phòng ban được thêm mới, đổi tên hoặc xóa vật lý nếu không còn dữ liệu phụ thuộc.}
+\ucrow{Luồng tương tác chính}{
+1. Hệ thống tải danh sách qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak departments}.\\
+2. Admin tạo phòng ban mới qua \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak departments} hoặc đổi tên qua \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak departments/\allowbreak \{departmentId\}}.\\
+3. Khi xóa qua \texttt{DELETE /\allowbreak api/\allowbreak v1/\allowbreak departments/\allowbreak \{departmentId\}}, Backend kiểm tra xem phòng ban có còn được bất kỳ bản ghi \texttt{users} hay \texttt{resources} nào tham chiếu hay không.\\
+4. Nếu không còn tham chiếu, xóa bản ghi khỏi \texttt{departments} và trả về \texttt{204 No Content}.
+}
+\ucrow{Luồng thay thế}{Không có.}
+\ucrow{Luồng ngoại lệ}{
+-- \textbf{Tên phòng ban bị trùng:} Trả về \texttt{409 Conflict}.\\
+-- \textbf{Xóa phòng ban vẫn đang có nhân viên hoặc tài nguyên gắn liền:} Trả về \texttt{409 Conflict} nhằm bảo toàn ràng buộc khóa ngoại (\texttt{ON DELETE RESTRICT}).\\
+-- \textbf{Người dùng không phải Admin thao tác ghi:} Trả về \texttt{403 Forbidden}.
+}
+\end{usecasespec}

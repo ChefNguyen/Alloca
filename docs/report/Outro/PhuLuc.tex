@@ -1,0 +1,93 @@
+\section{Phụ lục A: Danh mục đầy đủ hợp đồng REST API (OpenAPI 3)}
+
+Phụ lục này thống kê toàn bộ \textbf{50 phương thức/đường dẫn API} dưới tiền tố \texttt{/\allowbreak api/\allowbreak v1} được đặc tả trong tệp \texttt{docs/\allowbreak api/\allowbreak openapi.yaml} và đồng bộ với mã nguồn Controller thông qua SpringDoc OpenAPI.
+
+\begin{longtable}{|p{1.4cm}|p{5.8cm}|p{2.5cm}|p{5.0cm}|}
+\caption{Danh mục đầy đủ 50 API endpoints trong hợp đồng OpenAPI 3}
+\label{tab:appendix_all_apis} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn (\texttt{/\allowbreak api/\allowbreak v1})} & \textbf{Nhóm (Tag)} & \textbf{Tóm tắt chức năng (\texttt{summary})} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn} & \textbf{Nhóm} & \textbf{Tóm tắt chức năng} \\
+\hline
+\endhead
+\texttt{POST} & \texttt{/\allowbreak auth/\allowbreak login} & Authentication & Đăng nhập bằng username và password \\ \hline
+\texttt{POST} & \texttt{/\allowbreak auth/\allowbreak refresh} & Authentication & Cấp access token mới từ refresh cookie \\ \hline
+\texttt{POST} & \texttt{/\allowbreak auth/\allowbreak logout} & Authentication & Xóa cookie refresh của phiên trình duyệt \\ \hline
+\texttt{GET} & \texttt{/\allowbreak auth/\allowbreak me} & Authentication & Lấy hồ sơ người dùng hiện tại \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak auth/\allowbreak me} & Authentication & Cập nhật hồ sơ cá nhân \\ \hline
+\texttt{POST} & \texttt{/\allowbreak auth/\allowbreak change-password} & Authentication & Đổi mật khẩu và tăng \texttt{credentials\_version} \\ \hline
+\texttt{GET} & \texttt{/\allowbreak users} & Users & Liệt kê người dùng trong phạm vi quyền \\ \hline
+\texttt{POST} & \texttt{/\allowbreak users} & Users & Tạo tài khoản người dùng (Admin) \\ \hline
+\texttt{GET} & \texttt{/\allowbreak users/\allowbreak \{userId\}} & Users & Lấy chi tiết người dùng \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak users/\allowbreak \{userId\}} & Users & Cập nhật tài khoản người dùng (Admin) \\ \hline
+\texttt{DELETE} & \texttt{/\allowbreak users/\allowbreak \{userId\}} & Users & Vô hiệu hóa tài khoản (\texttt{is\_active=false}) \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak users/\allowbreak \{userId\}/\allowbreak access} & Users & Gán vai trò và phòng ban (Admin) \\ \hline
+\texttt{GET} & \texttt{/\allowbreak departments} & Departments & Liệt kê danh mục phòng ban \\ \hline
+\texttt{POST} & \texttt{/\allowbreak departments} & Departments & Tạo phòng ban (Admin) \\ \hline
+\texttt{GET} & \texttt{/\allowbreak departments/\allowbreak \{departmentId\}} & Departments & Lấy chi tiết phòng ban \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak departments/\allowbreak \{departmentId\}} & Departments & Cập nhật tên phòng ban (Admin) \\ \hline
+\texttt{DELETE} & \texttt{/\allowbreak departments/\allowbreak \{departmentId\}} & Departments & Xóa phòng ban không còn được tham chiếu \\ \hline
+\texttt{GET} & \texttt{/\allowbreak zones} & Zones & Liệt kê khu vực chưa bị xóa mềm \\ \hline
+\texttt{POST} & \texttt{/\allowbreak zones} & Zones & Tạo khu vực mới (Admin) \\ \hline
+\texttt{GET} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}} & Zones & Lấy chi tiết khu vực \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}} & Zones & Cập nhật khu vực (Admin) \\ \hline
+\texttt{DELETE} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}} & Zones & Xóa mềm khu vực khi không còn tài nguyên sống \\ \hline
+\texttt{GET} & \texttt{/\allowbreak resources} & Resources & Tìm kiếm và lọc tài nguyên đa tiêu chí \\ \hline
+\texttt{POST} & \texttt{/\allowbreak resources} & Resources & Tạo tài nguyên vật lý mới (Admin) \\ \hline
+\texttt{GET} & \texttt{/\allowbreak resources/\allowbreak \{resourceId\}} & Resources & Lấy chi tiết tài nguyên kèm lịch tuần \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak resources/\allowbreak \{resourceId\}} & Resources & Cập nhật thông tin hoặc tọa độ bản đồ \\ \hline
+\texttt{DELETE} & \texttt{/\allowbreak resources/\allowbreak \{resourceId\}} & Resources & Xóa mềm tài nguyên (chỉ từ \texttt{SUSPENDED}) \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak resources/\allowbreak \{resourceId\}/\allowbreak status} & Resources & Chuyển trạng thái \texttt{AVAILABLE}/\texttt{SUSPENDED} \\ \hline
+\texttt{GET} & \texttt{/\allowbreak resources/\allowbreak \{resourceId\}/\allowbreak schedules} & Resources & Lấy khung giờ hoạt động tuần \\ \hline
+\texttt{PUT} & \texttt{/\allowbreak resources/\allowbreak \{resourceId\}/\allowbreak schedules} & Resources & Thay toàn bộ giờ hoạt động (bảo vệ booking) \\ \hline
+\texttt{GET} & \texttt{/\allowbreak resources/\allowbreak \{resourceId\}/\allowbreak availability} & Resources & Lấy slot trống của tài nguyên theo ngày \\ \hline
+\texttt{PUT} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak floor-map} & Floor Maps & Tải lên hoặc thay thế ảnh sơ đồ PNG/JPEG \\ \hline
+\texttt{GET} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability} & Floor Maps & Lấy marker khả dụng theo ngày (4 màu + ẩn) \\ \hline
+\texttt{GET} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability/\allowbreak check} & Floor Maps & Đánh giá nhị phân theo khoảng giờ được chọn \\ \hline
+\texttt{GET} & \texttt{/\allowbreak bookings} & Bookings & Lấy lịch sử booking theo phạm vi vai trò \\ \hline
+\texttt{POST} & \texttt{/\allowbreak bookings} & Bookings & Tạo booking mới dưới khóa \texttt{SELECT FOR UPDATE} \\ \hline
+\texttt{GET} & \texttt{/\allowbreak bookings/\allowbreak \{bookingId\}} & Bookings & Lấy chi tiết một booking \\ \hline
+\texttt{POST} & \texttt{/\allowbreak bookings/\allowbreak \{bookingId\}/\allowbreak cancel} & Bookings & Hủy booking trước giờ bắt đầu \\ \hline
+\texttt{GET} & \texttt{/\allowbreak bookings/\allowbreak \{bookingId\}/\allowbreak history} & Bookings & Lấy lịch sử chuyển trạng thái booking \\ \hline
+\texttt{GET} & \texttt{/\allowbreak notifications} & Notifications & Liệt kê thông báo của người dùng hiện tại \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak notifications/\allowbreak \{notificationId\}/\allowbreak read} & Notifications & Đánh dấu một thông báo đã đọc \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak notifications/\allowbreak read-all} & Notifications & Đánh dấu tất cả thông báo cá nhân là đã đọc \\ \hline
+\texttt{GET} & \texttt{/\allowbreak system/\allowbreak settings} & Notifications & Lấy cấu hình \texttt{reminderLeadMinutes} (Admin) \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak system/\allowbreak settings} & Notifications & Cập nhật \texttt{reminderLeadMinutes} (Admin) \\ \hline
+\texttt{GET} & \texttt{/\allowbreak analytics/\allowbreak utilization} & Analytics & Phân tích tỷ lệ thời gian đã đặt theo kỳ \\ \hline
+\texttt{GET} & \texttt{/\allowbreak analytics/\allowbreak trends} & Analytics & Lấy xu hướng booking theo ngày bắt đầu \\ \hline
+\texttt{GET} & \texttt{/\allowbreak reports/\allowbreak utilization} & Analytics & Xuất dữ liệu báo cáo utilization theo kỳ \\ \hline
+\texttt{GET} & \texttt{/\allowbreak reports/\allowbreak utilization/\allowbreak export} & Analytics & Xuất báo cáo utilization dạng CSV (\texttt{ALC-53}) \\ \hline
+\texttt{GET} & \texttt{/\allowbreak alerts/\allowbreak utilization} & Alerts & Liệt kê cảnh báo utilization vượt ngưỡng \\ \hline
+\texttt{POST} & \texttt{/\allowbreak alerts/\allowbreak \{alertId\}/\allowbreak acknowledge} & Alerts & Xác nhận đã tiếp nhận cảnh báo \\ \hline
+\end{longtable}
+
+\section{Phụ lục B: Danh mục biến môi trường vận hành trọng yếu}
+
+\begin{longtable}{|p{4.6cm}|p{3.0cm}|p{7.4cm}|}
+\caption{Các biến môi trường bảo mật và cấu hình triển khai của Alloca}
+\label{tab:appendix_env} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Biến môi trường} & \textbf{Mặc định / Mẫu} & \textbf{Vai trò vận hành} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Biến môi trường} & \textbf{Mặc định / Mẫu} & \textbf{Vai trò vận hành} \\
+\hline
+\endhead
+\texttt{SPRING\_DATASOURCE\_URL} & JDBC TLS URL & Chuỗi kết nối RDS với \texttt{sslmode=verify-full} và CA \texttt{rds-global-bundle.pem}. \\ \hline
+\texttt{JWT\_SECRET} & $\ge 32$ bytes bí mật & Khóa ký đối xứng cho Access Token (30p) và Refresh Token (7d). \\ \hline
+\texttt{AUTH\_COOKIE\_SECURE} & \texttt{true} (prod) & Bắt buộc \texttt{true} trên HTTPS; chỉ đặt \texttt{false} khi phát triển HTTP cục bộ. \\ \hline
+\texttt{AUTH\_COOKIE\_SAME\_SITE} & \texttt{Lax} & Giá trị \texttt{Lax} khi dùng proxy cùng origin (\texttt{workers.dev}). \\ \hline
+\texttt{CORS\_ALLOWED\_ORIGINS} & Origin tin cậy & Danh sách origin chính xác được phép gọi API và cookie auth (không wildcard). \\ \hline
+\texttt{ALLOCA\_VIEWER\_ORIGIN} & HTTPS Worker URL & Origin trang xem công khai trên Cloudflare Workers. \\ \hline
+\texttt{alloca.alerts.cron} & \texttt{0 5 0 * * ?} & Lịch chạy hàng ngày lúc 00:05 theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh}. \\ \hline
+\texttt{alloca.reminders.\allowbreak interval-ms} & \texttt{60000} & Chu kỳ quét nhắc lịch và hoàn tất booking mỗi 60 giây. \\ \hline
+\end{longtable}

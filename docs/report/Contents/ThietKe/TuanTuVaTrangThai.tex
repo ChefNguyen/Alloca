@@ -1,0 +1,100 @@
+\subsection{Phân tích tương tác, máy trạng thái và giải pháp kỹ thuật}
+
+Phần này mô hình hóa chi tiết các luồng xử lý bên trong từng phân hệ cùng các quyết định kỹ thuật trọng yếu do nhóm thiết kế nhằm giải quyết triệt để các bài toán hóc búa về đồng bộ, bảo mật và tính nhất quán dữ liệu.
+
+\subsubsection{Luồng xác thực, kiểm soát trạng thái động và vô hiệu hóa phiên}
+Hình~\ref{fig:auth_sequence} mô tả ba kịch bản cốt lõi trong phân hệ bảo mật: (1) đăng nhập bằng mật khẩu BCrypt, (2) xác thực mọi yêu cầu bảo vệ kèm kiểm tra thời gian thực trạng thái \texttt{is\_active} từ PostgreSQL, và (3) cơ chế làm mới phiên kết hợp vô hiệu hóa Refresh Token tức thì khi đổi mật khẩu nhờ bộ đếm đơn điệu \texttt{credentials\_version}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth,height=0.72\textheight,keepaspectratio]{Images/diagrams/auth-sequence.pdf}
+\caption{Sơ đồ tuần tự cơ chế Xác thực, kiểm tra trạng thái thực và \texttt{credentials\_version}}
+\label{fig:auth_sequence}
+\end{figure}
+
+\textbf{Giải pháp kỹ thuật cho phiên trình duyệt an toàn (\texttt{browser-auth}):}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textit{Chống XSS đánh cắp token dài hạn:} Access Token (hạn 30 phút) chỉ giữ trong bộ nhớ JavaScript của ứng dụng React thông qua external store (\texttt{useSyncExternalStore}) và không bao giờ ghi xuống \texttt{localStorage} hay \texttt{sessionStorage}. Refresh Token (hạn 7 ngày) nằm trọn trong cookie \texttt{alloca\_refresh} với cờ \texttt{HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth}.
+  \item \textit{Chống CSRF cho các route dùng cookie:} Cả ba thao tác \texttt{POST /api/v1/auth/login}, \texttt{/refresh} và \texttt{/logout} đều bắt buộc có header \texttt{Origin} khớp danh sách tin cậy \texttt{CORS\_ALLOWED\_ORIGINS} và header tùy biến \texttt{X-Requested-With: Alloca}, loại bỏ các biểu mẫu giả mạo hoặc request giản đơn (\textit{simple requests}) từ tên miền lạ.
+  \item \textit{Bộ đếm thế hệ phiên trên Frontend:} Ngăn tình huống race condition khi một phản hồi \texttt{/refresh} đến muộn ghi đè trạng thái đã đăng xuất hoặc phiên tài khoản mới đăng nhập.
+\end{itemize}
+
+\subsubsection{Kiểm soát tương tranh đặt chỗ và mô hình trạng thái}
+Hình~\ref{fig:booking_activity} trình bày luồng hoạt động đầy đủ của yêu cầu tạo đặt chỗ từ khâu kiểm tra đầu vào cho tới quyết định commit hoặc rollback, trong khi Hình~\ref{fig:booking_concurrency} minh họa chi tiết cách khóa hàng PostgreSQL giải quyết hai yêu cầu đồng thời gửi cùng một thời điểm.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth,height=0.84\textheight,keepaspectratio]{Images/diagrams/booking-activity.pdf}
+\caption{Sơ đồ hoạt động xử lý yêu cầu đặt chỗ trong Alloca}
+\label{fig:booking_activity}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth,height=0.68\textheight,keepaspectratio]{Images/diagrams/booking-concurrency-sequence.pdf}
+\caption{Sơ đồ tuần tự kiểm soát tương tranh bằng \texttt{SELECT ... FOR UPDATE}}
+\label{fig:booking_concurrency}
+\end{figure}
+
+\textbf{Tại sao chọn Pessimistic Lock trên hàng \texttt{resources} thay vì khóa trên bảng \texttt{bookings}?}
+Khi đặt chỗ mới, chưa tồn tại bất kỳ dòng nào trong bảng \texttt{bookings} để khóa trước. Nếu chỉ thực hiện kiểm tra \texttt{SELECT ... WHERE overlap} dưới mức cô lập mặc định \texttt{READ COMMITTED} của PostgreSQL, hai giao dịch \texttt{TxA} và \texttt{TxB} có thể cùng đọc thấy 0 đặt chỗ trùng và cùng chèn thành công hai bản ghi giao nhau. Ngược lại, việc đặt khóa bi quan (\texttt{SELECT * FROM resources WHERE id = :id FOR UPDATE}) buộc \texttt{TxB} phải chờ \texttt{TxA} hoàn tất (commit hoặc rollback) mới tiếp tục đọc ảnh dữ liệu mới nhất. Giải pháp này đồng thời bảo vệ thao tác sửa lịch hoạt động (\texttt{PUT /schedules}) và xóa mềm tài nguyên (\texttt{DELETE /resources/\{id\}}), bảo đảm hai luồng chỉnh sửa tài nguyên và đặt phòng không bao giờ tạo ra trạng thái mâu thuẫn.
+
+Vòng đời chuyển trạng thái của đặt chỗ và tài nguyên được khống chế chặt chẽ bởi hai máy trạng thái đơn hướng tại Hình~\ref{fig:booking_state} và Hình~\ref{fig:resource_state}.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.52\textheight,keepaspectratio]{Images/diagrams/booking-status-state.pdf}
+  \caption{Vòng đời trạng thái Booking}
+  \label{fig:booking_state}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\textwidth,height=0.52\textheight,keepaspectratio]{Images/diagrams/resource-status-state.pdf}
+  \caption{Vòng đời trạng thái Resource}
+  \label{fig:resource_state}
+\end{subfigure}
+\caption{Mô hình máy trạng thái đối với Đặt chỗ và Tài nguyên vật lý}
+\end{figure}
+
+\subsubsection{Thông báo bền vững, cơ chế tự phục hồi và phân tích sử dụng}
+Hình~\ref{fig:notification_sequence} thể hiện cách hệ thống kết hợp bảng \texttt{notifications} và \texttt{notification\_outbox} với các job chạy nền có tính lũy thừa (\textit{idempotent}) và cửa sổ quét bù khi ứng dụng khởi động lại. Hình~\ref{fig:utilization_flow} minh họa luồng đánh giá tỷ lệ sử dụng 7 ngày và vòng đời cảnh báo \texttt{OPEN} $\leftrightarrow$ \texttt{ACKNOWLEDGED} $\to$ \texttt{RESOLVED}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth,height=0.58\textheight,keepaspectratio]{Images/diagrams/notification-sequence.pdf}
+\caption{Sơ đồ tuần tự xử lý thông báo bền vững và các tiến trình nền}
+\label{fig:notification_sequence}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth,height=0.64\textheight,keepaspectratio]{Images/diagrams/utilization-alert-flow.pdf}
+\caption{Sơ đồ tuần tự đánh giá tỷ lệ sử dụng và vòng đời cảnh báo 7 ngày}
+\label{fig:utilization_flow}
+\end{figure}
+
+\textbf{Các giải pháp ổn định vận hành nền và phân tích chính xác:}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Chống lặp thông báo nhắc lịch nguyên tử:} Mốc nhắc lịch $\text{due} = \text{start\_time} - \text{reminder\_lead\_minutes}$ chỉ được gửi khi $\text{created\_at} \le \text{due}$ (loại đặt chỗ phút chót), $\text{due} \le now < \text{start\_time}$ và $now - \text{due} \le 5\text{ phút}$ (tránh gửi nhắc quá trễ sau thời gian máy chủ tạm dừng). Hệ thống cập nhật \texttt{reminder\_sent\_at = now()} nguyên tử và bảo vệ bổ sung bởi khóa duy nhất \texttt{dedup\_key} trên bảng \texttt{notifications} và \texttt{notification\_outbox}.
+  \item \textbf{Phép cắt nửa mở (Half-open Clipping) khi tính Utilization:} Với một kỳ báo cáo $[P_{start}, P_{end})$ theo giờ \texttt{Asia/Ho\_Chi\_Minh}, mỗi đặt chỗ \texttt{CONFIRMED} hoặc \texttt{COMPLETED} có khoảng $[B_{start}, B_{end})$ chỉ đóng góp phần thời lượng giao thực tế $\max(0, \min(B_{end}, P_{end}) - \max(B_{start}, P_{start}))$, bảo đảm đặt chỗ kéo dài vắt qua hai tuần không bị tính trùng sang tuần không thuộc về nó.
+  \item \textbf{Ràng buộc một phiên cảnh báo hoạt động (V5):} Chỉ mục từng phần duy nhất \texttt{uq\_alerts\_active\_resource\_type} trên \texttt{(resource\_id, alert\_type) WHERE status IN ('OPEN', 'ACKNOWLEDGED')} thực thi ở tầng PostgreSQL bảo đảm tuyệt đối một tài nguyên chỉ có tối đa một cảnh báo đang mở, chặn hoàn toàn hiện tượng spam thông báo qua nhiều ngày liên tiếp.
+\end{enumerate}
+
+\subsubsection{Kiến trúc Sơ đồ mặt bằng 2D và Thuật toán tính màu hai bước}
+Hình~\ref{fig:floormap_flow} trình bày cả hai luồng cấu hình sơ đồ bởi Admin và luồng đặt chỗ trực quan hai bước của người dùng.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth,height=0.68\textheight,keepaspectratio]{Images/diagrams/floor-map-flow.pdf}
+\caption{Sơ đồ tuần tự cấu hình sơ đồ mặt bằng và đặt chỗ hai bước}
+\label{fig:floormap_flow}
+\end{figure}
+
+\textbf{Hai quyết định kỹ thuật then chốt trong phân hệ Floor Map:}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{An toàn tệp tải lên qua Magic Bytes:} Thay vì tin tưởng phần mở rộng tệp hoặc header \texttt{Content-Type}, \texttt{FloorMapImageValidator} kiểm tra trực tiếp byte chữ ký đầu tệp PNG (\texttt{89 50 4E 47 0D 0A 1A 0A}) và JPEG (\texttt{FF D8 FF}), sau đó giải mã thực sự bằng \texttt{ImageIO} để trích xuất kích thước pixel gốc \texttt{(width, height)}. Tệp SVG hoặc HTML giả mạo ảnh bị từ chối ngay tại tầng domain.
+  \item \textbf{Co giãn đáp ứng không sai lệch tọa độ (Pixel-to-SVG ViewBox):} Bảng \texttt{zones} lưu \texttt{floor\_map\_width} và \texttt{floor\_map\_height}, còn \texttt{resources} lưu tọa độ pixel gốc \texttt{(map\_x, map\_y, map\_width, map\_height)}. Khi render, thẻ \texttt{<svg>} phủ lên thẻ \texttt{<img>} sử dụng đúng thuộc tính \texttt{viewBox="0 0 \{floor\_map\_width\} \{floor\_map\_height\}"}. Nhờ đó, dù người dùng mở ứng dụng trên màn hình desktop 4K hay máy tính xách tay nhỏ, trình duyệt tự động co giãn marker theo đúng tỷ lệ hình học của ảnh nền với độ sai lệch bằng không.
+\end{itemize}

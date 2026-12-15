@@ -1,0 +1,71 @@
+\section{Triển khai hệ thống}
+
+\begin{ownerbox}
+\textbf{Phân định đóng góp:} Kiến trúc triển khai AWS + Cloudflare Workers VPC, cấu hình bảo mật Caddy/Mountpoint/RDS TLS, luồng phát hành tự động \texttt{deploy-aws.yml} qua GitHub OIDC và kịch bản khởi tạo dữ liệu demo trên RDS (\texttt{PR \#19--\#23}) được thiết kế và triển khai chủ yếu bởi \textbf{Nguyễn Thanh Tân (2353079)}, kết hợp cùng quy trình tích hợp liên tục \texttt{ci.yml} do \textbf{Nguyễn Hồng Huy (2352392)} thiết lập và mô-đun lưu trữ ảnh sơ đồ S3 (\texttt{AwsFloorMapStorage}) do \textbf{Hồ Trọng Nghĩa (2252526)} xây dựng.
+\end{ownerbox}
+
+\subsection{Kiến trúc hạ tầng vận hành thực tế (AWS \& Cloudflare)}
+Hệ thống Alloca được triển khai cho môi trường trình diễn công khai tại địa chỉ \url{https://alloca.hcmut.workers.dev} bằng sự kết hợp giữa \textbf{Cloudflare Workers Static Assets / Workers VPC} ở tầng biên và cụm hạ tầng \textbf{Amazon Web Services (AWS)} đặt tại vùng Sydney (\texttt{ap-southeast-2}). Hình~\ref{fig:aws_runtime} và Hình~\ref{fig:deployment_mermaid} minh họa luồng lưu lượng vận hành thực tế của hệ thống.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{Images/diagrams/alloca-aws-runtime.png}
+\caption{Kiến trúc vận hành thực tế trên AWS và Cloudflare Workers VPC}
+\label{fig:aws_runtime}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Images/diagrams/deployment.pdf}
+\caption{Sơ đồ kết nối giữa các thành phần triển khai và luồng phát hành}
+\label{fig:deployment_mermaid}
+\end{figure}
+
+Mô hình hạ tầng này tận dụng ba cơ chế phòng thủ theo chiều sâu nổi bật:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Không mở cổng HTTP công khai trên EC2:} Cả \textbf{Caddy} (\texttt{127.0.0.1:8081}) và container \textbf{Spring Boot} (\texttt{127.0.0.1:8080}) chỉ lắng nghe trên giao diện \textit{loopback}. Nhóm bảo mật (Security Group) của EC2 không cần rule mở cổng 80/443 vào từ Internet; toàn bộ lưu lượng API và ảnh mặt bằng đi qua kết nối outbound bảo mật từ tiến trình \texttt{cloudflared} trên cổng \texttt{7844} tới Cloudflare Workers VPC Service (\texttt{alloca-ec2-http}).
+  \item \textbf{Cùng nguồn gốc (Same-Origin Proxy) cho bảo mật cookie:} Cloudflare Worker phục vụ trực tiếp gói React tĩnh từ \texttt{ASSETS} với cơ chế \texttt{single-page-application} (hỗ trợ reload sâu mọi đường dẫn), đồng thời chuyển tiếp nguyên trạng các đường dẫn \texttt{/api/*} và \texttt{/maps/*} (cấu hình \texttt{run\_worker\_first} trong \texttt{deploy/cloudflare/wrangler.json}) kèm tắt cache ở Caddy (\texttt{Cache-Control: no-store} cho \texttt{/api/*}). Nhờ vậy, cookie \texttt{alloca\_refresh} giữ cờ \texttt{SameSite=Lax; Secure; HttpOnly} hoạt động ổn định mà không bị trình duyệt chặn theo chính sách cookie bên thứ ba.
+  \item \textbf{Đọc ghi ảnh sơ đồ an toàn qua IAM Instance Role \& Mountpoint:} Spring Boot tải ảnh PNG/JPEG lên bucket S3 riêng tư (bật \textit{Block Public Access}) tại tiền tố \texttt{maps/zones/*} thông qua \texttt{AwsFloorMapStorage} dùng IAM role qua IMDSv2 (không lưu access key tĩnh). Ở chiều đọc, EC2 gắn kết sẵn tiền tố này vào \texttt{/srv/alloca/maps} ở chế độ chỉ đọc (\texttt{ro}) bằng \textbf{Mountpoint for Amazon S3}, cho phép Caddy phục vụ ảnh trực tiếp với header \texttt{Cache-Control: public, max-age=300} và trả \texttt{404} cho mọi đường dẫn ngoài \texttt{/maps/zones/*}.
+  \item \textbf{Cô lập cơ sở dữ liệu RDS PostgreSQL:} Cụm Amazon RDS Single-AZ nằm trong subnet riêng tư của cùng VPC, chỉ mở cổng \texttt{5432} từ Security Group của EC2, và backend bắt buộc xác thực chứng chỉ CA toàn cầu của AWS RDS (\texttt{sslmode=verify-full}).
+\end{enumerate}
+
+\subsection{Luồng CI/CD tự động qua GitHub Actions và OIDC}
+Hình~\ref{fig:aws_cicd} trình bày quy trình tích hợp và phát hành tự động được định nghĩa trong \texttt{.github/workflows/ci.yml} và \texttt{.github/workflows/deploy-aws.yml}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{Images/diagrams/alloca-aws-cicd.png}
+\caption{Quy trình CI/CD tự động sử dụng GitHub OIDC, ECR, SSM và Cloudflare}
+\label{fig:aws_cicd}
+\end{figure}
+
+Quy trình phát hành từ nhánh \texttt{main} (môi trường \texttt{aws-demo}) gồm 05 bước kiểm soát chặt chẽ:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Kiểm chứng chất lượng trước khi đóng gói:} Thực thi đồng thời \texttt{./mvnw -B -ntp verify} cho Backend, \texttt{npm run lint \&\& npm test \&\& npm run build} cho Frontend và \texttt{node --test deploy/cloudflare/worker.test.mjs} cho Worker.
+  \item \textbf{Xác thực không dùng mật khẩu tĩnh (GitHub OIDC):} Workflow xin chứng thực JWT ngắn hạn từ GitHub OIDC để giả định IAM Role được phép đẩy image lên kho Amazon ECR (\texttt{alloca-backend}) và gửi lệnh AWS Systems Manager (\texttt{AWS-RunShellScript}).
+  \item \textbf{Đóng gói image bất biến theo Git SHA:} Sử dụng \texttt{docker buildx build} hỗ trợ kiến trúc máy chủ đích (\texttt{linux/amd64} hoặc \texttt{linux/arm64}), gắn thẻ duy nhất bằng \texttt{GITHUB\_SHA}.
+  \item \textbf{Cập nhật EC2 không mở SSH và tự động rollback:} Lệnh SSM chạy tập lệnh \texttt{deploy-backend.sh} kéo image mới và khởi động container với tệp cấu hình \texttt{/etc/alloca/backend.env} (quyền \texttt{0600}). Nếu container mới không vượt qua kiểm tra khởi động, tập lệnh tự động khôi phục lại container phiên bản trước đó.
+  \item \textbf{Phát hành Cloudflare Worker và Smoke Test:} Đẩy bản dựng Frontend + Worker lên Cloudflare và tự động kiểm tra tải trang chủ, tải sâu tuyến \texttt{/my-bookings} và xác nhận endpoint được bảo vệ trả mã \texttt{401} khi chưa đăng nhập.
+\end{enumerate}
+
+\subsection{Vận hành, Sao lưu và Bộ dữ liệu trình diễn}
+Nhằm bảo đảm độ ổn định trên môi trường máy chủ EC2 quy mô demo và hỗ trợ trình bày trước Hội đồng, nhóm thiết lập các hạng mục vận hành chuẩn hóa theo Bảng~\ref{tab:ops_demo}:
+
+\begin{table}[htbp]
+\centering
+\caption{Các hạng mục vận hành và an toàn dữ liệu trên môi trường demo AWS}
+\label{tab:ops_demo}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|p{2.6cm}|p{4.4cm}|p{4.1cm}|p{3.8cm}|}
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Hạng mục} & \textbf{Cấu hình đã triển khai} & \textbf{Cách kiểm tra} & \textbf{Phục hồi} \\
+\hline
+Bộ nhớ đệm EC2 & Khai báo 1 GiB swap trong \texttt{/etc/fstab} để tránh tràn RAM JVM khi khởi động hoặc di trú Flyway. & Xác minh qua SSM bằng lệnh \texttt{swapon --show} và \texttt{free -h}. & Tự động kích hoạt lại sau mỗi lần reboot máy ảo. \\ \hline
+Sao lưu Amazon RDS & Bật \textit{Deletion Protection} và lưu giữ \textit{Automated Backups} trong 7 ngày. & Đã diễn tập khôi phục theo thời điểm (PITR) sang instance tạm thành công rồi xóa instance thử. & Cho phép khôi phục về mốc bất kỳ trước sự cố nếu cần thiết. \\ \hline
+Quản trị Amazon ECR & Bật quét lỗ hổng tự động khi push và chính sách dọn image untagged sau 14 ngày. & Giữ nguyên toàn bộ thẻ \texttt{GITHUB\_SHA} gần nhất để phục vụ rollback. & Rollback bằng thao tác chọn thẻ SHA cũ tương thích schema. \\ \hline
+Cảnh báo hạ tầng & CloudWatch EC2 Status Check kết nối Amazon SNS gửi email cảnh báo khi máy ảo gặp lỗi phần cứng/hệ thống. & Người nhận đã xác nhận đăng ký SNS và nhận thư kiểm thử thành công. & Lưu ý: khi dừng EC2 tiết kiệm chi phí, API/ảnh/job nền tạm ngừng trong khi Frontend tĩnh vẫn truy cập được. \\ \hline
+\end{tabular}
+\end{table}
+
+Bên cạnh cấu hình hạ tầng, bộ dữ liệu mẫu trình diễn (\texttt{docs/database/rds-demo.md}) được khởi tạo nhất quán trên RDS và S3 bao gồm: \textbf{02 phòng ban}, \textbf{05 tài khoản đại diện} đủ 3 vai trò Admin/Manager/Employee, \textbf{02 khu vực} (\textit{Lotus} và \textit{Bamboo} kèm hai ảnh sơ đồ \texttt{1440$\times$900 px}), \textbf{06 tài nguyên} vật lý, \textbf{42 khung giờ hoạt động tuần} và \textbf{21 bản ghi đặt chỗ} minh họa đầy đủ các kịch bản sử dụng, hủy lịch, cảnh báo vượt ngưỡng và hiển thị trực quan trên bản đồ 2D.

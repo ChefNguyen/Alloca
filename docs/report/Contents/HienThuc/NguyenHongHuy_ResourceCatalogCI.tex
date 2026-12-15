@@ -1,0 +1,58 @@
+\subsection{Phần hiện thực của Nguyễn Hồng Huy (MSSV: 2352392)}
+
+\begin{ownerbox}
+\textbf{Phạm vi đóng góp cá nhân -- Nguyễn Hồng Huy (2352392):} Hiện thực toàn bộ phân hệ Quản lý Hồ sơ, Người dùng \& Phòng ban (\texttt{ALC-28}, \texttt{ALC-31}, \texttt{ALC-33}), Quản trị Tài nguyên, Vòng đời xóa mềm, Khu vực \& Lịch hoạt động tuần (\texttt{ALC-29}, \texttt{ALC-30}, \texttt{ALC-32}), hệ thống tài liệu hợp đồng OpenAPI/Swagger (\texttt{ALC-61}) và pipeline tích hợp liên tục GitHub Actions (\texttt{ALC-60}).
+\end{ownerbox}
+
+\subsubsection{Quản trị Hồ sơ, Người dùng và Phòng ban}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Hồ sơ cá nhân (\texttt{AuthController}, \texttt{AuthService}, \texttt{Profile.tsx}):}
+    Cài đặt cặp endpoint \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak me} và \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak me} cho phép mọi người dùng xem thông tin phòng ban, vai trò và cập nhật họ tên/email cá nhân kèm kiểm tra xung đột email duy nhất trong cơ sở dữ liệu. Giao diện \texttt{Profile.tsx} kết hợp mượt mà việc cập nhật thông tin và chuyển hướng tới luồng đổi mật khẩu.
+  \item \textbf{Tìm kiếm người dùng theo phạm vi và quản trị tài khoản (\texttt{UserController}, \texttt{UserService}, \texttt{UserFormModal.tsx}):}
+    Endpoint \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak users} phục vụ cả hai nhu cầu: Admin lọc toàn bộ người dùng để quản trị (\texttt{POST}, \texttt{PATCH}, \texttt{PATCH .../\allowbreak access}, \texttt{DELETE}), trong khi Manager và Employee truy vấn danh sách nhân viên hợp lệ theo phạm vi quyền (\texttt{Manager} chỉ thấy nhân viên active cùng phòng ban) để phục vụ chọn người được đặt hộ (\textit{delegate picker}). Thao tác xóa người dùng thực hiện vô hiệu hóa mềm (\texttt{is\_active = false}) kèm tăng \texttt{credentials\_version} nhằm thu hồi ngay phiên làm mới.
+  \item \textbf{Quản trị Phòng ban và Khu vực (\texttt{DepartmentController}, \texttt{DepartmentService}, \texttt{ZoneController}, \texttt{ZoneService}):}
+    Cung cấp đầy đủ CRUD cho \texttt{departments} và \texttt{zones}. Khi xóa phòng ban, \texttt{DepartmentService} kiểm tra còn tài khoản hoặc tài nguyên tham chiếu để trả về \texttt{409 DEPARTMENT\_IN\_USE}. Đối với khu vực (\texttt{ALC-31}), vì tài nguyên đã xóa mềm vẫn giữ khóa ngoại \texttt{zone\_id} (\texttt{ON DELETE RESTRICT}), \texttt{ZoneService} cài đặt xóa mềm thông qua cột \texttt{deleted\_at} (V3): chỉ cho phép xóa zone khi không còn tài nguyên nào có \texttt{status <> 'DELETED'} bên trong, ẩn zone đã xóa khỏi danh sách và từ chối gán cho tài nguyên mới.
+\end{itemize}
+
+\subsubsection{Quản trị Tài nguyên, Vòng đời xóa mềm và Lịch hoạt động tuần}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Quản trị vòng đời tài nguyên (\texttt{ResourceController}, \texttt{ResourceService}, \texttt{Resource.java}):}
+    Thực thi chặt chẽ máy trạng thái tài nguyên: tạo mới mặc định \texttt{AVAILABLE}; tạm ngưng/kích hoạt lại qua \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{id\}/\allowbreak status} có khóa hàng \texttt{SELECT FOR UPDATE}. Khi Admin yêu cầu xóa mềm (\texttt{DELETE /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{id\}}), hệ thống bắt buộc kiểm tra hai điều kiện trước khi gán \texttt{DELETED} và \texttt{deleted\_at}: (1) trạng thái hiện tại phải là \texttt{SUSPENDED} (nếu đang \texttt{AVAILABLE} trả về \texttt{400 INVALID\_RESOURCE\_STATUS\_TRANSITION}), và (2) không tồn tại booking \texttt{CONFIRMED} nào có $\text{end\_time} > now$ (nếu còn trả về \texttt{409 RESOURCE\_HAS\_ONGOING\_OR\_FUTURE\_BOOKINGS} kèm danh sách booking cản trở).
+  \item \textbf{Động cơ Lịch hoạt động tuần và Bảo vệ đặt chỗ hiện hành (\texttt{ResourceScheduleController}, \texttt{ResourceScheduleService}, \texttt{ScheduleInputValidator}, \texttt{OperatingSchedule}):}
+    Cho phép thay thế toàn bộ lịch tuần (\texttt{PUT /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{id\}/\allowbreak schedules}) theo 7 thứ trong tuần. \texttt{ScheduleInputValidator} kiểm tra $\text{start\_time} < \text{end\_time}$ và không chồng lấn trong cùng ngày; \texttt{OperatingSchedule} hỗ trợ hợp nhất các cửa sổ tiếp giáp (ví dụ \texttt{08:00--12:00} và \texttt{12:00--17:00}). Quan trọng nhất, dưới khóa hàng tài nguyên \texttt{FOR UPDATE}, \texttt{ResourceScheduleService} duyệt mọi booking \texttt{CONFIRMED} đang diễn ra hoặc trong tương lai ($\text{end\_time} > now$); nếu bất kỳ booking nào rơi ra ngoài khung giờ mới theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh}, hệ thống hủy cập nhật và trả \texttt{409 RESOURCE\_SCHEDULE\_CONFLICTS\_WITH\_BOOKINGS}.
+  \item \textbf{Danh mục tìm kiếm, Chi tiết và Quản trị UI (\texttt{FindResource.tsx}, \texttt{ResourceDetail.tsx}, \texttt{Administration.tsx}, \texttt{ResourceFormModal.tsx}, \texttt{ResourceScheduleModal.tsx}):}
+    Xây dựng trang tra cứu phân trang lọc theo khu vực, loại, sức chứa tối thiểu, phòng ban, trạng thái và từ khóa; trang chi tiết hiển thị lịch mở cửa cả tuần và danh sách slot trống theo ngày; và các tab quản trị tài nguyên/zone/department/user hoàn chỉnh trong trang \texttt{/\allowbreak administration}.
+\end{itemize}
+
+\subsubsection{Tích hợp OpenAPI 3 / Swagger UI và Pipeline CI GitHub Actions}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Tài liệu API sống động (\texttt{OpenApiConfig.java}, \texttt{ALC-61}):}
+    Tích hợp thư viện \texttt{springdoc-openapi-starter-webmvc-ui} (\texttt{2.8.8}), khai báo cấu hình bảo mật toàn cục \texttt{bearerAuth} HTTP JWT trong \texttt{OpenApiConfig}, cho phép truy cập \texttt{/\allowbreak swagger-ui/\allowbreak **} và \texttt{/\allowbreak v3/\allowbreak api-docs/\allowbreak **} trong \texttt{SecurityConfig} và đồng bộ hóa chú thích \texttt{@Tag}, \texttt{@Operation}, \texttt{@SecurityRequirements} trên các controller hoạt động. Viết bộ kiểm thử tự động \texttt{OpenApiConfigTest} và \texttt{OpenApiSecurityTest} bảo đảm mọi endpoint mới về sau không bị bỏ quên chú thích tài liệu.
+  \item \textbf{Quy trình CI tự động (\texttt{.github/\allowbreak workflows/\allowbreak ci.yml}, \texttt{ALC-60}):}
+    Thiết lập hai job chạy song song trên mỗi lệnh push hoặc pull request vào \texttt{main}/\texttt{develop}: job \texttt{Backend Build \& Test} (JDK 17 Temurin chạy \texttt{./\allowbreak mvnw -B -ntp verify} bao gồm cả Surefire và Failsafe Testcontainers) và job \texttt{Frontend Build \& Test} (Node.js 24 chạy \texttt{npm run lint}, \texttt{npm test}, \texttt{npm run build} và kiểm thử định tuyến Worker \texttt{deploy/\allowbreak cloudflare/\allowbreak worker.test.mjs}).
+\end{itemize}
+
+\subsubsection{Tổng hợp API do Nguyễn Hồng Huy phụ trách}
+Bảng~\ref{tab:api_huy} liệt kê nhóm endpoint chính thuộc các phân hệ Người dùng, Phòng ban, Khu vực, Tài nguyên và Lịch hoạt động.
+
+\begin{longtable}{|p{1.5cm}|p{5.8cm}|p{2.7cm}|p{4.6cm}|}
+\caption{Danh mục API thuộc các phân hệ của Nguyễn Hồng Huy (2352392)}
+\label{tab:api_huy} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn (\texttt{/\allowbreak api/\allowbreak v1})} & \textbf{Quyền truy cập} & \textbf{Chức năng chính} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn} & \textbf{Quyền} & \textbf{Chức năng} \\
+\hline
+\endhead
+\texttt{GET, PATCH} & \texttt{/\allowbreak auth/\allowbreak me} & Authenticated & Xem và cập nhật hồ sơ cá nhân. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak users}, \texttt{/\allowbreak users/\allowbreak \{id\}} & Authenticated (Scope) & Liệt kê và xem người dùng trong phạm vi quyền. \\ \hline
+\texttt{POST, PATCH, DELETE} & \texttt{/\allowbreak users}, \texttt{/\allowbreak users/\allowbreak \{id\}}, \texttt{/\allowbreak access} & \texttt{ADMIN} & Tạo/sửa tài khoản, gán vai trò/phòng ban, vô hiệu hóa tài khoản. \\ \hline
+\texttt{GET, POST, PATCH, DELETE} & \texttt{/\allowbreak departments}, \texttt{/\allowbreak departments/\allowbreak \{id\}} & View All / \texttt{ADMIN} write & Quản lý danh mục phòng ban kèm chặn xóa khi còn tham chiếu. \\ \hline
+\texttt{GET, POST, PATCH, DELETE} & \texttt{/\allowbreak zones}, \texttt{/\allowbreak zones/\allowbreak \{id\}} & View All / \texttt{ADMIN} write & Quản lý khu vực kèm xóa mềm (V3) khi không còn tài nguyên sống. \\ \hline
+\texttt{GET, POST, PATCH, DELETE} & \texttt{/\allowbreak resources}, \texttt{/\allowbreak resources/\allowbreak \{id\}}, \texttt{/\allowbreak status} & View All / \texttt{ADMIN} write & Tìm kiếm, lọc, CRUD, đổi trạng thái và xóa mềm an toàn tài nguyên. \\ \hline
+\texttt{GET, PUT} & \texttt{/\allowbreak resources/\allowbreak \{id\}/\allowbreak schedules}, \texttt{/\allowbreak availability} & View All / \texttt{ADMIN} write & Xem/thay thế lịch hoạt động tuần (bảo vệ booking) và xem slot trống. \\ \hline
+\end{longtable}

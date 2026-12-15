@@ -1,0 +1,92 @@
+\section{Đặc tả yêu cầu hệ thống}
+
+\subsection{Các tác nhân và vai trò người dùng}
+Hệ thống Alloca phục vụ người dùng nội bộ đã được cấp tài khoản trong tổ chức, phân tách thành ba vai trò kế thừa từ thấp đến cao và một tác nhân hệ thống chạy nền:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Nhân viên (\texttt{EMPLOYEE}):} Tác nhân cơ bản nhất. Có quyền tra cứu danh mục tài nguyên, xem lịch trống theo ngày, đặt chỗ trên sơ đồ 2D hoặc biểu mẫu chuẩn cho chính mình, xem chi tiết/lịch sử và hủy đặt chỗ của bản thân trước giờ bắt đầu, cũng như quản lý danh sách thông báo cá nhân và đổi mật khẩu.
+  \item \textbf{Quản lý phòng ban (\texttt{MANAGER}):} Kế thừa toàn bộ quyền của \texttt{EMPLOYEE}. Ngoài ra, được phép tạo, xem và hủy đặt chỗ cho các nhân viên thuộc \textit{cùng phòng ban hiện tại} với mình; xem báo cáo tỷ lệ sử dụng, xu hướng đặt chỗ, xuất CSV và tiếp nhận/xác nhận cảnh báo vượt ngưỡng cho các tài nguyên thuộc phòng ban mình phụ trách.
+  \item \textbf{Quản trị viên (\texttt{ADMIN}):} Kế thừa toàn bộ quyền của \texttt{MANAGER}. Có quyền quản trị toàn hệ thống: quản lý tài khoản, vai trò, kích hoạt/vô hiệu hóa người dùng; quản lý phòng ban và khu vực (\textit{Zone}); tạo/sửa/tạm ngưng/xóa mềm tài nguyên và thiết lập lịch hoạt động theo tuần; tải ảnh sơ đồ tầng và gán tọa độ marker; cấu hình thời gian nhắc lịch toàn hệ thống và ngưỡng cảnh báo riêng cho từng tài nguyên; theo dõi bảng điều khiển, báo cáo, cảnh báo tài nguyên dùng chung và thao tác trên mọi đặt chỗ trước giờ bắt đầu.
+  \item \textbf{Bộ lập lịch hệ thống (\texttt{Spring Scheduler / SYSTEM}):} Tác nhân nền thực thi định kỳ và tự quét bù khi ứng dụng khởi động lại nhằm chuyển các đặt chỗ quá hạn sang \texttt{COMPLETED}, phát thông báo nhắc lịch sắp tới và đánh giá ngưỡng sử dụng 7 ngày hoàn tất gần nhất.
+\end{enumerate}
+
+\subsection{Kiến trúc các phân hệ chức năng}
+Hệ thống được chia thành sáu phân hệ nghiệp vụ độc lập nhưng liên kết chặt chẽ theo đúng cấu trúc gói mã nguồn (\textit{package-by-feature}):
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Phân hệ 1 -- Xác thực, Người dùng \& Phòng ban (\texttt{auth}):} Đăng nhập, làm mới phiên qua cookie HttpOnly, đăng xuất, quản lý hồ sơ, đổi mật khẩu, quản trị người dùng và phòng ban.
+  \item \textbf{Phân hệ 2 -- Tài nguyên, Khu vực \& Lịch hoạt động (\texttt{resource}):} Quản trị danh mục Zone (hỗ trợ xóa mềm), Resource (\texttt{ROOM}, \texttt{DESK}, \texttt{EQUIPMENT}), vòng đời trạng thái và lịch mở cửa theo ngày trong tuần.
+  \item \textbf{Phân hệ 3 -- Động cơ Đặt chỗ \& Thời gian (\texttt{booking}):} Kiểm tra tính hợp lệ lưới 30 phút, tính toán khoảng trống trong ngày, khóa bi quan \texttt{FOR UPDATE} khi tạo đặt chỗ, đặt hộ, hủy trước giờ bắt đầu, truy vấn lịch sử có phân quyền và tác vụ tự động hoàn tất.
+  \item \textbf{Phân hệ 4 -- Thông báo \& Tác vụ nền (\texttt{notification}):} Lưu trữ thông báo in-app chống trùng lặp, bảng \texttt{notification\_outbox}, cấu hình toàn hệ thống (\texttt{reminder\_lead\_minutes}), bộ đếm chưa đọc, đánh dấu đã đọc và tác vụ nhắc lịch.
+  \item \textbf{Phân hệ 5 -- Phân tích \& Cảnh báo sử dụng (\texttt{analytics}):} Tính tỷ lệ thời gian đã đặt theo kỳ tuần/tháng, tổng hợp xu hướng đặt chỗ theo ngày bắt đầu địa phương, xuất CSV, đánh giá cảnh báo 7 ngày và quản lý vòng đời cảnh báo \texttt{OPEN}/\texttt{ACKNOWLEDGED}/\texttt{RESOLVED}.
+  \item \textbf{Phân hệ 6 -- Sơ đồ mặt bằng tương tác (\texttt{floormap}):} Kiểm định và lưu trữ ảnh mặt bằng PNG/JPEG, cập nhật tọa độ pixel marker, tính trạng thái khả dụng theo ngày (4 màu hiển thị) và kiểm tra khung giờ cụ thể (2 màu nhị phân).
+\end{itemize}
+
+\subsection{Yêu cầu chức năng (Functional Requirements)}
+Bảng~\ref{tab:fr_summary} tổng hợp toàn bộ nhóm yêu cầu chức năng được rút trích từ tài liệu đặc tả yêu cầu phần mềm (\texttt{docs/SRS.md}) và ánh xạ sang các Use Case tương ứng.
+
+\begin{longtable}{|p{2.8cm}|p{2.7cm}|p{7.3cm}|p{1.9cm}|}
+\caption{Danh mục yêu cầu chức năng cốt lõi của hệ thống Alloca}
+\label{tab:fr_summary} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Mã yêu cầu} & \textbf{Phân hệ} & \textbf{Mô tả chức năng} & \textbf{Use Case} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Mã} & \textbf{Phân hệ} & \textbf{Mô tả chức năng} & \textbf{Use Case} \\
+\hline
+\endhead
+\texttt{FR-AUTH-01..06} & Xác thực \& Tài khoản & Đăng nhập bằng username/password, Access JWT 30p (memory) + Refresh Token 7 ngày (HttpOnly cookie), kiểm tra \texttt{is\_active} trên mọi request, đổi mật khẩu tăng \texttt{credentials\_version} làm vô hiệu refresh token cũ, chống CSRF bằng \texttt{Origin} và \texttt{X-Requested-With: Alloca}. & UC-01, UC-02, UC-03 \\ \hline
+\texttt{FR-AUTH-07..10} & Người dùng \& Phòng ban & Admin tạo/sửa/vô hiệu hóa tài khoản, gán Role và Department; tạo/sửa/xóa phòng ban khi không còn tham chiếu; Employee/Manager xem và tìm kiếm người dùng trong phạm vi quyền để đặt hộ. & UC-04, UC-05 \\ \hline
+\texttt{FR-RES-01..08} & Tài nguyên \& Lịch & Admin quản lý Zone (xóa mềm V3), tạo/cập nhật/tạm ngưng (\texttt{SUSPENDED}) tài nguyên; xóa mềm (\texttt{DELETED}) chỉ từ \texttt{SUSPENDED} khi không còn booking \texttt{CONFIRMED} chưa kết thúc; thiết lập lịch hoạt động theo tuần và chặn sửa lịch nếu xung đột booking tương lai (\texttt{409 Conflict}). & UC-06, UC-07, UC-08, UC-09 \\ \hline
+\texttt{FR-RES-09..10} & Danh mục tài nguyên & Tìm kiếm, lọc đa tiêu chí (zone, loại, sức chứa, trạng thái, department, từ khóa) và xem chi tiết tài nguyên kèm lịch hoạt động tuần; ẩn tài nguyên \texttt{DELETED} với người dùng thường. & UC-10, UC-11 \\ \hline
+\texttt{FR-BOOK-01..06} & Động cơ Đặt chỗ & Tạo đặt chỗ từ biểu mẫu hoặc sơ đồ với lưới 30 phút (30 phút -- 8 giờ, trong ngày \texttt{Asia/Ho\_Chi\_Minh}, $start > now$, trong vòng 30 ngày); kiểm tra nằm trọn lịch mở cửa và không giao booking \texttt{CONFIRMED} khác dưới khóa hàng \texttt{SELECT FOR UPDATE}. & UC-12, UC-13, UC-14 \\ \hline
+\texttt{FR-BOOK-07..12} & Đặt hộ, Hủy \& Lịch sử & Cho phép Manager đặt hộ/xem/hủy nhân viên cùng phòng ban hiện tại; Admin thao tác toàn hệ thống; chỉ hủy khi \texttt{CONFIRMED} và $now < start$; xem chi tiết và lịch sử chuyển trạng thái bất biến (\texttt{booking\_status\_history}). & UC-14, UC-15 \\ \hline
+\texttt{FR-NOTIF-01..06} & Thông báo & Phát thông báo in-app bền vững theo 4 sự kiện (\texttt{BOOKING\_CONFIRMED}, \texttt{BOOKING\_REMINDER}, \texttt{BOOKING\_CANCELLED}, \texttt{UTILIZATION\_ALERT}), khử trùng người nhận và dùng \texttt{dedup\_key} duy nhất; cho phép lọc chưa đọc và đánh dấu đã đọc. & UC-16 \\ \hline
+\texttt{FR-JOB-01..04} & Tác vụ nền & Job hoàn tất booking hết hạn (\texttt{end <= now}) mỗi phút và khi khởi động lại (\texttt{changed\_by = null}); job nhắc lịch trong cửa sổ 5 phút từ mốc \texttt{due}, không gửi bù cho đặt chỗ phút chót; job đánh giá cảnh báo 00:05 mỗi ngày. & UC-16, UC-17 \\ \hline
+\texttt{FR-STAT-01..08} & Phân tích \& Cảnh báo & Tính \textit{tỷ lệ thời gian đã đặt} theo tuần/tháng trên phần giao nửa mở, xu hướng booking theo ngày bắt đầu, xuất CSV (\texttt{ALC-53}); đánh giá 7 ngày đã hoàn tất, cảnh báo 1 phiên hoạt động (\texttt{OPEN}/\texttt{ACKNOWLEDGED}/\texttt{RESOLVED}), cấu hình ngưỡng 0--100\% và thời gian nhắc 1--1440 phút. & UC-17, UC-18 \\ \hline
+\texttt{FR-MAP-01..08} & Sơ đồ mặt bằng & Admin tải ảnh PNG/JPEG tối đa 10 MiB (kiểm tra magic bytes, cấm SVG tải lên), gán tọa độ pixel (\texttt{map\_x}, \texttt{map\_y}, \texttt{map\_width}, \texttt{map\_height}) nằm trọn trong kích thước ảnh; người dùng xem trạng thái ngày (Xanh/Vàng/Đỏ/Xám), lọc khung giờ 2 màu (Xanh/Đỏ) và click đặt chỗ ngay. & UC-19, UC-20, UC-21 \\ \hline
+\end{longtable}
+
+\subsection{Yêu cầu phi chức năng (Non-Functional Requirements)}
+Các yêu cầu phi chức năng định hình các tiêu chuẩn về chất lượng phần mềm, được cụ thể hóa tại Bảng~\ref{tab:nfr_summary}.
+
+\begin{longtable}{|p{3.1cm}|p{2.6cm}|p{8.9cm}|}
+\caption{Danh mục yêu cầu phi chức năng của hệ thống Alloca}
+\label{tab:nfr_summary} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Mã NFR} & \textbf{Nhóm chất lượng} & \textbf{Tiêu chí đo lường và ràng buộc kỹ thuật} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Mã NFR} & \textbf{Nhóm} & \textbf{Tiêu chí đo lường và ràng buộc kỹ thuật} \\
+\hline
+\endhead
+\texttt{NFR-PERF-01} & Hiệu năng đáp ứng & Độ trễ mục tiêu cho các truy vấn đọc thông thường và kiểm tra slot trống dưới 300 ms ở quy mô tải vừa trong điều kiện kết nối mạng nội bộ ổn định; truy vấn có phân trang và chỉ mục tổng hợp hỗ trợ. \\ \hline
+\texttt{NFR-PERF-02} & Độ trễ đặt chỗ & Thao tác tạo đặt chỗ có khóa mức hàng nhắm mục tiêu xử lý trong dưới 1 giây bằng cách tuyệt đối không thực hiện các lệnh gọi mạng bên ngoài (ví dụ email HTTP) trong lúc giữ khóa giao dịch CSDL. \\ \hline
+\texttt{NFR-SEC-01..04} & Bảo mật & Mật khẩu băm bằng BCrypt; kiểm tra \texttt{is\_active} thời gian thực; khóa CSRF cho cookie auth bằng kiểm tra \texttt{Origin} + \texttt{X-Requested-With}; kết nối RDS bắt buộc TLS \texttt{verify-full}; chặn SVG tải lên để triệt tiêu XSS; tệp upload xác minh bằng magic bytes. \\ \hline
+\texttt{NFR-REL-01..03} & Độ tin cậy \& Tính toàn vẹn & Giao dịch ACID với \texttt{SELECT ... FOR UPDATE} đảm bảo 0\% xung đột đặt trùng dưới nhiều luồng đồng thời; cơ chế \texttt{dedup\_key} duy nhất và \texttt{notification\_outbox} đảm bảo tác vụ nền chạy lại nhiều lần không phát thông báo trùng lặp. \\ \hline
+\texttt{NFR-MAIN-01..03} & Khả năng bảo trì & Tổ chức mã nguồn Backend theo mô-đun chức năng (\textit{package-by-feature}); mọi thay đổi lược đồ quản trị qua Flyway; hợp đồng OpenAPI 3 được kiểm chứng tự động qua \texttt{OpenApiConfigTest} trong bộ test CI. \\ \hline
+\texttt{NFR-SCALE-01..02} & Mở rộng dữ liệu & Hỗ trợ mượt mà danh mục hàng nghìn tài nguyên và lịch sử giao dịch nhiều năm thông qua phân trang, chỉ mục từng phần (V5, V6) và định danh UUIDv7 tối ưu B-Tree. \\ \hline
+\texttt{NFR-USE-01..03} & Khả năng sử dụng & Giao diện Responsive nhất quán bảng màu chủ đạo (\texttt{\#D97757}, \texttt{\#242424}); không chỉ dùng màu sắc để phân biệt trạng thái mà luôn đi kèm nhãn chữ và chú giải hỗ trợ người khuyết tật thị giác. \\ \hline
+\end{longtable}
+
+\subsection{Quy tắc nghiệp vụ cốt lõi và Quy ước thời gian -- lỗi}
+Toàn bộ logic ứng dụng được ràng buộc chặt chẽ bởi tám bộ quy tắc nghiệp vụ bất biến ghi nhận trong \texttt{docs/business-rules.md}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Quy tắc thời gian (\texttt{BR-TIME-01/02}):} Múi giờ nghiệp vụ cố định là \texttt{Asia/Ho\_Chi\_Minh} (UTC+7); mọi phản hồi API chuẩn hóa về UTC ISO-8601 (\texttt{Z}). Khoảng thời gian đặt chỗ biểu diễn dưới dạng khoảng nửa mở $[start, end)$: hai đặt chỗ xung đột khi và chỉ khi $\text{start}_1 < \text{end}_2 \land \text{end}_1 > \text{start}_2$, do đó hai đặt chỗ nối tiếp nhau (ví dụ 09:00--10:00 và 10:00--11:00) hợp lệ. Thời điểm bắt đầu và kết thúc phải chia hết cho 30 phút (giây và nano giây bằng 0), thời lượng từ 30 đến 480 phút, cùng ngày địa phương, $start > now_{server}$ và cách hiện tại tối đa 30 ngày. Đặt chỗ là bất biến sau khi tạo: muốn thay đổi phải hủy và đặt mới.
+  \item \textbf{Quy tắc phạm vi phân quyền (\texttt{BR-SCOPE-01/02}):} Phạm vi xem/hủy/đặt hộ của Quản lý luôn xác định dựa trên \textit{phòng ban hiện tại của chủ sở hữu booking} (\texttt{bookings.user\_id}), không dựa vào người tạo hộ (\texttt{created\_by}) và không dựa vào phòng ban sở hữu tài nguyên. Tài nguyên dùng chung hoặc thuộc phòng ban bất kỳ đều cho phép mọi nhân viên đang kích hoạt đặt chỗ khi khả dụng; phòng ban sở hữu tài nguyên chỉ quyết định nơi nhận báo cáo và cảnh báo sử dụng.
+  \item \textbf{Quy tắc vòng đời tài nguyên (\texttt{BR-RESOURCE-01/02}):} Chỉ được xóa mềm từ \texttt{SUSPENDED} khi không còn đặt chỗ \texttt{CONFIRMED} nào chưa kết thúc ($\text{end\_time} > now$). Việc sửa đổi lịch hoạt động gây xung đột với bất kỳ đặt chỗ \texttt{CONFIRMED} đang diễn ra hoặc tương lai bị từ chối bằng \texttt{409 Conflict}.
+  \item \textbf{Quy tắc thông báo \& tác vụ nền (\texttt{BR-NOTIF-01}, \texttt{BR-JOB-01}):} Khi tạo đặt chỗ, hệ thống gửi thông báo xác nhận tới chủ đặt chỗ và người tạo hộ (nếu khác chủ đặt chỗ). Khi hủy, gửi thông báo tới chủ đặt chỗ và người tạo ban đầu nếu khác nhau, loại trừ người tự tay bấm hủy để tránh nhiễu; khử trùng người nhận. Mốc nhắc lịch $\text{due} = \text{start\_time} - \text{leadMinutes}$ chỉ được phát khi $\text{created\_at} \le \text{due}$, $\text{due} \le now < \text{start\_time}$ và $now - \text{due} \le 5\text{ phút}$.
+  \item \textbf{Quy tắc thống kê \& cảnh báo (\texttt{BR-STAT-01/02}):} Chỉ số chuẩn là \textit{Tỷ lệ thời gian đã đặt}:
+  \[
+    \text{Utilization (\%)} = \frac{\sum \text{Thời lượng giao với kỳ của booking } (\texttt{CONFIRMED} \cup \texttt{COMPLETED})}{\sum \text{Thời lượng mở cửa cấu hình trong kỳ}} \times 100
+  \]
+  Cảnh báo đánh giá trên chu kỳ 7 ngày địa phương trọn vẹn đã kết thúc gần nhất $[today - 7d, today)$, chỉ kích hoạt khi tỷ lệ lớn hơn tuyệt đối ngưỡng ($\text{rate} > \text{threshold}$, mặc định 85\%).
+  \item \textbf{Quy tắc sơ đồ mặt bằng (\texttt{BR-MAP-01/02}):} Chỉ nhận ảnh PNG/JPEG tối đa 10 MiB qua \textit{magic bytes}. Quy trình 2 bước phân biệt rành mạch chế độ xem cả ngày (Xanh lá: mọi slot trống; Vàng: trống một phần $\ge 30$ phút; Đỏ: kín lịch hoặc đã đóng/hết giờ; Xám: \texttt{SUSPENDED}; Ẩn: \texttt{DELETED}) và chế độ chọn khoảng giờ (chỉ có Xanh lá -- đặt được hoặc Đỏ -- không đặt được).
+\end{enumerate}
+
+Để thống nhất giao tiếp với giao diện và khách hàng API, toàn bộ lỗi nghiệp vụ được chuẩn hóa theo cấu trúc lỗi chung (\texttt{ErrorResponse} với định dạng \texttt{application/problem+json} gồm các trường \texttt{timestamp}, \texttt{status}, \texttt{code}, \texttt{message}, \texttt{path}, \texttt{correlationId}, \texttt{fieldErrors}) qua các mã HTTP chuẩn: \texttt{400 Bad Request} (lỗi đầu vào hoặc vi phạm quy tắc lưới 30 phút), \texttt{401 Unauthorized} (sai thông tin, token hết hạn, tài khoản bị khóa hoặc sai \texttt{credentials\_version}), \texttt{403 Forbidden} (vượt quá vai trò RBAC, sai phòng ban hoặc sai CSRF Origin), \texttt{404 Not Found} (tài nguyên không tồn tại hoặc đã xóa mềm), \texttt{409 Conflict} (trùng lịch đặt chỗ, xung đột sửa lịch hoạt động, vi phạm xóa mềm) và \texttt{413 Payload Too Large} (ảnh mặt bằng vượt quá 10 MiB).

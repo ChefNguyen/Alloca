@@ -1,0 +1,74 @@
+\subsection{Kiến trúc tổng thể và Phân rã thành phần}
+
+Hệ thống Alloca được thiết kế theo kiến trúc phân lớp rõ ràng kết hợp tổ chức mã nguồn theo miền chức năng (\textit{package-by-feature}). Hình~\ref{fig:system_design} thể hiện bức tranh tổng thể các tầng từ giao diện React, cổng định tuyến bảo mật, các dịch vụ nghiệp vụ, bộ lập lịch nền, tầng lưu trữ outbox/CSDL cho đến các dịch vụ bên ngoài. Hình~\ref{fig:component_arch} chi tiết hóa cấu trúc thành phần logic và các gói mã nguồn bên trong ứng dụng Backend Spring Boot và Frontend React.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\textwidth,height=0.72\textheight,keepaspectratio]{Images/diagrams/system-design.pdf}
+\caption{Sơ đồ kiến trúc tổng quan hệ thống Alloca}
+\label{fig:system_design}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\textwidth,height=0.72\textheight,keepaspectratio]{Images/diagrams/component.pdf}
+\caption{Sơ đồ cấu trúc thành phần logic ứng dụng Backend và Frontend}
+\label{fig:component_arch}
+\end{figure}
+
+\subsubsection{Tổ chức gói Backend theo quy ước Feature-based}
+Thay vì gom toàn bộ controller vào một gói và entity vào một gói lớn (dễ gây phụ thuộc chéo khi 3 thành viên cùng phát triển), Backend tổ chức sáu module nghiệp vụ độc lập dưới \texttt{com.alloca}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{com.alloca.auth}: Quản lý xác thực, JWT, cookie phiên, CSRF origin filter, User và Department.
+  \item \texttt{com.alloca.resource}: Quản lý Zone (xóa mềm), Resource, vòng đời trạng thái và lịch hoạt động tuần.
+  \item \texttt{com.alloca.booking}: Động cơ đặt chỗ, tính slot trống, khóa bi quan, hủy, lịch sử trạng thái và job hoàn tất.
+  \item \texttt{com.alloca.notification}: Lưu trữ thông báo, outbox, cấu hình hệ thống (\texttt{app\_settings}) và job nhắc lịch.
+  \item \texttt{com.alloca.analytics}: Thống kê tỷ lệ sử dụng, xu hướng, xuất CSV, đánh giá cảnh báo 7 ngày và xác nhận cảnh báo.
+  \item \texttt{com.alloca.floormap}: Kiểm định ảnh PNG/JPEG, lưu trữ lai (Local/S3), tọa độ marker và trạng thái bản đồ 2 bước.
+  \item \texttt{com.alloca.common} và \texttt{com.alloca.config}: Định nghĩa bao bọc lỗi chuẩn \texttt{ErrorResponse} (\texttt{application/problem+json}), bảng mã lỗi tập trung \texttt{ErrorCode} (24 mã lỗi chuẩn), trình xử lý ngoại lệ toàn cục \texttt{GlobalExceptionHandler}, cấu hình bảo mật \texttt{SecurityConfig}, múi giờ \texttt{TimeConfig} và tài liệu API \texttt{OpenApiConfig}.
+\end{itemize}
+
+Mỗi module đều tuân theo cấu trúc gói đồng nhất gồm các gói ngang hàng: \texttt{controller}, \texttt{dto}, \texttt{service}, \texttt{domain}, \texttt{repository} và \texttt{exception} (khi cần ngoại lệ riêng), được kiểm chứng cấu trúc qua bộ test kiến trúc và phản ánh đối xứng sang cây kiểm thử \texttt{backend/src/test/java/com/alloca}.
+
+\subsection{Thiết kế giao diện và Hệ thống thiết kế (Design System)}
+Giao diện người dùng của Alloca được xây dựng với phong cách tối giản hiện đại, ưu tiên tính rõ ràng của dữ liệu thời gian và khả năng nhận diện nhanh trạng thái sẵn sàng của tài nguyên vật lý:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Bảng màu thương hiệu (Brand Palette):} Màu cam nhấn chủ đạo \texttt{\#D97757} dùng cho các hành động chính (\textit{Primary CTA}), điểm nhấn điều hướng và trạng thái đang chọn; màu đen than \texttt{\#242424} dùng cho văn bản tiêu đề, thanh điều hướng và khung tương phản cao.
+  \item \textbf{Hệ thống màu trạng thái (Semantic Status Colors):} Chuẩn hóa xuyên suốt giữa bảng danh mục, huy hiệu trạng thái và marker SVG trên sơ đồ tầng:
+    \begin{itemize}[leftmargin=1.2em,nosep]
+      \item \textbf{AVAILABLE (Khả dụng hoàn toàn):} Xanh lá \texttt{\#4CAF7D} (huy hiệu nền \texttt{\#E8F5EE}, chữ \texttt{\#2E7D32}).
+      \item \textbf{PARTIAL (Khả dụng một phần theo ngày):} Hổ phách \texttt{\#E8A020} (huy hiệu nền \texttt{\#FFF3E0}, chữ \texttt{\#E65100}).
+      \item \textbf{BOOKED / UNAVAILABLE (Kín lịch / Không đặt được):} Đỏ \texttt{\#E05252} (huy hiệu nền \texttt{\#FFEBEE}, chữ \texttt{\#C62828}).
+      \item \textbf{SUSPENDED (Tạm ngưng):} Xám trung tính kèm nhãn văn bản minh họa.
+    \end{itemize}
+  \item \textbf{Bản đồ định tuyến trang trên React Router v7 (\texttt{App.tsx}):}
+    \begin{itemize}[leftmargin=1.2em,nosep]
+      \item \texttt{/login}: Đăng nhập hệ thống.
+      \item \texttt{/}: Trang tổng quan \texttt{Dashboard} hiển thị danh sách tài nguyên nhanh và các thao tác cơ bản.
+      \item \texttt{/find-resource}: Trung tâm tìm kiếm tài nguyên kết hợp bộ lọc đa chiều và bản đồ tầng tương tác 2D (\texttt{FloorMapViewer}).
+      \item \texttt{/resources/:id}: Chi tiết tài nguyên, lịch hoạt động theo tuần và tra cứu khung giờ trống theo ngày.
+      \item \texttt{/my-bookings}: Quản lý lịch sử đặt chỗ (bao gồm lọc đặt chỗ phòng ban cho Manager/Admin) và hủy đặt chỗ.
+      \item \texttt{/profile}: Hồ sơ cá nhân và đổi mật khẩu.
+      \item \texttt{/analytics} (chỉ \texttt{MANAGER} và \texttt{ADMIN}): Biểu đồ tỷ lệ sử dụng, xu hướng đặt chỗ, danh sách cảnh báo quá tải và xuất CSV.
+      \item \texttt{/administration} (chỉ \texttt{ADMIN}): Bảng điều khiển quản trị tài nguyên, lịch hoạt động, khu vực, tải sơ đồ tầng \& gán tọa độ marker (\texttt{FloorMapEditorModal}), phòng ban, người dùng và cấu hình nhắc lịch.
+    \end{itemize}
+\end{itemize}
+
+Hình~\ref{fig:demo_floormaps} minh họa hai bản vẽ mặt bằng mẫu chuẩn kích thước \texttt{1440x900 px} (\textit{Lotus Zone} và \textit{Bamboo Zone}) được sử dụng thực tế trong bộ dữ liệu thử nghiệm trên môi trường AWS RDS/S3.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{Images/diagrams/lotus.png}
+  \caption{Mặt bằng tầng mẫu Khu vực Lotus (1440$\times$900 px)}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{Images/diagrams/bamboo.png}
+  \caption{Mặt bằng tầng mẫu Khu vực Bamboo (1440$\times$900 px)}
+\end{subfigure}
+\caption{Hai ảnh sơ đồ mặt bằng chuẩn PNG được lưu trữ trên S3 trong bộ dữ liệu mẫu}
+\label{fig:demo_floormaps}
+\end{figure}

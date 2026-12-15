@@ -1,0 +1,10 @@
+# Ephemeral LaTeX / latexmk build artifacts
+*.aux
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.toc
+*.out
+*.synctex.gz

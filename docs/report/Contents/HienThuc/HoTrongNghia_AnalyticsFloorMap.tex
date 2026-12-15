@@ -1,0 +1,72 @@
+\subsection{Phần hiện thực của Hồ Trọng Nghĩa (MSSV: 2252526)}
+
+\begin{ownerbox}
+\textbf{Phạm vi đóng góp cá nhân -- Hồ Trọng Nghĩa (2252526):} Hiện thực trọn vẹn từ Backend đến Frontend cho hai phân hệ phức tạp cuối chu kỳ sản phẩm: (1) Phân tích tỷ lệ sử dụng, Xu hướng đặt chỗ, Xuất báo cáo CSV \& Hệ thống Cảnh báo vượt ngưỡng 7 ngày (\texttt{ALC-48..53}); (2) Hệ thống Sơ đồ mặt bằng tương tác 2D, Kiểm định ảnh Magic Bytes, Định vị tọa độ Pixel \& Đặt chỗ trực quan hai bước (\texttt{ALC-54..57}); cùng bộ 04 sơ đồ nghiệp vụ BPMN 2.0 tiếng Việt.
+\end{ownerbox}
+
+\subsubsection{Động cơ Phân tích Utilization, Xu hướng đặt chỗ và Xuất CSV}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Chuẩn hóa kỳ báo cáo và phép cắt khoảng nửa mở (\texttt{AnalyticsService}, \texttt{AnalyticsController}):}
+    Dựa trên \texttt{BR-STAT-01/\allowbreak 02}, \texttt{AnalyticsService} quy đổi tham số kỳ (\texttt{WEEK} hoặc \texttt{MONTH}) và mốc ngày địa phương sang ranh giới nửa mở $[P_{start}, P_{end})$ theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh} (Tuần bắt đầu từ Thứ Hai 00:00:00 đến Thứ Hai tuần sau; Tháng từ ngày 01 00:00:00 đến ngày 01 tháng sau).
+    \begin{itemize}[leftmargin=1.2em,nosep]
+      \item \textit{Tử số (\texttt{bookedMinutes}):} Chỉ tổng hợp các booking trạng thái \texttt{CONFIRMED} và \texttt{COMPLETED} (loại hoàn toàn \texttt{CANCELLED}) có giao với $[P_{start}, P_{end})$, cắt chính xác số phút nằm trong kỳ.
+      \item \textit{Mẫu số (\texttt{availableMinutes}):} Duyệt từng ngày địa phương trong kỳ, cộng tổng độ dài các khung giờ hoạt động hiện hành trong \texttt{resource\_schedules}. Nếu mẫu số bằng 0, hệ thống trả về \texttt{utilizationRate = null} (hiển thị \texttt{N/\allowbreak A}) nhằm tránh ngoại lệ chia cho 0.
+    \end{itemize}
+  \item \textbf{Thống kê xu hướng (\texttt{ALC-49}) và Xuất CSV có bảo vệ phạm vi (\texttt{ALC-52}, \texttt{ALC-53}):}
+    Endpoint \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak analytics/\allowbreak trends} gom nhóm số lượng đặt chỗ và thời lượng theo ngày bắt đầu địa phương của booking và trạng thái. Đối với \texttt{MANAGER}, mọi endpoint phân tích (\texttt{/\allowbreak analytics/\allowbreak utilization}, \texttt{/\allowbreak analytics/\allowbreak trends}, \texttt{/\allowbreak reports/\allowbreak utilization}, \texttt{/\allowbreak reports/\allowbreak utilization/\allowbreak export}) tự động áp phạm vi phòng ban hiện tại của Manager; nếu Manager cố tình truyền \texttt{departmentId} khác với phòng ban mình hoặc Manager chưa gắn phòng ban cố gắng truy vấn trái phạm vi, hệ thống ném ngoại lệ \texttt{ACCESS\_DENIED} (\texttt{403}). Endpoint \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak reports/\allowbreak utilization/\allowbreak export} trả tệp \texttt{text/\allowbreak csv} với header \texttt{Content-Disposition: attachment} chứa đầy đủ bảng phân rã theo tài nguyên.
+\end{itemize}
+
+\subsubsection{Cảnh báo sử dụng 7 ngày và Vòng đời chống Spam (ALC-50)}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Tác vụ đánh giá hàng ngày và tự phục hồi (\texttt{AlertEvaluationJob}, \texttt{AlertEvaluationWorker}):}
+    Được kích hoạt hàng ngày lúc 00:05 theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh} (\texttt{@Scheduled(cron = "\$\{alloca.alerts.cron:0 5 0 * * ?\allowbreak \}", zone = "Asia/\allowbreak Ho\_Chi\_Minh")}) và khi khởi động lại ứng dụng (\texttt{ApplicationReadyEvent}). Hệ thống chỉ đánh giá đúng chu kỳ 7 ngày địa phương đã hoàn tất gần nhất $[today - 7d, today)$, không phát lại cảnh báo cho các ngày cũ đã trôi qua.
+  \item \textbf{Máy trạng thái một phiên hoạt động (\texttt{Alert}, \texttt{AlertStatus}, \texttt{AlertRepository}):}
+    Mỗi tài nguyên sử dụng ngưỡng cấu hình riêng \texttt{utilization\_threshold} nếu có, ngược lại dùng mặc định \texttt{85.00\%}.
+    \begin{itemize}[leftmargin=1.2em,nosep]
+      \item Khi tài nguyên bị chuyển sang \texttt{SUSPENDED} hoặc \texttt{DELETED}: tự động chuyển mọi cảnh báo đang active sang \texttt{RESOLVED} với lý do \texttt{RESOURCE\_UNAVAILABLE}.
+      \item Khi $\text{rate} > \text{threshold}$ (so sánh lớn hơn tuyệt đối, đúng 85.0\% không báo): nếu chưa có cảnh báo \texttt{OPEN}/\texttt{ACKNOWLEDGED}, tạo mới bản ghi \texttt{OPEN} (bảo vệ đồng thời bởi chỉ mục từng phần duy nhất V5 \texttt{uq\_alerts\_active\_resource\_type}) và gửi thông báo tới Manager của phòng ban sở hữu tài nguyên (hoặc toàn bộ Admin active nếu tài nguyên \texttt{department\_id = null}). Nếu đã có cảnh báo active, cập nhật số liệu mới nhất mà không spam thêm thông báo.
+      \item Khi $\text{rate} \le \text{threshold}$: tự động đóng cảnh báo active sang \texttt{RESOLVED}.
+    \end{itemize}
+  \item \textbf{Bảng điều khiển Analytics UI (\texttt{Analytics.tsx}):}
+    Hiển thị các thẻ chỉ số tổng quan (tỷ lệ sử dụng trung bình, số giờ đặt, số cảnh báo đang mở), biểu đồ phân bổ theo loại và xu hướng theo ngày, danh sách cảnh báo kèm nút \textit{Xác nhận đã xem (Acknowledge)} gọi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak alerts/\allowbreak \{alertId\}/\allowbreak acknowledge}, bộ chọn kỳ tuần/tháng, bộ lọc phòng ban (khóa đúng phòng ban đối với Manager) và nút tải xuống CSV.
+\end{itemize}
+
+\subsubsection{Phân hệ Sơ đồ mặt bằng tương tác 2D (ALC-54..57)}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Kiểm định Magic Bytes và Lưu trữ lai (\texttt{FloorMapImageValidator}, \texttt{FloorMapStorage}, \texttt{HybridFloorMapStorage}, \texttt{AwsFloorMapStorage}):}
+    Khi Admin tải lên tệp tại \texttt{PUT /\allowbreak api/\allowbreak v1/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak floor-map}, \texttt{FloorMapImageValidator} kiểm tra kích thước $\le 10$ MiB (trả \texttt{413 Payload Too Large} nếu vượt), đối chiếu chuỗi byte định danh PNG (\texttt{89 50 4E 47 0D 0A 1A 0A}) hoặc JPEG (\texttt{FF D8 FF}) và giải mã bằng \texttt{ImageIO} để đo chính xác \texttt{floor\_map\_width} $\times$ \texttt{floor\_map\_height}. Hệ thống trừu tượng hóa tầng lưu trữ qua giao diện \texttt{FloorMapStorage}: dùng \texttt{AwsFloorMapStorage} (AWS SDK v2 \texttt{S3Client}) đẩy object vào bucket riêng tư tại khóa \texttt{maps/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak ...} trên môi trường sản xuất AWS và tự động dùng \texttt{HybridFloorMapStorage} (ghi ra thư mục cục bộ) khi chạy dev/test mà không có cấu hình S3.
+  \item \textbf{Tính toán khả dụng hai bước (\texttt{FloorMapService}, \texttt{FloorMapController}):}
+    \begin{itemize}[leftmargin=1.2em,nosep]
+      \item \textit{Bước 1 -- Tổng quan ngày (\texttt{GET /\allowbreak zones/\allowbreak \{id\}/\allowbreak map-availability?\allowbreak date=...}):} Với mỗi tài nguyên đã gán tọa độ (ẩn \texttt{DELETED}), trả về màu \texttt{GRAY} nếu \texttt{SUSPENDED}, hoặc tính toàn bộ slot hợp lệ trong phần còn lại của ngày địa phương ($> now$): trả về \texttt{GREEN} (tất cả slot hợp lệ đều trống), \texttt{YELLOW} (đã đặt một phần nhưng còn ít nhất một slot $\ge 30$ phút), hoặc \texttt{RED} (hết chỗ hoặc đóng cửa).
+      \item \textit{Bước 2 -- Khung giờ cụ thể (\texttt{GET /\allowbreak zones/\allowbreak \{id\}/\allowbreak map-availability/\allowbreak check?\allowbreak startTime=...\&endTime=...}):} Đánh giá trực tiếp khoảng $[start, end)$ theo quy tắc lưới 30 phút và trả về trạng thái nhị phân: \texttt{GREEN} (khả dụng toàn khoảng) hoặc \texttt{RED} (trùng lịch/ngoài giờ/tạm ngưng).
+    \end{itemize}
+  \item \textbf{Trình biên tập tọa độ và Bản đồ đặt chỗ trực quan (\texttt{FloorMapEditorModal.tsx}, \texttt{FloorMapViewer.tsx}):}
+    Admin sử dụng \texttt{FloorMapEditorModal} để kéo/vẽ hoặc click định vị từng tài nguyên trực tiếp lên ảnh nền, tự động quy đổi tọa độ chuột màn hình sang hệ tọa độ pixel gốc của ảnh trước khi gọi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{id\}}. Ở phía người dùng, \texttt{FloorMapViewer} dựng lớp phủ \texttt{<svg viewBox="0 0 width height">} khớp tuyệt đối lên ảnh nền kèm chú giải nhãn chữ cho cả người khiếm thị màu. Khi đang ở chế độ khung giờ cụ thể (Bước 2), người dùng nhấp vào một marker màu xanh lá (\texttt{\#4CAF7D}) sẽ kích hoạt thẳng \texttt{BookingModal} điền sẵn tài nguyên, ngày và khoảng giờ vừa chọn (\texttt{ALC-57}).
+\end{itemize}
+
+\subsubsection{Tổng hợp API do Hồ Trọng Nghĩa phụ trách}
+Bảng~\ref{tab:api_nghia} liệt kê toàn bộ các endpoint thuộc phân hệ Phân tích, Cảnh báo và Sơ đồ mặt bằng 2D.
+
+\begin{longtable}{|p{1.5cm}|p{5.8cm}|p{2.7cm}|p{4.6cm}|}
+\caption{Danh mục API thuộc các phân hệ của Hồ Trọng Nghĩa (2252526)}
+\label{tab:api_nghia} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn (\texttt{/\allowbreak api/\allowbreak v1})} & \textbf{Quyền truy cập} & \textbf{Chức năng chính} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn} & \textbf{Quyền} & \textbf{Chức năng} \\
+\hline
+\endhead
+\texttt{GET} & \texttt{/\allowbreak analytics/\allowbreak utilization} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Tính tỷ lệ thời gian đã đặt theo tuần/tháng với phép cắt nửa mở. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak analytics/\allowbreak trends} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Thống kê xu hướng đặt chỗ theo ngày bắt đầu địa phương và trạng thái. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak reports/\allowbreak utilization} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Trả về báo cáo utilization chuẩn hóa theo kỳ. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak reports/\allowbreak utilization/\allowbreak export} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Xuất tệp báo cáo \texttt{.csv} trong phạm vi phân quyền (\texttt{ALC-53}). \\ \hline
+\texttt{GET} & \texttt{/\allowbreak alerts/\allowbreak utilization} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Liệt kê cảnh báo vượt ngưỡng theo trạng thái/phòng ban. \\ \hline
+\texttt{POST} & \texttt{/\allowbreak alerts/\allowbreak \{alertId\}/\allowbreak acknowledge} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Xác nhận đã tiếp nhận cảnh báo (\texttt{OPEN} $\to$ \texttt{ACKNOWLEDGED}). \\ \hline
+\texttt{PUT} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak floor-map} & \texttt{ADMIN} & Tải lên ảnh PNG/JPEG ($\le 10$ MiB) kiểm định magic bytes. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability} & Authenticated & Trả về trạng thái ngày (4 màu + ẩn) cho toàn bộ marker của khu vực. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability/\allowbreak check} & Authenticated & Kiểm tra khả dụng nhị phân (Xanh/Đỏ) theo khung giờ được chọn. \\ \hline
+\end{longtable}
