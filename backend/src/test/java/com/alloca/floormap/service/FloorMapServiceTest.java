@@ -124,6 +124,18 @@ class FloorMapServiceTest {
     }
 
     @Test
+    void replacementRejectsOverflowingLegacyMarkerBeforeUploading() throws Exception {
+        Resource room = mappedResource("Boardroom", ResourceStatus.AVAILABLE, 10, Integer.MAX_VALUE);
+        when(zoneRepository.findByIdForUpdate(zoneId)).thenReturn(Optional.of(zone));
+        when(resourceRepository.findByZone_IdAndStatusNot(zoneId, ResourceStatus.DELETED)).thenReturn(List.of(room));
+        byte[] replacement = pngBytes(800, 600);
+
+        assertThatThrownBy(() -> floorMapService.uploadFloorMap(zoneId, replacement))
+                .isInstanceOfSatisfying(ApiException.class, ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+        verifyNoInteractions(floorMapStorage);
+    }
+
+    @Test
     void uploadSmallerReplacementRejectsWith409WhenMarkersFallOutsideBounds() throws Exception {
         zone.updateFloorMap("https://cdn.alloca.test/old.png", 1200, 800);
         Resource room = mappedResource("Boardroom", ResourceStatus.AVAILABLE, 900, 500);

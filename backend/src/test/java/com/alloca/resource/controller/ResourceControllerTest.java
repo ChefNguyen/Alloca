@@ -38,6 +38,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -65,6 +67,19 @@ class ResourceControllerTest {
     @BeforeEach
     void passRequestsThroughMockedJwtFilter() throws Exception {
         passThrough(jwtAuthenticationFilter);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"capacity\":2.7}", "{\"type\":0}", "{\"type\":\"0\"}",
+            "{\"mapPosition\":{\"x\":-0.5,\"y\":0,\"width\":1,\"height\":1}}"
+    })
+    void patchRejectsFractionalIntegersAndEnumOrdinals(String body) throws Exception {
+        mvc.perform(patch("/api/v1/resources/{id}", UUID.randomUUID()).with(admin())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        verifyNoInteractions(resourceService);
     }
 
     @Test
@@ -252,7 +267,16 @@ class ResourceControllerTest {
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(resourceService).list(isNull(), eq(ResourceType.ROOM), isNull(), isNull(), isNull(), eq(4),
                 pageable.capture());
-        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by("name").ascending());
+        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by("name", "id").ascending());
+    }
+
+    @Test
+    void explicitSortUsesStableTieBreakerForEqualValues() throws Exception {
+        mvc.perform(get("/api/v1/resources").with(admin()).param("sort", "capacity,desc"))
+                .andExpect(status().isOk());
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(resourceService).list(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), pageable.capture());
+        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by(Sort.Order.desc("capacity"), Sort.Order.asc("id")));
     }
 
     @Test

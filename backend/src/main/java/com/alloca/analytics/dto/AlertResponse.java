@@ -32,7 +32,7 @@ public record AlertResponse(
                 alert.getActualPercent(),
                 alert.getThresholdPercent(),
                 alert.getAcknowledgedBy() != null ? alert.getAcknowledgedBy().getId() : null,
-                alert.getStatus() == AlertStatus.ACKNOWLEDGED ? alert.getTriggeredAt() : null,
+                alert.getAcknowledgedAt(),
                 alert.getResolvedAt(),
                 alert.getResolutionReason(),
                 alert.getTriggeredAt()

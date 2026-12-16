@@ -141,6 +141,7 @@ erDiagram
         date period_from
         date period_to
         uuid acknowledged_by FK "nullable"
+        timestamp acknowledged_at "nullable"
         timestamp created_at
         timestamp resolved_at
     }

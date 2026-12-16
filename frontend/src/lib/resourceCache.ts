@@ -3,8 +3,7 @@
  *
  * Goals:
  *  - Instant render when navigating back to a page (no loading flash).
- *  - Automatic stale-while-revalidate: cached data is shown immediately,
- *    a background fetch updates it silently within the same render cycle.
+ *  - Expire pages after 60 seconds and discard reads begun before a write.
  *  - Invalidation after any write (create / update / delete / status-change).
  *
  * This deliberately avoids adding a heavy dependency (React Query / SWR).
@@ -18,6 +17,7 @@ interface CacheEntry<T> {
 }
 
 const store = new Map<string, CacheEntry<unknown>>();
+let generation = 0;
 
 export const resourceCache = {
   get<T>(key: string): T | undefined {
@@ -34,14 +34,13 @@ export const resourceCache = {
     store.set(key, { data, fetchedAt: Date.now() });
   },
 
-  isStale(key: string): boolean {
-    const entry = store.get(key);
-    if (!entry) return true;
-    return Date.now() - entry.fetchedAt > TTL_MS;
+  get generation(): number {
+    return generation;
   },
 
   /** Call after any write that may change the resource list. */
   invalidate(): void {
+    generation++;
     store.clear();
   },
 };

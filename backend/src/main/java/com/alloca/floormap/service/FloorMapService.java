@@ -90,8 +90,8 @@ public class FloorMapService {
         List<Resource> zoneResources = resourceRepository.findByZone_IdAndStatusNot(zoneId, ResourceStatus.DELETED);
         List<UUID> outOfBoundsIds = zoneResources.stream()
                 .filter(Resource::hasMapPosition)
-                .filter(r -> r.getMapX() + r.getMapWidth() > image.width()
-                        || r.getMapY() + r.getMapHeight() > image.height())
+                .filter(r -> (long) r.getMapX() + r.getMapWidth() > image.width()
+                        || (long) r.getMapY() + r.getMapHeight() > image.height())
                 .map(Resource::getId)
                 .toList();
 

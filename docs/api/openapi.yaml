@@ -475,7 +475,7 @@ paths:
       tags: [Resources]
       operationId: listResources
       summary: Tìm kiếm và lọc tài nguyên
-      description: Tài nguyên DELETED không hiển thị qua danh sách người dùng; lịch sử booking và audit vẫn giữ tham chiếu resource.
+      description: Danh sách ẩn tài nguyên DELETED. Lịch sử booking và audit vẫn giữ tham chiếu resource. Nếu giá trị sắp xếp bằng nhau, API dùng id tăng dần để ổn định phân trang.
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
       parameters:
         - { $ref: '#/components/parameters/Page' }
@@ -1783,6 +1783,7 @@ components:
         acknowledgedAt:
           type: [string, 'null']
           format: date-time
+          description: Thời điểm xác nhận, được giữ khi cảnh báo đã giải quyết. Giá trị null nếu chưa xác nhận hoặc dữ liệu cũ không ghi nhận thời điểm.
         resolvedAt:
           type: [string, 'null']
           format: date-time
