@@ -46,7 +46,7 @@ public class ResourceController {
 
     /** Whitelist so clients cannot sort by arbitrary or sensitive entity properties. */
     private static final Set<String> SORTABLE_FIELDS = Set.of("name", "type", "capacity", "status");
-    private static final Sort DEFAULT_SORT = Sort.by("name").ascending();
+    private static final Sort DEFAULT_SORT = Sort.by("name", "id").ascending();
 
     private final ResourceService resourceService;
 
@@ -54,7 +54,7 @@ public class ResourceController {
         this.resourceService = resourceService;
     }
 
-    @Operation(summary = "List and filter resources", description = "Supports pagination, sorting, keyword search, type, zone, department, status, and minimum capacity filters.")
+    @Operation(summary = "List and filter resources", description = "Supports pagination, sorting, keyword search, type, zone, department, status, and minimum capacity filters. Ties are ordered by ascending resource ID.")
     @GetMapping
     public PageResponse<ResourceResponse> list(
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -118,6 +118,6 @@ public class ResourceController {
         if (parts.length > 2 || !SORTABLE_FIELDS.contains(field) || !validDirection) {
             throw ApiException.invalidField("sort", "Use <field>,asc|desc with field in " + SORTABLE_FIELDS);
         }
-        return Sort.by(direction.equals("desc") ? Sort.Order.desc(field) : Sort.Order.asc(field));
+        return Sort.by(direction.equals("desc") ? Sort.Order.desc(field) : Sort.Order.asc(field), Sort.Order.asc("id"));
     }
 }

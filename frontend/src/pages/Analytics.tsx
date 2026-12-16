@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { collectPages } from '@/lib/collectPages';
 import { businessDate, dateAfter } from '@/lib/bookingTime';
 import { analyticsApi } from '@/services/analyticsApi';
 import { listDepartments, listResources } from '@/services/resourceApi';
@@ -31,6 +32,7 @@ export const Analytics: React.FC = () => {
   const [exporting, setExporting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const reportRequest = useRef(0);
 
   // Load department list for admin
   useEffect(() => {
@@ -44,15 +46,17 @@ export const Analytics: React.FC = () => {
   // Load resources for dropdown (filtered by department if applicable)
   useEffect(() => {
     const deptId = isManager && user?.department ? user.department.id : selectedDeptId;
-    listResources(deptId ? { departmentId: deptId, size: 100 } : { size: 100 })
-      .then((resPage) => {
-        let items = resPage.items;
+    let active = true;
+    collectPages(page => listResources({ departmentId: deptId || undefined, page, size: 100 }), () => active)
+      .then(items => {
+        if (!active) return;
         if (isManager) {
           items = items.filter((r) => r.department?.id === user?.department?.id);
         }
         setResources(items);
       })
-      .catch(() => {});
+      .catch(() => { if (active) setResources([]); });
+    return () => { active = false; };
   }, [isAdmin, isManager, user?.department, selectedDeptId]);
 
   // Effective department ID for querying analytics API
@@ -65,6 +69,7 @@ export const Analytics: React.FC = () => {
 
   // Fetch live telemetry, trends, and alerts
   const loadData = useCallback(async () => {
+    const request = ++reportRequest.current;
     if (isManager && !user?.department) {
       setLoading(false);
       return;
@@ -78,7 +83,7 @@ export const Analytics: React.FC = () => {
     const fromStr = dateAfter(todayStr, reportPeriod === '7d' ? -7 : -30);
 
     try {
-      const [utilRes, trendRes, alertRes] = await Promise.all([
+      const [utilRes, trendRes, scopedAlerts] = await Promise.all([
         analyticsApi.getUtilization({
           from: fromStr,
           to: todayStr,
@@ -91,21 +96,26 @@ export const Analytics: React.FC = () => {
           departmentId: effectiveDeptId,
           resourceId: selectedResourceId || undefined,
         }),
-        analyticsApi.getAlerts({
+        collectPages(page => analyticsApi.getAlerts({
           departmentId: effectiveDeptId,
           resourceId: selectedResourceId || undefined,
-          size: 50,
-        }),
+          page, size: 100,
+        }), () => request === reportRequest.current),
       ]);
 
+      if (request !== reportRequest.current) return;
       setMetrics(utilRes.metrics || []);
       setTrendPoints(trendRes.points || []);
-      setAlerts(alertRes.items || []);
+      setAlerts(scopedAlerts);
     } catch (err: unknown) {
+      if (request !== reportRequest.current) return;
+      setMetrics([]);
+      setTrendPoints([]);
+      setAlerts([]);
       const msg = err instanceof Error ? err.message : 'Failed to load analytics telemetry';
       setError(msg);
     } finally {
-      setLoading(false);
+      if (request === reportRequest.current) setLoading(false);
     }
   }, [effectiveDeptId, isManager, user?.department, reportPeriod, selectedResourceId]);
 
@@ -177,7 +187,7 @@ export const Analytics: React.FC = () => {
   );
 
   const activeAlertsCount = useMemo(
-    () => alerts.filter((a) => a.status === 'OPEN').length,
+    () => alerts.filter((a) => a.status === 'OPEN' || a.status === 'ACKNOWLEDGED').length,
     [alerts]
   );
 
@@ -251,6 +261,7 @@ export const Analytics: React.FC = () => {
                 onChange={(e) => {
                   setSelectedDeptId(e.target.value);
                   setSelectedResourceId('');
+                  setResources([]);
                 }}
                 className="px-3 py-1.5 bg-white border border-[#E5E0D8] rounded-[6px] text-xs font-medium text-[#242424] focus:outline-none focus:border-[#D97757]"
               >
@@ -516,8 +527,10 @@ export const Analytics: React.FC = () => {
                     </tr>
                   ) : (
                     metrics.map((m) => {
-                      const threshold = m.resource.utilizationThreshold || 85.0;
-                      const isExceeded = m.utilizationPercent !== null && m.utilizationPercent > threshold;
+                      const threshold = m.resource.utilizationThreshold ?? 85;
+                      // Match the server's strict comparison before rounding the displayed percentage.
+                      const isExceeded = m.operatingMinutes > 0 &&
+                        m.scheduledMinutes * 10000 > Math.round(threshold * 100) * m.operatingMinutes;
                       return (
                         <tr key={m.resource.id} className="hover:bg-[#F0EDE8]/30 transition-colors">
                           <td className="py-3.5 px-3.5 font-semibold text-[#242424]">{m.resource.name}</td>

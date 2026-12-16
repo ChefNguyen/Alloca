@@ -9,6 +9,8 @@ import com.alloca.auth.security.UserPrincipal;
 import com.alloca.common.dto.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.time.LocalDate;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -100,9 +102,9 @@ public class AnalyticsController {
             @RequestParam(name = "status", required = false) AlertStatus status,
             @RequestParam(name = "resourceId", required = false) UUID resourceId,
             @RequestParam(name = "departmentId", required = false) UUID departmentId,
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @RequestParam(name = "size", defaultValue = "20") int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "triggeredAt"));
+            @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+            @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "triggeredAt", "id"));
         PageResponse<AlertResponse> alerts =
                 analyticsService.listAlerts(principal, status, resourceId, departmentId, pageable);
         return ResponseEntity.ok(alerts);

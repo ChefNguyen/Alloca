@@ -17,6 +17,8 @@ spring:
     deserialization:
       # Reject unknown JSON properties instead of silently dropping them.
       fail-on-unknown-properties: true
+      accept-float-as-int: false
+      fail-on-numbers-for-enums: true
   jpa:
     open-in-view: false
     hibernate:

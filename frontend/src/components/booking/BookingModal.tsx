@@ -44,8 +44,8 @@ const BookingForm: React.FC<BookingModalProps> = ({
   const resourcesLoading = !resources && catalogResult?.key !== catalogKey;
   const catalogError = catalogResult?.key === catalogKey ? catalogResult.error : null;
   const [date, setDate] = useState(() => initialDate || businessDate());
-  const [start, setStart] = useState(() => initialStartTime || '');
-  const [end, setEnd] = useState(() => initialEndTime || '');
+  const [start, setStart] = useState(() => initialStartTime ? new Date(initialStartTime).toISOString() : '');
+  const [end, setEnd] = useState(() => initialEndTime ? new Date(initialEndTime).toISOString() : '');
   const [purpose, setPurpose] = useState('');
   const [ownerId, setOwnerId] = useState('');
   const [ownerPage, setOwnerPage] = useState(0);
@@ -92,7 +92,13 @@ const BookingForm: React.FC<BookingModalProps> = ({
     if (!resourceId || !date) return;
     let active = true;
     getAvailability(resourceId, date).then(value => {
-      if (active) setAvailability({ key, value });
+      if (!active) return;
+      // Spring may omit zero milliseconds. Normalize option values before comparing them.
+      const availableSlots = value.availableSlots.map(slot => ({
+        startTime: new Date(slot.startTime).toISOString(),
+        endTime: new Date(slot.endTime).toISOString(),
+      }));
+      setAvailability({ key, value: { ...value, availableSlots } });
     }).catch(e => { if (active) setAvailability({ key, error: message(e) }); });
     return () => { active = false; };
   }, [key, resourceId, date]);

@@ -66,6 +66,9 @@ public class Alert {
     @JoinColumn(name = "acknowledged_by")
     private User acknowledgedBy;
 
+    @Column(name = "acknowledged_at")
+    private Instant acknowledgedAt;
+
     @Column(name = "triggered_at", nullable = false, updatable = false)
     private Instant triggeredAt;
 
@@ -113,9 +116,10 @@ public class Alert {
         this.periodEndLocal = periodEndLocal;
     }
 
-    public void acknowledge(User user) {
+    public void acknowledge(User user, Instant now) {
         this.status = AlertStatus.ACKNOWLEDGED;
         this.acknowledgedBy = user;
+        this.acknowledgedAt = now;
     }
 
     public void resolve(String reason, Instant now) {
