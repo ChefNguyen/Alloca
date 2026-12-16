@@ -1,0 +1,103 @@
+@startuml floor-map-flow
+' ===== Alloca — Academic Black & White Style (self-contained for plantuml.com) =====
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam NoteFontSize 12
+skinparam PackageBackgroundColor white
+skinparam PackageBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor black
+skinparam FrameBackgroundColor white
+skinparam CloudBackgroundColor white
+skinparam NodeBackgroundColor white
+skinparam DatabaseBackgroundColor white
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor black
+skinparam ArtifactBackgroundColor white
+skinparam InterfaceBackgroundColor white
+skinparam ActorBackgroundColor white
+skinparam ActorBorderColor black
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseBorderColor black
+skinparam ClassBackgroundColor white
+skinparam ClassBorderColor black
+skinparam ClassHeaderBackgroundColor white
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam ParticipantBackgroundColor white
+skinparam ParticipantBorderColor black
+skinparam SequenceLifeLineBorderColor black
+skinparam SequenceGroupBackgroundColor white
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceDividerBackgroundColor white
+skinparam SequenceReferenceBackgroundColor white
+skinparam SequenceBoxBackgroundColor white
+skinparam SequenceBoxBorderColor black
+skinparam MaxMessageSize 240
+<style>
+sequenceDiagram {
+  participant {
+    Padding 10
+  }
+}
+</style>
+autonumber "<b>0."
+actor "Quản trị viên" as Admin
+actor "Người dùng" as User
+participant "React App" as Web
+participant "FloorMapController" as MapAPI
+participant "FloorMapService" as Map
+participant "BookingService" as Booking
+database "Amazon S3" as S3
+database "Amazon RDS\nPostgreSQL" as DB
+
+group Cấu hình sơ đồ mặt bằng và tọa độ marker
+  Admin -> Web : Chọn tệp ảnh sơ đồ tầng
+  Web -> MapAPI : PUT /api/v1/zones/{zoneId}/floor-map
+  MapAPI -> MapAPI : Kiểm tra magic bytes PNG/JPEG\n(tối đa 10 MiB) và đọc (width, height)
+  MapAPI -> S3 : Tải ảnh hợp lệ lên S3 bucket private
+  S3 --> MapAPI : Xác nhận lưu object
+  MapAPI -> DB : Lưu floor_map_url, width, height;\nkiểm tra tính hợp lệ marker hiện có
+  Admin -> Web : Kéo/gán tọa độ cho tài nguyên trên ảnh
+  Web -> MapAPI : PATCH /api/v1/resources/{resourceId} (mapPosition)
+  MapAPI -> DB : Kiểm tra biên ảnh [0..width, 0..height] và lưu tọa độ
+end
+
+group Hiển thị khả dụng theo ngày và Đặt chỗ hai bước
+  User -> Web : Mở sơ đồ theo khu vực và ngày local
+  Web -> MapAPI : GET /api/v1/zones/{zoneId}/map-availability?date=...
+  MapAPI -> Map : getDayState(zoneId, localDate)
+  Map -> DB : Tải tài nguyên, lịch hoạt động và booking CONFIRMED
+  DB --> Map : Dữ liệu trạng thái trong ngày
+  Map --> MapAPI : Phân loại: AVAILABLE (xanh), PARTIAL (vàng),\nBOOKED (đỏ), SUSPENDED (xám), DELETED (ẩn)
+  MapAPI --> Web : 200 OK + trạng thái các marker
+  Web --> User : Hiển thị sơ đồ tầng với viewBox chuẩn
+
+  User -> Web : Chọn khoảng [startTime, endTime) bước 30 phút
+  Web -> MapAPI : GET /api/v1/zones/{zoneId}/map-availability/check\n?startTime=...&endTime=...
+  MapAPI -> DB : Kiểm tra lịch hoạt động và trùng lịch cho từng marker
+  alt Tài nguyên chọn khả dụng toàn bộ khoảng
+    MapAPI --> Web : marker.available = true (xanh)
+    Web -> Booking : POST /api/v1/bookings
+    Booking -> DB : Khóa dòng tài nguyên, kiểm tra lại, lưu CONFIRMED
+    Booking --> Web : 201 Created (hoặc 409 Conflict nếu tranh chấp)
+  else Không khả dụng trong khoảng chọn
+    MapAPI --> Web : marker.available = false (đỏ)
+    Web --> User : Yêu cầu chọn khoảng thời gian hoặc tài nguyên khác
+  end
+end
+@enduml

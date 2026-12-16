@@ -1,0 +1,82 @@
+@startuml booking-status-state
+' ===== Alloca — Academic Black & White Style (self-contained for plantuml.com) =====
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam NoteFontSize 12
+skinparam PackageBackgroundColor white
+skinparam PackageBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor black
+skinparam FrameBackgroundColor white
+skinparam CloudBackgroundColor white
+skinparam NodeBackgroundColor white
+skinparam DatabaseBackgroundColor white
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor black
+skinparam ArtifactBackgroundColor white
+skinparam InterfaceBackgroundColor white
+skinparam ActorBackgroundColor white
+skinparam ActorBorderColor black
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseBorderColor black
+skinparam ClassBackgroundColor white
+skinparam ClassBorderColor black
+skinparam ClassHeaderBackgroundColor white
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam ParticipantBackgroundColor white
+skinparam ParticipantBorderColor black
+skinparam SequenceLifeLineBorderColor black
+skinparam SequenceGroupBackgroundColor white
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceDividerBackgroundColor white
+skinparam SequenceReferenceBackgroundColor white
+skinparam SequenceBoxBackgroundColor white
+skinparam SequenceBoxBorderColor black
+skinparam MaxMessageSize 240
+<style>
+sequenceDiagram {
+  participant {
+    Padding 10
+  }
+}
+</style>
+skinparam linetype ortho
+skinparam ranksep 75
+skinparam nodesep 55
+hide empty description
+
+state "Vòng đời Đặt chỗ (Booking)" as Booking {
+  [*] --> CONFIRMED : Tạo booking hợp lệ
+  CONFIRMED --> CANCELLED : Hủy trước start_time\n(Owner / Manager / Admin)
+  CONFIRMED --> COMPLETED : Scheduler / catch-up\nkhi quá end_time
+  CANCELLED --> [*]
+  COMPLETED --> [*]
+
+  note right of CONFIRMED
+    Điều kiện khởi tạo: cùng ngày local, lưới 30 phút,
+    thời lượng 30 phút–8 giờ, trong phạm vi 30 ngày,
+    không ở quá khứ, tài nguyên AVAILABLE và trong
+    khung giờ hoạt động.
+  end note
+
+  note right of COMPLETED
+    Chuyển trạng thái lũy thừa (idempotent);
+    nghiệp vụ check-in / no-show nằm ngoài Giai đoạn 1.
+  end note
+}
+@enduml

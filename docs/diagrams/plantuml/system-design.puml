@@ -1,0 +1,50 @@
+@startuml system-design
+!include <C4/C4_Container>
+
+' ===== Academic Monochrome Orthogonal C4 Style =====
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam nodesep 45
+skinparam ranksep 180
+
+UpdateElementStyle(person, $bgColor="#FFFFFF", $fontColor="#000000", $borderColor="#000000")
+UpdateElementStyle(container, $bgColor="#FFFFFF", $fontColor="#000000", $borderColor="#000000")
+UpdateElementStyle(system, $bgColor="#FFFFFF", $fontColor="#000000", $borderColor="#000000")
+UpdateElementStyle(external_system, $bgColor="#F5F5F5", $fontColor="#000000", $borderColor="#000000")
+UpdateBoundaryStyle($bgColor="#FFFFFF", $fontColor="#000000", $borderColor="#000000")
+UpdateRelStyle($textColor="#000000", $lineColor="#000000")
+
+LAYOUT_LEFT_RIGHT()
+
+Person(employee, "Nhân viên", "Tra cứu tài nguyên, đặt/hủy chỗ cá nhân, sử dụng sơ đồ tầng 2D.")
+Person(manager, "Quản lý phòng ban", "Quản lý booking phòng ban, xem tỷ lệ sử dụng và xử lý cảnh báo.")
+Person(admin, "Quản trị viên", "Quản trị tài khoản, phòng ban, tài nguyên, lịch hoạt động và sơ đồ.")
+
+System_Boundary(alloca, "Hệ thống Alloca SRBS") {
+  Container(spa, "Web Application (SPA)", "React 18, TypeScript, Vite", "Giao diện quản lý tài nguyên, FloorMapViewer SVG và REST Client.")
+  Container(edge, "Edge Proxy & Tunnel", "Cloudflare Worker + Caddy", "Phục vụ SPA tĩnh; định tuyến /api/* và /maps/* cùng nguồn gốc.")
+  Container(api, "Backend API & Scheduler", "Spring Boot 3, Java 17", "Spring Security JWT/RBAC, 6 module nghiệp vụ, OpenAPI 3 và tác vụ nền idempotent.")
+  ContainerDb(db, "Cơ sở dữ liệu quan hệ", "Amazon RDS PostgreSQL 16", "12 bảng (Flyway V1–V6), khóa bi quan FOR UPDATE và bảng outbox.")
+  ContainerDb(s3, "Kho ảnh mặt bằng", "Amazon S3 (Private Bucket)", "Lưu trữ ảnh PNG/JPEG đã kiểm định magic bytes; đọc chỉ-đọc qua Mountpoint.")
+}
+
+System_Ext(email, "Email API bên ngoài", "Gửi email xác nhận/nhắc lịch qua HTTPS (tùy chọn, sau commit).")
+
+Rel(employee, spa, "Sử dụng", "HTTPS")
+Rel(manager, spa, "Sử dụng", "HTTPS")
+Rel(admin, spa, "Sử dụng", "HTTPS")
+
+Rel(spa, edge, "Gọi API", "HTTPS / JSON")
+Rel(edge, api, "/api/*", "Tunnel -> HTTP")
+Rel(edge, s3, "/maps/*", "Mountpoint RO")
+
+Rel(api, db, "SQL Tx", "JPA / JDBC TLS")
+Rel(api, s3, "Upload ảnh", "S3 API / IAM")
+Rel(api, email, "Gửi email", "HTTPS (sau commit)")
+
+SHOW_LEGEND()
+@enduml

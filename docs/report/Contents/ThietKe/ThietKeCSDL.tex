@@ -1,11 +1,11 @@
 \subsection{Thiết kế cơ sở dữ liệu quan hệ PostgreSQL}
 
-Cơ sở dữ liệu của Alloca được thiết kế hướng đến tính toàn vẹn tham chiếu nghiêm ngặt (sử dụng \texttt{ON DELETE RESTRICT} cho hầu hết khóa ngoại nhằm ngăn mất dữ liệu kiểm toán lịch sử), lưu trữ mọi dấu thời gian theo chuẩn UTC (\texttt{TIMESTAMPTZ}) và dùng khóa chính \texttt{UUIDv7} sinh ở tầng ứng dụng. Sơ đồ thực thể -- liên kết đầy đủ của 12 bảng được trình bày tại Hình~\ref{fig:erd_diagram}.
+Cơ sở dữ liệu của Alloca được thiết kế hướng đến tính toàn vẹn tham chiếu nghiêm ngặt (sử dụng \texttt{ON DELETE RESTRICT} cho hầu hết khóa ngoại nhằm ngăn mất dữ liệu kiểm toán lịch sử), lưu trữ mọi dấu thời gian theo chuẩn UTC (\texttt{TIMESTAMPTZ}) và dùng khóa chính \texttt{UUIDv7} sinh ở tầng ứng dụng. Sơ đồ thực thể -- liên kết mở rộng (\textit{Enhanced Entity-Relationship Diagram -- EER}) theo chuẩn giáo trình Elmasri \& Navathe (gồm thực thể mạnh/yếu, liên kết hình thoi với tỷ số bản số \texttt{1}/\texttt{N}, nét đơn/đôi phân biệt tham gia tùy chọn và bắt buộc, thuộc tính đơn/phức hợp/suy diễn và quan hệ chuyên biệt hóa rời nhau \texttt{(d)} kèm ký hiệu tập con $\subset$ cho \texttt{User} và \texttt{Resource}) được trình bày tại Hình~\ref{fig:erd_diagram}.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\textwidth,height=0.82\textheight,keepaspectratio]{Images/diagrams/erd.pdf}
-\caption{Sơ đồ thực thể -- liên kết (ERD) cơ sở dữ liệu Alloca (12 bảng)}
+\includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{Images/diagrams/erd.pdf}
+\caption{Sơ đồ thực thể -- liên kết mở rộng (EER -- chuẩn Elmasri \& Navathe) hệ thống Alloca}
 \label{fig:erd_diagram}
 \end{figure}
 

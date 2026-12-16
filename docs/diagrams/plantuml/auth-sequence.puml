@@ -1,0 +1,127 @@
+@startuml auth-sequence
+' ===== Alloca — Academic Black & White Style (self-contained for plantuml.com) =====
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam NoteFontSize 12
+skinparam PackageBackgroundColor white
+skinparam PackageBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor black
+skinparam FrameBackgroundColor white
+skinparam CloudBackgroundColor white
+skinparam NodeBackgroundColor white
+skinparam DatabaseBackgroundColor white
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor black
+skinparam ArtifactBackgroundColor white
+skinparam InterfaceBackgroundColor white
+skinparam ActorBackgroundColor white
+skinparam ActorBorderColor black
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseBorderColor black
+skinparam ClassBackgroundColor white
+skinparam ClassBorderColor black
+skinparam ClassHeaderBackgroundColor white
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam ParticipantBackgroundColor white
+skinparam ParticipantBorderColor black
+skinparam SequenceLifeLineBorderColor black
+skinparam SequenceGroupBackgroundColor white
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceDividerBackgroundColor white
+skinparam SequenceReferenceBackgroundColor white
+skinparam SequenceBoxBackgroundColor white
+skinparam SequenceBoxBorderColor black
+skinparam MaxMessageSize 240
+<style>
+sequenceDiagram {
+  participant {
+    Padding 10
+  }
+}
+</style>
+autonumber "<b>0."
+actor "Người dùng" as User
+participant "React App" as Web
+participant "AuthController" as API
+participant "JWT Security\nFilter" as Security
+participant "AuthService" as Auth
+participant "UserRepository" as Users
+participant "JwtTokenService" as Tokens
+database "PostgreSQL" as DB
+
+group Đăng nhập (Login)
+  User -> Web : Nhập tên đăng nhập và mật khẩu
+  Web -> API : POST /api/v1/auth/login
+  API -> Auth : authenticate(credentials)
+  Auth -> Users : findActiveByUsername(username)
+  Users -> DB : SELECT user, role, is_active, credentials_version
+  DB --> Users : Bản ghi người dùng
+  Users --> Auth : User hoặc rỗng
+  Auth -> Auth : Xác minh mật khẩu BCrypt
+  alt Sai thông tin hoặc tài khoản inactive
+    Auth --> API : AuthenticationException
+    API --> Web : 401 Unauthorized
+  else Thông tin hợp lệ
+    Auth -> Tokens : Sinh access + refresh token\n(nhúng credentials_version)
+    Tokens --> Auth : Cặp token
+    Auth --> API : Hồ sơ người dùng và cặp token
+    API --> Web : 200 OK
+  end
+end
+
+group Kiểm tra trên mỗi yêu cầu được ủy quyền
+  Web -> Security : Authorization: Bearer <access_token>
+  Security -> Tokens : Kiểm tra chữ ký, thời hạn và loại token
+  Security -> Users : Tải quyền hiện tại và kiểm tra is_active
+  Users -> DB : SELECT is_active, role, department_id
+  alt Tài khoản bị vô hiệu hóa (inactive)
+    Security --> Web : 401 Unauthorized
+  else Tài khoản còn hoạt động (active)
+    Security --> API : Principal đã xác thực
+    API --> Web : Phản hồi nghiệp vụ
+  end
+end
+
+group Làm mới phiên và Đổi mật khẩu
+  Web -> API : POST /api/v1/auth/refresh (refresh_token)
+  API -> Tokens : Kiểm tra chữ ký và trích xuất credentials_version
+  API -> Users : Kiểm tra is_active và đối chiếu version hiện tại
+  alt Token không hợp lệ, inactive hoặc version cũ
+    API --> Web : 401 Unauthorized (yêu cầu đăng nhập lại)
+  else Hợp lệ
+    API -> Tokens : Sinh access token mới
+    API --> Web : 200 OK
+  end
+
+  User -> API : POST /api/v1/auth/change-password
+  API -> Auth : Cập nhật password_hash, tăng credentials_version
+  Auth -> DB : UPDATE users trong transaction
+  note over Auth, Tokens
+    Mọi refresh token cũ tự động vô hiệu do lệch credentials_version;
+    access token ngắn hạn còn hiệu lực không bị thu hồi giữa chừng.
+  end note
+  API --> Web : 204 No Content
+  Web --> User : Xóa token client và chuyển về trang đăng nhập
+end
+
+note over Web
+  Đăng xuất client chỉ xóa token cục bộ trên trình duyệt;
+  không dùng danh sách thu hồi server-side trong Giai đoạn 1.
+end note
+@enduml

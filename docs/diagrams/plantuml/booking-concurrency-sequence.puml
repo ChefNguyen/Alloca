@@ -1,0 +1,107 @@
+@startuml booking-concurrency-sequence
+' ===== Alloca — Academic Black & White Style (self-contained for plantuml.com) =====
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam NoteFontSize 12
+skinparam PackageBackgroundColor white
+skinparam PackageBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor black
+skinparam FrameBackgroundColor white
+skinparam CloudBackgroundColor white
+skinparam NodeBackgroundColor white
+skinparam DatabaseBackgroundColor white
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor black
+skinparam ArtifactBackgroundColor white
+skinparam InterfaceBackgroundColor white
+skinparam ActorBackgroundColor white
+skinparam ActorBorderColor black
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseBorderColor black
+skinparam ClassBackgroundColor white
+skinparam ClassBorderColor black
+skinparam ClassHeaderBackgroundColor white
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam ParticipantBackgroundColor white
+skinparam ParticipantBorderColor black
+skinparam SequenceLifeLineBorderColor black
+skinparam SequenceGroupBackgroundColor white
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceDividerBackgroundColor white
+skinparam SequenceReferenceBackgroundColor white
+skinparam SequenceBoxBackgroundColor white
+skinparam SequenceBoxBorderColor black
+skinparam MaxMessageSize 240
+<style>
+sequenceDiagram {
+  participant {
+    Padding 10
+  }
+}
+</style>
+autonumber "<b>0."
+actor "Nhân viên A" as UserA
+actor "Nhân viên B" as UserB
+participant "BookingController" as API
+participant "BookingService\n(Tx A)" as TxA
+participant "BookingService\n(Tx B)" as TxB
+database "PostgreSQL" as DB
+participant "NotificationService" as Notif
+
+par Hai yêu cầu gửi gần như đồng thời
+  UserA -> API : POST /api/v1/bookings\n(cùng tài nguyên và khung giờ)
+  API -> TxA : createBooking(command A)
+else
+  UserB -> API : POST /api/v1/bookings\n(cùng tài nguyên và khung giờ)
+  API -> TxB : createBooking(command B)
+end
+
+note over API, DB
+  Mỗi yêu cầu đã xác thực tài khoản active và kiểm tra quyền owner/phòng ban.
+end note
+
+TxA -> DB : BEGIN
+TxA -> DB : SELECT resource FOR UPDATE
+DB --> TxA : Dòng tài nguyên được Tx A khóa
+
+TxB -> DB : BEGIN
+TxB -> DB : SELECT resource FOR UPDATE
+note right of DB : Tx B bị chặn,\nchờ cùng dòng tài nguyên
+
+TxA -> DB : Kiểm tra AVAILABLE, lịch hoạt động\nvà booking CONFIRMED trùng
+DB --> TxA : Hợp lệ, không có trùng lịch
+TxA -> DB : INSERT booking A (CONFIRMED),\nhistory và notification/outbox cho owner
+TxA -> DB : COMMIT
+note right of DB : COMMIT giải phóng khóa dòng
+DB --> TxB : Cấp khóa sau khi Tx A kết thúc
+
+TxA -> Notif : Phát xác nhận sau commit (email tùy chọn)
+TxA --> API : Booking A đã tạo
+API --> UserA : 201 Created
+
+TxB -> DB : Kiểm tra lại booking CONFIRMED trùng
+DB --> TxB : Phát hiện trùng với Booking A
+TxB -> DB : ROLLBACK
+TxB --> API : BookingConflictException
+API --> UserB : 409 Conflict
+
+note over UserA, DB
+  Chỉ một yêu cầu thành công; không có booking trùng lịch nào được lưu.
+end note
+@enduml

@@ -1,18 +1,18 @@
 \subsection{Kiến trúc tổng thể và Phân rã thành phần}
 
-Hệ thống Alloca được thiết kế theo kiến trúc phân lớp rõ ràng kết hợp tổ chức mã nguồn theo miền chức năng (\textit{package-by-feature}). Hình~\ref{fig:system_design} thể hiện bức tranh tổng thể các tầng từ giao diện React, cổng định tuyến bảo mật, các dịch vụ nghiệp vụ, bộ lập lịch nền, tầng lưu trữ outbox/CSDL cho đến các dịch vụ bên ngoài. Hình~\ref{fig:component_arch} chi tiết hóa cấu trúc thành phần logic và các gói mã nguồn bên trong ứng dụng Backend Spring Boot và Frontend React.
+Hệ thống Alloca được thiết kế theo kiến trúc phân lớp rõ ràng kết hợp tổ chức mã nguồn theo miền chức năng (\textit{package-by-feature}). Hình~\ref{fig:system_design} thể hiện sơ đồ mức Container theo chuẩn mô hình \textbf{C4 Model} (từ tác nhân người dùng, ứng dụng React SPA, cổng Edge Proxy/Tunnel, dịch vụ Backend Spring Boot cho tới cơ sở dữ liệu PostgreSQL, kho ảnh S3 và Email API). Hình~\ref{fig:component_arch} chi tiết hóa mức Component theo chuẩn \textbf{C4 Model} cho cấu trúc thành phần logic bên trong ứng dụng Backend Spring Boot.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.94\textwidth,height=0.72\textheight,keepaspectratio]{Images/diagrams/system-design.pdf}
-\caption{Sơ đồ kiến trúc tổng quan hệ thống Alloca}
+\includegraphics[width=0.94\textwidth,height=0.72\textheight,keepaspectratio]{Images/diagrams/system-design.png}
+\caption{Sơ đồ kiến trúc tổng quan hệ thống Alloca theo chuẩn C4 Model (Container Diagram)}
 \label{fig:system_design}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.94\textwidth,height=0.72\textheight,keepaspectratio]{Images/diagrams/component.pdf}
-\caption{Sơ đồ cấu trúc thành phần logic ứng dụng Backend và Frontend}
+\includegraphics[width=0.94\textwidth,height=0.72\textheight,keepaspectratio]{Images/diagrams/component.png}
+\caption{Sơ đồ cấu trúc thành phần logic ứng dụng Backend theo chuẩn C4 Model (Component Diagram)}
 \label{fig:component_arch}
 \end{figure}
 
@@ -29,6 +29,16 @@ Thay vì gom toàn bộ controller vào một gói và entity vào một gói l�
 \end{itemize}
 
 Mỗi module đều tuân theo cấu trúc gói đồng nhất gồm các gói ngang hàng: \texttt{controller}, \texttt{dto}, \texttt{service}, \texttt{domain}, \texttt{repository} và \texttt{exception} (khi cần ngoại lệ riêng), được kiểm chứng cấu trúc qua bộ test kiến trúc và phản ánh đối xứng sang cây kiểm thử \texttt{backend/src/test/java/com/alloca}.
+
+\subsubsection{Biểu đồ lớp miền nghiệp vụ (Domain Class Diagram)}
+Để tách bạch rõ giữa mô hình dữ liệu quan hệ (ERD) và thiết kế hướng đối tượng tầng ứng dụng, Hình~\ref{fig:domain_class_diagram} trình bày biểu đồ lớp miền nghiệp vụ (UML Class Diagram) tương ứng trực tiếp với các thực thể JPA, kiểu liệt kê (\texttt{enum}), đối tượng giá trị (\texttt{TimeSlot}, \texttt{OperatingSchedule}) và lớp quy tắc thời gian (\texttt{BookingTimeRules}) trong 5 gói \texttt{com.alloca.*.domain}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{Images/diagrams/class-diagram.png}
+\caption{Biểu đồ lớp miền nghiệp vụ (UML Class Diagram) tầng Backend Alloca}
+\label{fig:domain_class_diagram}
+\end{figure}
 
 \subsection{Thiết kế giao diện và Hệ thống thiết kế (Design System)}
 Giao diện người dùng của Alloca được xây dựng với phong cách tối giản hiện đại, ưu tiên tính rõ ràng của dữ liệu thời gian và khả năng nhận diện nhanh trạng thái sẵn sàng của tài nguyên vật lý:

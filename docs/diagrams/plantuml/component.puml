@@ -1,0 +1,59 @@
+@startuml component
+!include <C4/C4_Component>
+
+' ===== Academic Monochrome Orthogonal C4 Style =====
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam nodesep 40
+skinparam ranksep 155
+
+UpdateElementStyle(container, $bgColor="#F5F5F5", $fontColor="#000000", $borderColor="#000000")
+UpdateElementStyle(component, $bgColor="#FFFFFF", $fontColor="#000000", $borderColor="#000000")
+UpdateBoundaryStyle($bgColor="#FFFFFF", $fontColor="#000000", $borderColor="#000000")
+UpdateRelStyle($textColor="#000000", $lineColor="#000000")
+
+LAYOUT_LEFT_RIGHT()
+
+Container(spa, "Web Application (SPA)", "React 18, TypeScript", "Gọi REST API /api/v1 kèm Bearer JWT và HttpOnly Refresh Cookie.")
+
+Container_Boundary(backend, "Backend Application — Spring Boot 3 / Java 17 (com.alloca)") {
+  Component(security, "Security & Common", "config, common", "JWT Filter, kiểm tra is_active, CSRF Origin Guard, RBAC và GlobalExceptionHandler.")
+
+  Component(auth, "Auth & Organization", "com.alloca.auth", "Auth, User, Department Controller/Service, credentials_version, ActivityLog.")
+  Component(resource, "Resource & Schedule", "com.alloca.resource", "Zone, Resource, Schedule Controller/Service, trạng thái và lịch hoạt động tuần.")
+  Component(booking, "Booking Engine", "com.alloca.booking", "BookingController, BookingService (FOR UPDATE), TimeRules, CompletionWorker.")
+  Component(floormap, "Floor Map 2D", "com.alloca.floormap", "FloorMapController, ImageValidator (magic bytes), HybridFloorMapStorage.")
+  Component(notification, "Notification & Outbox", "com.alloca.notification", "Notification/Settings Controller/Service, ReminderWorker, DeliveryJob.")
+  Component(analytics, "Analytics & Alerts", "com.alloca.analytics", "AnalyticsController, AnalyticsService (7 ngày cắt nửa mở), AlertEvaluationWorker.")
+
+  Component(repos, "Spring Data JPA Repositories", "repository layer", "Truy vấn JPA, Specification, khóa dòng FOR UPDATE và ghi outbox nguyên tử.")
+}
+
+ContainerDb(db, "PostgreSQL 16", "Amazon RDS (12 bảng)", "Lưu trữ bền vững, khóa dòng và ràng buộc V1–V6.")
+ContainerDb(s3, "Floor Map Storage", "Amazon S3 / Local", "Lưu tệp ảnh sơ đồ mặt bằng PNG/JPEG.")
+
+Rel(spa, security, "REST API", "HTTPS / JSON")
+
+Rel(security, auth, "/auth, /users")
+Rel(security, resource, "/zones, /resources")
+Rel(security, booking, "/bookings")
+Rel(security, floormap, "/floor-map")
+Rel(security, notification, "/notifications")
+Rel(security, analytics, "/analytics, /alerts")
+
+Rel(auth, repos, "Đọc / ghi")
+Rel(resource, repos, "Đọc / ghi")
+Rel(booking, repos, "Khóa & ghi Tx")
+Rel(floormap, repos, "Đọc map & booking")
+Rel(notification, repos, "Thông báo & outbox")
+Rel(analytics, repos, "Tổng hợp & alert")
+
+Rel(repos, db, "Giao dịch SQL", "JDBC TLS")
+Rel(floormap, s3, "Lưu / đọc ảnh", "S3 API / Local")
+
+SHOW_LEGEND()
+@enduml

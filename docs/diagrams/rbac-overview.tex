@@ -1,0 +1,162 @@
+\documentclass[border=10pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage{mathptmx}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, positioning, calc, arrows.meta}
+
+% ===== UML 2.x RBAC Use Case Scope Diagram Styles =====
+\tikzset{
+  uc/.style={
+    ellipse, draw=black, fill=white, line width=0.75pt,
+    minimum width=4.8cm, minimum height=1.05cm,
+    font=\footnotesize, align=center, inner sep=2pt
+  },
+  uc right/.style={
+    ellipse, draw=black, fill=white, line width=0.75pt,
+    minimum width=4.4cm, minimum height=1.05cm,
+    font=\footnotesize, align=center, inner sep=2pt
+  },
+  assoc/.style={
+    draw=black, line width=0.65pt
+  },
+  inc/.style={
+    draw=black, dashed, line width=0.65pt,
+    -{Straight Barb[length=5.5pt, width=4.5pt]}
+  },
+  gen/.style={
+    draw=black, line width=0.75pt,
+    -{Triangle[open, fill=white, length=7.5pt, width=6.5pt]}
+  },
+  stereo/.style={
+    font=\scriptsize, fill=white, inner sep=1.5pt
+  },
+  scope label/.style={
+    font=\scriptsize\bfseries\itshape, anchor=north east, text=black
+  }
+}
+
+\newcommand{\umlactor}[4]{%
+  \begin{scope}[shift={(#2,#3)}]
+    \draw[black, line width=0.75pt, fill=white] (0, 0.56) circle (0.20);
+    \draw[black, line width=0.75pt] (0, 0.36) -- (0, -0.22);
+    \draw[black, line width=0.75pt] (-0.34, 0.16) -- (0.34, 0.16);
+    \draw[black, line width=0.75pt] (0, -0.22) -- (-0.28, -0.68);
+    \draw[black, line width=0.75pt] (0, -0.22) -- (0.28, -0.68);
+    \node[font=\footnotesize\bfseries, align=center, anchor=north] at (0, -0.74) {#4};
+    \coordinate (#1-top)   at (0, 0.82);
+    \coordinate (#1-bot)   at (0, -1.55);
+    \coordinate (#1-right) at (0.42, 0.08);
+  \end{scope}%
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+
+% =====================================================================
+% 1. SINGLE UML 2.x SYSTEM BOUNDARY FRAME ("Hệ thống Alloca")
+% =====================================================================
+\draw[black, line width=0.85pt, fill=white] (3.4, 1.35) rectangle (16.8, 22.2);
+\draw[black, line width=0.85pt, fill=white]
+  (3.4, 22.2) -- (9.6, 22.2) -- (9.6, 21.70) -- (9.25, 21.42) -- (3.4, 21.42) -- cycle;
+\node[font=\small\bfseries, anchor=west] at (3.65, 21.81) {Hệ thống Alloca (Phân quyền RBAC)};
+
+% Clean dotted scope dividers INSIDE the single boundary (labels right-aligned, ZERO overlap)
+\draw[black, dotted, line width=0.55pt] (3.65, 14.55) -- (16.55, 14.55);
+\draw[black, dotted, line width=0.55pt] (3.65, 8.70)  -- (16.55, 8.70);
+
+\node[scope label] at (16.55, 21.98) {Phạm vi cá nhân (Personal Scope)};
+\node[scope label] at (16.55, 14.42) {Phạm vi phòng ban chủ đặt chỗ (Owner Department Scope)};
+\node[scope label] at (16.55, 8.56)  {Phạm vi toàn hệ thống (System-Wide Scope)};
+
+% =====================================================================
+% 2. ACTORS (1 vertical column on left, vertical hollow-triangle generalization)
+% =====================================================================
+\umlactor{Emp}{1.2}{18.0}{Nhân viên\\(EMPLOYEE)}
+\umlactor{Mgr}{1.2}{11.7}{Quản lý\\(MANAGER)}
+\umlactor{Adm}{1.2}{5.1}{Quản trị viên\\(ADMIN)}
+
+\draw[gen] (Mgr-top) -- (Emp-bot);
+\draw[gen] (Adm-top) -- (Mgr-bot);
+
+% =====================================================================
+% 3. ATOMIC USE CASE OVALS
+% =====================================================================
+% --- Personal Scope ---
+\node[uc] (e1) at (7.8, 20.45) {Xem tài nguyên và lịch khả dụng};
+\node[uc] (e2) at (7.8, 19.20) {Tạo đặt chỗ cho bản thân};
+\node[uc] (e3) at (7.8, 17.95) {Đặt chỗ từ sơ đồ mặt bằng 2D};
+\node[uc] (e4) at (7.8, 16.70) {Hủy đặt chỗ cá nhân trước giờ bắt đầu};
+\node[uc] (e5) at (7.8, 15.45) {Xem lịch sử đặt chỗ cá nhân};
+
+\node[uc right] (e6) at (14.2, 15.45) {Xem thông báo cá nhân};
+
+% --- Owner Department Scope ---
+\node[uc] (m1) at (7.8, 13.65) {Tạo đặt chỗ hộ nhân viên cùng phòng ban};
+\node[uc] (m2) at (7.8, 12.40) {Xem danh sách đặt chỗ cùng phòng ban};
+\node[uc] (m3) at (7.8, 11.15) {Hủy đặt chỗ cùng phòng ban};
+\node[uc] (m4) at (7.8, 9.90)  {Xem báo cáo tài nguyên phòng ban};
+
+\node[uc right] (m5) at (14.2, 11.15) {Nhận và xác nhận cảnh báo\\tài nguyên phòng ban};
+
+% --- System-Wide Scope ---
+\node[uc] (a1) at (7.8, 7.75) {Quản lý tài khoản và phân quyền};
+\node[uc] (a2) at (7.8, 6.55) {Quản lý danh mục phòng ban};
+\node[uc] (a3) at (7.8, 5.35) {Quản lý tài nguyên và lịch hoạt động};
+\node[uc] (a4) at (7.8, 4.15) {Cấu hình sơ đồ tầng và marker};
+\node[uc] (a5) at (7.8, 2.95) {Cấu hình ngưỡng cảnh báo và nhắc lịch};
+\node[uc] (a6) at (7.8, 1.90) {Hủy mọi đặt chỗ trước giờ bắt đầu};
+
+\node[uc right] (a7) at (14.2, 5.35) {Xem báo cáo sử dụng\\toàn hệ thống};
+\node[uc right] (a8) at (14.2, 2.95) {Nhận và xác nhận cảnh báo\\tài nguyên dùng chung};
+
+% =====================================================================
+% 4. STRAIGHT DIRECT ASSOCIATIONS (Actor -- Oval, ZERO arrowheads, ZERO overlap)
+% =====================================================================
+\draw[assoc] (Emp-right) -- (e1.west);
+\draw[assoc] (Emp-right) -- (e2.west);
+\draw[assoc] (Emp-right) -- (e3.west);
+\draw[assoc] (Emp-right) -- (e4.west);
+\draw[assoc] (Emp-right) -- (e5.west);
+
+\draw[assoc] (Mgr-right) -- (m1.west);
+\draw[assoc] (Mgr-right) -- (m2.west);
+\draw[assoc] (Mgr-right) -- (m3.west);
+\draw[assoc] (Mgr-right) -- (m4.west);
+
+\draw[assoc] (Adm-right) -- (a1.west);
+\draw[assoc] (Adm-right) -- (a2.west);
+\draw[assoc] (Adm-right) -- (a3.west);
+\draw[assoc] (Adm-right) -- (a4.west);
+\draw[assoc] (Adm-right) -- (a5.west);
+\draw[assoc] (Adm-right) -- (a6.west);
+
+% =====================================================================
+% 5. UML 2.x <<include>> & <<extend>> RELATIONSHIPS
+% =====================================================================
+\draw[inc] ($(e2.north)+(0.5,0)$) -- ($(e1.south)+(0.5,0)$)
+  node[stereo, midway, right] {<<include>>};
+\draw[inc] ($(e3.north)+(0.5,0)$) -- ($(e2.south)+(0.5,0)$)
+  node[stereo, midway, right] {<<include>>};
+\draw[inc] (e6.west) -- (e5.east)
+  node[stereo, midway, above] {<<extend>>};
+
+\draw[inc] (m1.north east) -- (10.55, 19.20) -- (e2.east)
+  node[stereo, pos=0.52, right] {<<extend>>};
+
+\draw[inc] (m5.south west) -- (m4.east)
+  node[stereo, midway, sloped, below] {<<extend>>};
+\draw[inc] (a8.north) -- (a7.south)
+  node[stereo, midway, right] {<<extend>>};
+\draw[inc] (a7.west) -- (a3.east)
+  node[stereo, midway, above] {<<include>>};
+
+% =====================================================================
+% 6. CLEAN NOTE BOX BELOW BOUNDARY (ZERO overlapping lines)
+% =====================================================================
+\node[draw=black, fill=white, line width=0.6pt, text width=13.0cm, font=\scriptsize, align=left, inner sep=5pt, anchor=north west]
+  at (3.4, 1.05) {%
+  \textbf{Nguyên tắc phạm vi dữ liệu RBAC:} Phạm vi quản lý đặt chỗ của \texttt{MANAGER} được xác định theo phòng ban hiện tại của \textit{chủ đặt chỗ (owner)}, không phụ thuộc người tạo (\texttt{created\_by}) hay phòng ban sở hữu tài nguyên. Tài nguyên dùng chung (\texttt{department\_id = null}) và tài nguyên phòng ban đều cho phép mọi tài khoản \texttt{active} đặt chỗ; quyền sở hữu chỉ chi phối báo cáo sử dụng và người nhận cảnh báo quá tải.};
+
+\end{tikzpicture}
+\end{document}

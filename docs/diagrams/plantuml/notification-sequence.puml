@@ -1,0 +1,108 @@
+@startuml notification-sequence
+' ===== Alloca — Academic Black & White Style (self-contained for plantuml.com) =====
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam NoteFontSize 12
+skinparam PackageBackgroundColor white
+skinparam PackageBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor black
+skinparam FrameBackgroundColor white
+skinparam CloudBackgroundColor white
+skinparam NodeBackgroundColor white
+skinparam DatabaseBackgroundColor white
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor black
+skinparam ArtifactBackgroundColor white
+skinparam InterfaceBackgroundColor white
+skinparam ActorBackgroundColor white
+skinparam ActorBorderColor black
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseBorderColor black
+skinparam ClassBackgroundColor white
+skinparam ClassBorderColor black
+skinparam ClassHeaderBackgroundColor white
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam ParticipantBackgroundColor white
+skinparam ParticipantBorderColor black
+skinparam SequenceLifeLineBorderColor black
+skinparam SequenceGroupBackgroundColor white
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceDividerBackgroundColor white
+skinparam SequenceReferenceBackgroundColor white
+skinparam SequenceBoxBackgroundColor white
+skinparam SequenceBoxBorderColor black
+skinparam MaxMessageSize 240
+<style>
+sequenceDiagram {
+  participant {
+    Padding 10
+  }
+}
+</style>
+autonumber "<b>0."
+actor "Người đặt /\nNgười hủy" as Actor
+participant "BookingService" as Booking
+participant "Spring Scheduler\n(khi EC2 online)" as Scheduler
+participant "AnalyticsService" as Analytics
+participant "NotificationService" as Notif
+database "Amazon RDS\nPostgreSQL" as DB
+participant "Email API HTTPS\n(tùy chọn)" as EmailAPI
+participant "React App" as Web
+
+group Xác nhận đặt chỗ (Booking Confirmation)
+  Actor -> Booking : Tạo booking CONFIRMED
+  Booking -> DB : Trong cùng transaction: lưu booking, history\nvà notification / notification_outbox cho owner
+  Booking -> Notif : Phát xác nhận bền vững sau commit
+  opt Kênh email được bật
+    Notif -> EmailAPI : Gửi email xác nhận sau commit
+  end
+end
+
+group Nhắc lịch và Tự động hoàn tất (Idempotent Catch-up)
+  note over Scheduler, DB
+    Khi EC2 tạm dừng, reminder quá cửa sổ 5 phút được bỏ qua;
+    booking tạo muộn sau mốc due không nhận reminder hồi tố.
+  end note
+  Scheduler -> DB : Truy vấn CONFIRMED thỏa:\ndue <= now < start, now - due <= 5 phút,\ncreated_at <= due, reminder_sent_at IS NULL
+  loop Mỗi booking đủ điều kiện
+    Scheduler -> Notif : remindBooking(owner)
+    Notif -> DB : Tạo notification và cập nhật reminder_sent_at nguyên tử
+  end
+  Scheduler -> Booking : Hoàn tất booking CONFIRMED đã quá end_time
+  Booking -> DB : Chuyển trạng thái COMPLETED lũy thừa
+end
+
+group Hủy đặt chỗ (Booking Cancellation)
+  Actor -> Booking : Hủy booking CONFIRMED trước giờ bắt đầu
+  Booking -> DB : Trong cùng transaction: CANCELLED,\nhistory và notification / outbox
+  Booking -> Notif : Phát thông báo hủy sau commit
+  Notif -> DB : Ghi cho owner và creator (nếu khác nhau);\nchống trùng theo dedup_key
+end
+
+group Đánh giá cảnh báo hiện hành khi thức lại
+  Scheduler -> Analytics : evaluateCurrentUtilization()
+  Analytics -> DB : Tạo/cập nhật alert theo khóa (resource, period)
+  Analytics -> Notif : Gửi Admin (tài nguyên shared) hoặc\nManager phòng ban sở hữu
+end
+
+Web -> Notif : GET /api/v1/notifications
+Notif -> DB : Truy vấn thông báo của người dùng hiện tại
+DB --> Notif : Danh sách thông báo
+Notif --> Web : 200 OK
+@enduml

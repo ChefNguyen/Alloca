@@ -1,7 +1,7 @@
 \section{Đặc tả chi tiết các Use Case}
 
 \subsection{Sơ đồ Use Case tổng quát và Ma trận phân quyền}
-Hệ thống Alloca được thiết kế xoay quanh ba nhóm tác nhân chính có quan hệ kế thừa phân cấp: \textbf{Nhân viên (\texttt{EMPLOYEE})}, \textbf{Quản lý (\texttt{MANAGER})} và \textbf{Quản trị viên (\texttt{ADMIN})}. Hình~\ref{fig:usecase_overview} minh họa bức tranh tổng quát các nhóm chức năng chính và mối quan hệ \textit{include} / \textit{constraint} giữa thao tác đặt chỗ, xem khả dụng, đặt chỗ trên sơ đồ mặt bằng và cấu hình lịch hoạt động. Trong khi đó, Hình~\ref{fig:rbac_matrix} làm rõ ranh giới phạm vi dữ liệu giữa quyền cá nhân, quyền phòng ban của \textit{chủ đặt chỗ} (\textit{owner department scope}) và quyền quản trị toàn hệ thống.
+Hệ thống Alloca được thiết kế xoay quanh ba nhóm tác nhân chính có quan hệ kế thừa phân cấp: \textbf{Nhân viên (\texttt{EMPLOYEE})}, \textbf{Quản lý (\texttt{MANAGER})} và \textbf{Quản trị viên (\texttt{ADMIN})}. Hình~\ref{fig:usecase_overview} minh họa sơ đồ Use Case tổng quát chuẩn UML 2.x với một biên hệ thống duy nhất (\textit{Hệ thống Alloca}), các ca sử dụng nguyên tử và quan hệ \texttt{<<include>>} / \texttt{<<extend>>} giữa thao tác đặt chỗ, tra cứu lịch trống, đặt chỗ trên sơ đồ mặt bằng 2D và đặt chỗ hộ cùng phòng ban. Trong khi đó, Hình~\ref{fig:rbac_matrix} nhấn mạnh phân cấp vai trò và ranh giới phạm vi dữ liệu giữa quyền cá nhân, quyền phòng ban của \textit{chủ đặt chỗ} (\textit{owner department scope}) và quyền quản trị toàn hệ thống.
 
 \begin{figure}[htbp]
 \centering
@@ -17,7 +17,7 @@ Hệ thống Alloca được thiết kế xoay quanh ba nhóm tác nhân chính 
 \label{fig:rbac_matrix}
 \end{figure}
 
-Để đặc tả đầy đủ chi tiết cài đặt tới từng ca sử dụng nguyên tử (khớp với 50 đường dẫn REST API của hệ thống), 14 nhóm ca sử dụng mức tổng quan trên Hình~\ref{fig:usecase_overview} được phân rã thành \textbf{21 Use Case chi tiết (\texttt{UC-01} đến \texttt{UC-21})} chia theo ba nhóm chính:
+Để đặc tả đầy đủ chi tiết cài đặt tới từng ca sử dụng nguyên tử (khớp với 50 đường dẫn REST API của hệ thống), các ca sử dụng trên Hình~\ref{fig:usecase_overview} được chi tiết hóa thành \textbf{21 Use Case (\texttt{UC-01} đến \texttt{UC-21})} chia theo ba nhóm chính:
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{Nhóm 1 -- Xác thực, Tài khoản và Phòng ban:} \texttt{UC-01} đến \texttt{UC-05}.
   \item \textbf{Nhóm 2 -- Tài nguyên, Khu vực, Lịch hoạt động và Sơ đồ 2D:} \texttt{UC-06} đến \texttt{UC-11} và \texttt{UC-19} đến \texttt{UC-21}.

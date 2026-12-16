@@ -1,0 +1,104 @@
+@startuml deployment
+' ===== Alloca — Academic Black & White Style (self-contained for plantuml.com) =====
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam NoteFontSize 12
+skinparam PackageBackgroundColor white
+skinparam PackageBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor black
+skinparam FrameBackgroundColor white
+skinparam CloudBackgroundColor white
+skinparam NodeBackgroundColor white
+skinparam DatabaseBackgroundColor white
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor black
+skinparam ArtifactBackgroundColor white
+skinparam InterfaceBackgroundColor white
+skinparam ActorBackgroundColor white
+skinparam ActorBorderColor black
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseBorderColor black
+skinparam ClassBackgroundColor white
+skinparam ClassBorderColor black
+skinparam ClassHeaderBackgroundColor white
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam ParticipantBackgroundColor white
+skinparam ParticipantBorderColor black
+skinparam SequenceLifeLineBorderColor black
+skinparam SequenceGroupBackgroundColor white
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceDividerBackgroundColor white
+skinparam SequenceReferenceBackgroundColor white
+skinparam SequenceBoxBackgroundColor white
+skinparam SequenceBoxBorderColor black
+skinparam MaxMessageSize 240
+<style>
+sequenceDiagram {
+  participant {
+    Padding 10
+  }
+}
+</style>
+left to right direction
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 140
+
+node "Trình duyệt người dùng" as Browser
+
+cloud "Cloudflare Edge" {
+  component "Cloudflare Worker\n(workers.dev · DNS · HTTPS)" as Worker
+  artifact "Workers Static Assets\n(React SPA)" as Assets
+  component "Workers VPC Service" as VpcSvc
+
+  Worker --> Assets : tài nguyên tĩnh
+  Worker --> VpcSvc : /api/* và /maps/*
+}
+
+cloud "AWS — ap-southeast-2 (Sydney)" {
+  node "EC2 Instance" {
+    component "cloudflared\n(Tunnel client)" as Tunnel
+    component "Caddy Reverse Proxy\n(127.0.0.1:8081)" as Caddy
+    component "Spring Boot Container\n(127.0.0.1:8080)" as Backend
+
+    Tunnel --> Caddy
+    Caddy --> Backend : /api/* (no-store)
+  }
+
+  database "Amazon RDS\nPostgreSQL (Private)" as RDS
+  database "Amazon S3\n(Private Floor Maps)" as S3
+  artifact "Amazon ECR\n(Docker image theo Git SHA)" as ECR
+  component "AWS Systems Manager\n(SSM Run Command)" as SSM
+
+  Caddy --> S3 : /maps/* (Mountpoint chỉ đọc)
+  Backend --> S3 : tải ảnh (IAM Role)
+  Backend --> RDS : JDBC TLS
+  ECR ..> Backend : pull image
+  SSM ..> Backend : cập nhật container
+}
+
+node "GitHub Actions\n(nhánh main)" as GHA
+
+Browser --> Worker : HTTPS
+VpcSvc --> Tunnel : Cloudflare Tunnel riêng
+GHA --> ECR : OIDC · push image
+GHA --> SSM : OIDC · triển khai EC2
+GHA --> Worker : deploy Worker & SPA
+@enduml

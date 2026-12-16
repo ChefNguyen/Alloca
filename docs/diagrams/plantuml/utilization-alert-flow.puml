@@ -1,0 +1,106 @@
+@startuml utilization-alert-flow
+' ===== Alloca — Academic Black & White Style (self-contained for plantuml.com) =====
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam NoteFontSize 12
+skinparam PackageBackgroundColor white
+skinparam PackageBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor black
+skinparam FrameBackgroundColor white
+skinparam CloudBackgroundColor white
+skinparam NodeBackgroundColor white
+skinparam DatabaseBackgroundColor white
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor black
+skinparam ArtifactBackgroundColor white
+skinparam InterfaceBackgroundColor white
+skinparam ActorBackgroundColor white
+skinparam ActorBorderColor black
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseBorderColor black
+skinparam ClassBackgroundColor white
+skinparam ClassBorderColor black
+skinparam ClassHeaderBackgroundColor white
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam ParticipantBackgroundColor white
+skinparam ParticipantBorderColor black
+skinparam SequenceLifeLineBorderColor black
+skinparam SequenceGroupBackgroundColor white
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceDividerBackgroundColor white
+skinparam SequenceReferenceBackgroundColor white
+skinparam SequenceBoxBackgroundColor white
+skinparam SequenceBoxBorderColor black
+skinparam MaxMessageSize 240
+<style>
+sequenceDiagram {
+  participant {
+    Padding 10
+  }
+}
+</style>
+autonumber "<b>0."
+participant "Spring Scheduler\n(khi EC2 online)" as Scheduler
+participant "AnalyticsService" as Analytics
+participant "ResourceRepository" as Resources
+participant "BookingRepository" as Bookings
+participant "AlertRepository" as Alerts
+participant "NotificationService" as Notif
+database "Amazon RDS\nPostgreSQL" as DB
+actor "Manager /\nAdmin" as Recipients
+
+note over Scheduler, DB
+  Mỗi ngày đánh giá kỳ 7 ngày local đã hoàn tất gần nhất;
+  khi khởi động lại chỉ đánh giá kỳ hiện hành, không phát lại cảnh báo cũ.
+end note
+
+Scheduler -> Analytics : evaluateCurrentUtilization()
+Analytics -> Resources : findVisibleResourcesWithThreshold()
+Resources -> DB : Đọc resource + ngưỡng riêng hoặc mặc định 85%
+DB --> Analytics : Danh sách tài nguyên
+
+loop Với từng tài nguyên
+  Analytics -> Bookings : Tính tổng thời lượng CONFIRMED + COMPLETED\nđược cắt giao với kỳ [P_start, P_end)
+  Bookings -> DB : Truy vấn đặt chỗ giao với kỳ
+  DB --> Bookings : booked_minutes
+  Analytics -> Resources : Tính tổng thời lượng lịch hoạt động hiện hành trong kỳ
+  Resources -> DB : Đọc resource_schedules hiện tại
+  DB --> Analytics : available_minutes
+
+  alt available_minutes == 0
+    Analytics -> Analytics : utilization = N/A (không kích hoạt alert)
+  else available_minutes > 0
+    Analytics -> Analytics : actual_percent = booked / available * 100
+    alt Tài nguyên SUSPENDED hoặc DELETED
+      Analytics -> Alerts : Chuyển alert đang mở sang RESOLVED\n(lý do: resource unavailable)
+    else actual_percent > threshold
+      Analytics -> Alerts : Mở phiên alert mới nếu chưa active;\nnếu đã OPEN/ACKNOWLEDGED thì cập nhật số liệu
+      Alerts -> DB : Duy trì tối đa 1 alert active / (resource, type)\nnhờ chỉ mục V5 (chống spam)
+      alt Tài nguyên dùng chung (department_id IS NULL)
+        Analytics -> Notif : dispatchUtilizationAlert(alert, các Admin active)
+      else Tài nguyên thuộc phòng ban
+        Analytics -> Notif : dispatchUtilizationAlert(alert, các Manager active cùng phòng ban)
+      end
+      Notif --> Recipients : Thông báo cảnh báo vượt ngưỡng
+    else actual_percent <= threshold
+      Analytics -> Alerts : Chuyển alert OPEN/ACKNOWLEDGED sang RESOLVED
+    end
+  end
+end
+@enduml

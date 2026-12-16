@@ -1,0 +1,86 @@
+@startuml resource-status-state
+' ===== Alloca — Academic Black & White Style (self-contained for plantuml.com) =====
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam NoteFontSize 12
+skinparam PackageBackgroundColor white
+skinparam PackageBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor black
+skinparam FrameBackgroundColor white
+skinparam CloudBackgroundColor white
+skinparam NodeBackgroundColor white
+skinparam DatabaseBackgroundColor white
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor black
+skinparam ArtifactBackgroundColor white
+skinparam InterfaceBackgroundColor white
+skinparam ActorBackgroundColor white
+skinparam ActorBorderColor black
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseBorderColor black
+skinparam ClassBackgroundColor white
+skinparam ClassBorderColor black
+skinparam ClassHeaderBackgroundColor white
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam ParticipantBackgroundColor white
+skinparam ParticipantBorderColor black
+skinparam SequenceLifeLineBorderColor black
+skinparam SequenceGroupBackgroundColor white
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceDividerBackgroundColor white
+skinparam SequenceReferenceBackgroundColor white
+skinparam SequenceBoxBackgroundColor white
+skinparam SequenceBoxBorderColor black
+skinparam MaxMessageSize 240
+<style>
+sequenceDiagram {
+  participant {
+    Padding 10
+  }
+}
+</style>
+skinparam linetype ortho
+skinparam ranksep 75
+skinparam nodesep 50
+hide empty description
+
+state "Vòng đời Tài nguyên (Resource)" as Resource {
+  [*] --> AVAILABLE : Tạo mới
+  AVAILABLE --> SUSPENDED : Tạm ngưng
+  SUSPENDED --> AVAILABLE : Kích hoạt lại
+  SUSPENDED --> DELETED : Xóa mềm (khi hết\nbooking CONFIRMED)
+  DELETED --> [*]
+}
+
+note right of AVAILABLE
+  Nhận đặt chỗ mới trong giờ hoạt động.
+  Thuộc tính phòng ban / dùng chung không hạn chế
+  người đặt; chỉ chi phối báo cáo và cảnh báo.
+end note
+
+note right of SUSPENDED
+  Không nhận đặt chỗ mới.
+  Chỉ trạng thái này mới đủ điều kiện xóa mềm.
+end note
+
+note right of DELETED
+  Ẩn khỏi danh mục và sơ đồ mặt bằng;
+  giữ lại bản ghi để bảo toàn toàn vẹn lịch sử.
+end note
+@enduml

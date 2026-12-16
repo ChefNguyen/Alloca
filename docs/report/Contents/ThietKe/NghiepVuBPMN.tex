@@ -4,7 +4,7 @@
 \textbf{Phân định đóng góp:} Bộ 04 sơ đồ quy trình nghiệp vụ chuẩn BPMN 2.0 (\texttt{docs/diagrams/bpmn\_*.drawio} và \texttt{.svg}) được thiết kế và hoàn thiện bởi \textbf{Hồ Trọng Nghĩa (MSSV: 2252526)} nhằm chuẩn hóa ranh giới tương tác giữa Tác nhân người dùng, Hệ thống Alloca và Tầng lưu trữ dữ liệu trước khi kiểm chứng hiện thực toàn hệ thống.
 \end{ownerbox}
 
-Khác với sơ đồ tuần tự thuần kỹ thuật, mỗi sơ đồ BPMN 2.0 phân tách rõ các làn bơi (\textit{swimlanes}) theo vai trò nghiệp vụ, các cổng rẽ nhánh loại trừ (\textit{Exclusive Gateway} ký hiệu \texttt{X}), luồng thông điệp vượt làn, và các đối tượng dữ liệu (\textit{Data Object} / \textit{Data Store}). Vì các sơ đồ BPMN có chiều rộng lớn theo luồng thời gian từ trái sang phải, tài liệu trình bày trên khổ giấy ngang (\textit{landscape}) để bảo toàn độ rõ nét của mọi nhãn tiếng Việt.
+Khác với sơ đồ tuần tự thuần kỹ thuật, mỗi sơ đồ BPMN 2.0 phân tách rõ các làn bơi (\textit{swimlanes}) theo vai trò nghiệp vụ, các cổng rẽ nhánh loại trừ (\textit{Exclusive Gateway} ký hiệu \texttt{X}), luồng thông điệp vượt làn, và các đối tượng dữ liệu (\textit{Data Object} / \textit{Data Store}). Các sơ đồ được căn lề thống nhất theo khổ giấy dọc (\textit{portrait}) của báo cáo.
 
 \subsubsection{Quy trình 1: Đặt tài nguyên và Xử lý xung đột thời gian thực}
 Quy trình mô tả toàn bộ vòng đời xử lý một yêu cầu đặt chỗ từ lúc nhân viên/quản lý chọn tài nguyên, ngày và khung giờ trên giao diện cho đến khi giao dịch được cam kết an toàn trong PostgreSQL (Hình~\ref{fig:bpmn_dat_tai_nguyen}).
@@ -14,14 +14,12 @@ Quy trình mô tả toàn bộ vòng đời xử lý một yêu cầu đặt ch�
   \item \textbf{Làn 3 (Cơ sở dữ liệu PostgreSQL):} Tiếp nhận luồng lưu trữ dữ liệu \textit{Bản ghi Đặt chỗ \& Lịch sử Audit} một cách nguyên tử.
 \end{itemize}
 
-\begin{landscape}
-\begin{figure}[p]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.98\linewidth,height=0.82\textheight,keepaspectratio]{Images/diagrams/bpmn_dat_tai_nguyen.pdf}
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{Images/diagrams/bpmn_dat_tai_nguyen.pdf}
 \caption{Sơ đồ BPMN 2.0: Quy trình Đặt tài nguyên và Xử lý xung đột thời gian thực}
 \label{fig:bpmn_dat_tai_nguyen}
 \end{figure}
-\end{landscape}
 
 \subsubsection{Quy trình 2: Hủy đặt chỗ và Giải phóng lịch tài nguyên}
 Quy trình hủy đặt chỗ (Hình~\ref{fig:bpmn_huy_dat_cho}) thể hiện ràng buộc bất biến thời gian và cơ chế định tuyến thông báo khi hủy:
@@ -30,14 +28,12 @@ Quy trình hủy đặt chỗ (Hình~\ref{fig:bpmn_huy_dat_cho}) thể hiện r�
   \item \textbf{Giải phóng lịch và khử trùng thông báo:} Giao dịch chuyển trạng thái sang \texttt{CANCELLED}, ghi lý do hủy vào \textit{Audit Trail} (giúp khung giờ lập tức khả dụng trở lại cho người dùng khác), và gửi thông báo hủy tới chủ booking và người tạo ban đầu nếu khác nhau, loại trừ người tự tay bấm hủy.
 \end{itemize}
 
-\begin{landscape}
-\begin{figure}[p]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\linewidth,height=0.78\textheight,keepaspectratio]{Images/diagrams/bpmn_huy_dat_cho.pdf}
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{Images/diagrams/bpmn_huy_dat_cho.pdf}
 \caption{Sơ đồ BPMN 2.0: Quy trình Hủy đặt chỗ và Hoàn tác lịch tài nguyên}
 \label{fig:bpmn_huy_dat_cho}
 \end{figure}
-\end{landscape}
 
 \subsubsection{Quy trình 3: Quản lý tài nguyên, Sơ đồ mặt bằng và Phân quyền phòng ban}
 Hình~\ref{fig:bpmn_quan_ly_tai_nguyen} nối liền hai luồng công việc song song của Quản trị viên (\textit{Admin}) và Quản lý phòng ban (\textit{Manager}) thông qua tầng xử lý trung tâm và lưu trữ kép (PostgreSQL + Storage ảnh S3):
@@ -46,14 +42,12 @@ Hình~\ref{fig:bpmn_quan_ly_tai_nguyen} nối liền hai luồng công việc so
   \item \textbf{Nhánh khai thác của Manager:} Khi Manager truy cập Dashboard quản trị phân tích, tầng bảo mật tự động áp bộ lọc theo \texttt{department\_id} của Manager để truy xuất đúng danh mục tài nguyên thuộc quyền, tổng hợp thời lượng đặt và telemetry tương ứng.
 \end{itemize}
 
-\begin{landscape}
-\begin{figure}[p]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\linewidth,height=0.80\textheight,keepaspectratio]{Images/diagrams/bpmn_quan_ly_tai_nguyen.pdf}
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{Images/diagrams/bpmn_quan_ly_tai_nguyen.pdf}
 \caption{Sơ đồ BPMN 2.0: Quy trình Quản lý Tài nguyên và Phân quyền Phòng ban}
 \label{fig:bpmn_quan_ly_tai_nguyen}
 \end{figure}
-\end{landscape}
 
 \subsubsection{Quy trình 4: Đánh giá tỷ lệ sử dụng và Cảnh báo quá tải tự động}
 Quy trình tự động hóa đánh giá và cảnh báo quá tải (Hình~\ref{fig:bpmn_canh_bao_su_dung}) kết nối tác nhân thời gian (\textit{Timer Event 00:05 sáng hàng ngày hoặc sự kiện Startup Catch-up}) với bộ máy phân tích và người nhận theo phạm vi sở hữu:
@@ -62,11 +56,9 @@ Quy trình tự động hóa đánh giá và cảnh báo quá tải (Hình~\ref{
   \item \textbf{Vòng đời một phiên cảnh báo:} Nếu tỷ lệ vượt ngưỡng ($\text{rate} > \text{threshold}$) và chưa có cảnh báo active (\texttt{OPEN}/\texttt{ACKNOWLEDGED}), hệ thống tạo bản ghi \texttt{OPEN} mới và định tuyến thông báo tới Manager phòng ban sở hữu (hoặc toàn bộ Admin active nếu là tài nguyên Shared). Nếu đã có cảnh báo active thì chỉ cập nhật số liệu mới mà không phát thông báo trùng lặp. Ngược lại, khi tỷ lệ giảm về $\le \text{threshold}$, cảnh báo đang mở được tự động đóng thành \texttt{RESOLVED}.
 \end{itemize}
 
-\begin{landscape}
-\begin{figure}[p]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\linewidth,height=0.82\textheight,keepaspectratio]{Images/diagrams/bpmn_canh_bao_su_dung.pdf}
+\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{Images/diagrams/bpmn_canh_bao_su_dung.pdf}
 \caption{Sơ đồ BPMN 2.0: Quy trình Đánh giá và Cảnh báo sử dụng quá tải tự động}
 \label{fig:bpmn_canh_bao_su_dung}
 \end{figure}
-\end{landscape}

@@ -1,0 +1,293 @@
+@startuml class-diagram
+' ===== Alloca — Academic Black & White Style (self-contained for plantuml.com) =====
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam NoteFontSize 12
+skinparam PackageBackgroundColor white
+skinparam PackageBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor black
+skinparam FrameBackgroundColor white
+skinparam CloudBackgroundColor white
+skinparam NodeBackgroundColor white
+skinparam DatabaseBackgroundColor white
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor black
+skinparam ArtifactBackgroundColor white
+skinparam InterfaceBackgroundColor white
+skinparam ActorBackgroundColor white
+skinparam ActorBorderColor black
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseBorderColor black
+skinparam ClassBackgroundColor white
+skinparam ClassBorderColor black
+skinparam ClassHeaderBackgroundColor white
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam ParticipantBackgroundColor white
+skinparam ParticipantBorderColor black
+skinparam SequenceLifeLineBorderColor black
+skinparam SequenceGroupBackgroundColor white
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceDividerBackgroundColor white
+skinparam SequenceReferenceBackgroundColor white
+skinparam SequenceBoxBackgroundColor white
+skinparam SequenceBoxBorderColor black
+skinparam MaxMessageSize 240
+<style>
+sequenceDiagram {
+  participant {
+    Padding 10
+  }
+}
+</style>
+set separator none
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 55
+skinparam ranksep 65
+hide empty methods
+
+package "auth.domain" {
+  class Department {
+    - id : UUID
+    - name : String
+    - createdAt : Instant
+  }
+
+  class User {
+    - id : UUID
+    - username : String
+    - email : String
+    - passwordHash : String
+    - fullName : String
+    - role : Role
+    - isActive : boolean
+    - credentialsVersion : int
+    - createdAt : Instant
+    - updatedAt : Instant
+    --
+    + incrementCredentialsVersion() : void
+    + deactivate() : void
+    + activate() : void
+  }
+
+  class ActivityLog {
+    - id : UUID
+    - userId : UUID
+    - action : String
+    - entityType : String
+    - entityId : UUID
+    - ipAddress : String
+    - createdAt : Instant
+  }
+}
+
+package "resource.domain" {
+  class Zone {
+    - id : UUID
+    - name : String
+    - floor : String
+    - building : String
+    - floorMapUrl : String
+    - floorMapWidth : Integer
+    - floorMapHeight : Integer
+    - deletedAt : Instant
+    --
+    + rename(name, floor, building) : void
+    + isDeleted() : boolean
+    + markDeleted(now : Instant) : void
+    + updateFloorMap(url, w, h) : void
+  }
+
+  class Resource {
+    - id : UUID
+    - name : String
+    - type : ResourceType
+    - capacity : int
+    - status : ResourceStatus
+    - utilizationThreshold : BigDecimal
+    - mapX, mapY, mapWidth, mapHeight : Integer
+    - deletedAt : Instant
+    --
+    + isDeleted() : boolean
+    + hasMapPosition() : boolean
+    + placeOnMap(x, y, w, h) : void
+    + changeStatus(next : ResourceStatus) : void
+    + markDeleted(now : Instant) : void
+  }
+
+  class ResourceSchedule {
+    - id : UUID
+    - resourceId : UUID
+    - dayOfWeek : short
+    - startTime : LocalTime
+    - endTime : LocalTime
+  }
+
+  class OperatingSchedule <<value object>> {
+    - windows : List<ScheduleWindow>
+    - zone : ZoneId
+    --
+    + allows(start : Instant, end : Instant) : boolean
+    + mergedWindows(day : DayOfWeek) : List<ScheduleWindow>
+  }
+}
+
+package "booking.domain" {
+  class Booking {
+    - id : UUID
+    - startTime : Instant
+    - endTime : Instant
+    - status : BookingStatus
+    - purpose : String
+    - cancelReason : String
+    - reminderSentAt : Instant
+    - createdAt : Instant
+    --
+    + cancel(actor : User, reason : String, now : Instant) : boolean
+    + toTimeSlot() : TimeSlot
+  }
+
+  class BookingStatusHistory {
+    - id : UUID
+    - oldStatus : BookingStatus
+    - newStatus : BookingStatus
+    - reason : String
+    - changedAt : Instant
+  }
+
+  class TimeSlot <<record>> {
+    + startTime : Instant
+    + endTime : Instant
+    --
+    + overlaps(other : TimeSlot) : boolean
+  }
+
+  class BookingTimeRules <<utility>> {
+    + {static} isOnGrid(slot : TimeSlot, zone : ZoneId) : boolean
+    + {static} isBoundary(time : Instant, zone : ZoneId) : boolean
+    + {static} hasValidDuration(slot : TimeSlot) : boolean
+  }
+}
+
+package "analytics.domain" {
+  class Alert {
+    - id : UUID
+    - alertType : String
+    - periodStartLocal : LocalDate
+    - periodEndLocal : LocalDate
+    - dedupKey : String
+    - thresholdPercent : BigDecimal
+    - actualPercent : BigDecimal
+    - bookedMinutes : int
+    - availableMinutes : int
+    - status : AlertStatus
+    - triggeredAt : Instant
+    - resolvedAt : Instant
+    --
+    + updateMetrics(...) : void
+    + acknowledge(user : User) : void
+    + resolve(reason : String, now : Instant) : void
+    + isActive() : boolean
+  }
+}
+
+package "notification.domain" {
+  class Notification {
+    - id : UUID
+    - userId : UUID
+    - bookingId : UUID
+    - alertId : UUID
+    - eventType : NotificationType
+    - dedupKey : String
+    - title : String
+    - message : String
+    - read : boolean
+    - readAt : Instant
+    - createdAt : Instant
+  }
+}
+
+package "Domain Enumerations" {
+  enum Role {
+    EMPLOYEE
+    MANAGER
+    ADMIN
+  }
+  enum ResourceType {
+    ROOM
+    EQUIPMENT
+    DESK
+  }
+  enum ResourceStatus {
+    AVAILABLE
+    SUSPENDED
+    DELETED
+  }
+  enum BookingStatus {
+    CONFIRMED
+    CANCELLED
+    COMPLETED
+  }
+  enum AlertStatus {
+    OPEN
+    ACKNOWLEDGED
+    RESOLVED
+  }
+  enum NotificationType {
+    BOOKING_CONFIRMED
+    BOOKING_REMINDER
+    BOOKING_CANCELLED
+    UTILIZATION_ALERT
+  }
+}
+
+' ===== Clean Orthogonal Associations =====
+Department "0..1" <-- "0..*" User
+Department "0..1" <-- "0..*" Resource
+User "0..1" <-- "0..*" ActivityLog
+
+Zone "1" <-- "0..*" Resource
+Resource "1" *-- "0..*" ResourceSchedule
+OperatingSchedule ..> ResourceSchedule
+
+Booking "0..*" --> "1" Resource
+Booking "0..*" --> "1" User
+Booking "1" *-- "1..*" BookingStatusHistory
+Booking ..> TimeSlot
+BookingTimeRules ..> TimeSlot
+BookingStatusHistory "0..*" --> "0..1" User
+
+Alert "0..*" --> "1" Resource
+Alert "0..*" --> "0..1" User
+
+Notification "0..*" --> "1" User
+Notification "0..*" --> "0..1" Booking
+Notification "0..*" --> "0..1" Alert
+
+' ===== Keep Enumerations neatly in a bottom row =====
+BookingStatusHistory -[hidden]down- Role
+Alert -[hidden]down- AlertStatus
+Notification -[hidden]down- NotificationType
+Role -[hidden]right- ResourceType
+ResourceType -[hidden]right- ResourceStatus
+ResourceStatus -[hidden]right- BookingStatus
+BookingStatus -[hidden]right- AlertStatus
+AlertStatus -[hidden]right- NotificationType
+@enduml

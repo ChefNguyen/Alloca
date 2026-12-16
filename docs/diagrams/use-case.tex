@@ -1,0 +1,175 @@
+\documentclass[border=10pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage{mathptmx}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, positioning, calc, arrows.meta}
+
+% ===== UML 2.x Use Case Diagram Styles =====
+\tikzset{
+  uc/.style={
+    ellipse, draw=black, fill=white, line width=0.75pt,
+    minimum width=4.6cm, minimum height=1.08cm,
+    font=\footnotesize, align=center, inner sep=2pt
+  },
+  uc right/.style={
+    ellipse, draw=black, fill=white, line width=0.75pt,
+    minimum width=4.4cm, minimum height=1.08cm,
+    font=\footnotesize, align=center, inner sep=2pt
+  },
+  assoc/.style={
+    draw=black, line width=0.65pt
+  },
+  inc/.style={
+    draw=black, dashed, line width=0.65pt,
+    -{Straight Barb[length=5.5pt, width=4.5pt]}
+  },
+  gen/.style={
+    draw=black, line width=0.75pt,
+    -{Triangle[open, fill=white, length=7.5pt, width=6.5pt]}
+  },
+  stereo/.style={
+    font=\scriptsize, fill=white, inner sep=1.5pt
+  },
+  scope label/.style={
+    font=\scriptsize\bfseries\itshape, anchor=north east, text=black
+  }
+}
+
+% Reusable crisp UML stick-figure actor macro: \umlactor{name}{x}{y}{label}
+\newcommand{\umlactor}[4]{%
+  \begin{scope}[shift={(#2,#3)}]
+    \draw[black, line width=0.75pt, fill=white] (0, 0.56) circle (0.20); % head
+    \draw[black, line width=0.75pt] (0, 0.36) -- (0, -0.22);              % body
+    \draw[black, line width=0.75pt] (-0.34, 0.16) -- (0.34, 0.16);        % arms
+    \draw[black, line width=0.75pt] (0, -0.22) -- (-0.28, -0.68);         % left leg
+    \draw[black, line width=0.75pt] (0, -0.22) -- (0.28, -0.68);          % right leg
+    \node[font=\footnotesize\bfseries, align=center, anchor=north] at (0, -0.74) {#4};
+    % Clean anchor coordinates
+    \coordinate (#1-top)   at (0, 0.82);
+    \coordinate (#1-bot)   at (0, -1.55);
+    \coordinate (#1-right) at (0.42, 0.08);
+  \end{scope}%
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+
+% =====================================================================
+% 1. SINGLE UML 2.x SYSTEM BOUNDARY FRAME ("Hệ thống Alloca")
+% =====================================================================
+\draw[black, line width=0.85pt, fill=white] (3.4, 0.2) rectangle (16.8, 22.8);
+% Authentic UML 2.x notched pentagon frame header (top-left)
+\draw[black, line width=0.85pt, fill=white]
+  (3.4, 22.8) -- (8.8, 22.8) -- (8.8, 22.30) -- (8.45, 22.02) -- (3.4, 22.02) -- cycle;
+\node[font=\small\bfseries, anchor=west] at (3.65, 22.41) {Hệ thống Alloca};
+
+% Subtle horizontal scope dividers INSIDE the single system boundary (labels on right -> zero overlap!)
+\draw[black, dotted, line width=0.55pt] (3.65, 14.35) -- (16.55, 14.35);
+\draw[black, dotted, line width=0.55pt] (3.65, 8.95)  -- (16.55, 8.95);
+
+\node[scope label] at (16.55, 22.58) {Phạm vi Cá nhân};
+\node[scope label] at (16.55, 14.22) {Phạm vi Phòng ban (Owner Department)};
+\node[scope label] at (16.55, 8.82)  {Phạm vi Quản trị toàn hệ thống};
+
+% =====================================================================
+% 2. ACTORS (1 vertical column on left, hollow-triangle vertical inheritance)
+% =====================================================================
+\umlactor{Emp}{1.2}{18.4}{Nhân viên\\(EMPLOYEE)}
+\umlactor{Mgr}{1.2}{11.7}{Quản lý\\(MANAGER)}
+\umlactor{Adm}{1.2}{4.6}{Quản trị viên\\(ADMIN)}
+
+% Vertical Actor Generalization (ADMIN -> MANAGER -> EMPLOYEE, hollow triangles, NO labels)
+\draw[gen] (Mgr-top) -- (Emp-bot);
+\draw[gen] (Adm-top) -- (Mgr-bot);
+
+% =====================================================================
+% 3. USE CASE OVALS — COLUMN 1 (Directly connected to Actors via single straight lines)
+% =====================================================================
+% --- Personal Scope (y = 15.1 .. 21.3) ---
+\node[uc] (uc_login)   at (7.6, 21.15) {Đăng nhập hệ thống};
+\node[uc] (uc_pwd)     at (7.6, 19.90) {Đổi mật khẩu};
+\node[uc] (uc_viewres) at (7.6, 18.65) {Xem tài nguyên và lịch trống};
+\node[uc] (uc_book)    at (7.6, 17.40) {Tạo đặt chỗ cá nhân};
+\node[uc] (uc_mapbook) at (7.6, 16.15) {Đặt chỗ qua sơ đồ mặt bằng 2D};
+\node[uc] (uc_cancel)  at (7.6, 14.95) {Hủy đặt chỗ cá nhân};
+
+% --- Personal Secondary (Column 2, clean <<include>> targets & companion goals) ---
+\node[uc right] (uc_check)   at (14.1, 18.75) {Kiểm tra lịch trống\\và quy tắc thời gian};
+\node[uc right] (uc_history) at (14.1, 15.35) {Xem lịch sử đặt chỗ\\và thông báo cá nhân};
+
+% --- Department Scope (y = 9.7 .. 13.5) ---
+\node[uc] (uc_dbook)   at (7.6, 13.45) {Tạo đặt chỗ hộ cùng phòng ban};
+\node[uc] (uc_dlist)   at (7.6, 12.20) {Xem danh sách đặt chỗ phòng ban};
+\node[uc] (uc_dcancel) at (7.6, 10.95) {Hủy đặt chỗ cùng phòng ban};
+\node[uc] (uc_dreport) at (7.6, 9.70)  {Xem báo cáo sử dụng phòng ban};
+
+\node[uc right] (uc_dalert) at (14.1, 10.95) {Xác nhận cảnh báo\\tài nguyên phòng ban};
+
+% --- Admin System-Wide Scope (y = 1.0 .. 8.0) ---
+\node[uc] (uc_users)   at (7.6, 7.95) {Quản lý tài khoản và phân quyền};
+\node[uc] (uc_depts)   at (7.6, 6.75) {Quản lý danh mục phòng ban};
+\node[uc] (uc_res)     at (7.6, 5.55) {Quản lý tài nguyên và khu vực};
+\node[uc] (uc_sched)   at (7.6, 4.35) {Cấu hình lịch hoạt động tài nguyên};
+\node[uc] (uc_fmap)    at (7.6, 3.15) {Cấu hình sơ đồ mặt bằng và marker};
+\node[uc] (uc_set)     at (7.6, 1.95) {Cấu hình ngưỡng cảnh báo và nhắc lịch};
+\node[uc] (uc_sreport) at (7.6, 0.80) {Xem báo cáo sử dụng toàn hệ thống};
+
+\node[uc right] (uc_salert) at (14.1, 3.15) {Xác nhận cảnh báo\\tài nguyên dùng chung};
+
+% =====================================================================
+% 4. STRAIGHT DIRECT ASSOCIATIONS (Actor -- Oval, NO arrowheads, NO bends, ZERO overlap!)
+% =====================================================================
+\draw[assoc] (Emp-right) -- (uc_login.west);
+\draw[assoc] (Emp-right) -- (uc_pwd.west);
+\draw[assoc] (Emp-right) -- (uc_viewres.west);
+\draw[assoc] (Emp-right) -- (uc_book.west);
+\draw[assoc] (Emp-right) -- (uc_mapbook.west);
+\draw[assoc] (Emp-right) -- (uc_cancel.west);
+
+\draw[assoc] (Mgr-right) -- (uc_dbook.west);
+\draw[assoc] (Mgr-right) -- (uc_dlist.west);
+\draw[assoc] (Mgr-right) -- (uc_dcancel.west);
+\draw[assoc] (Mgr-right) -- (uc_dreport.west);
+
+\draw[assoc] (Adm-right) -- (uc_users.west);
+\draw[assoc] (Adm-right) -- (uc_depts.west);
+\draw[assoc] (Adm-right) -- (uc_res.west);
+\draw[assoc] (Adm-right) -- (uc_sched.west);
+\draw[assoc] (Adm-right) -- (uc_fmap.west);
+\draw[assoc] (Adm-right) -- (uc_set.west);
+\draw[assoc] (Adm-right) -- (uc_sreport.west);
+
+% =====================================================================
+% 5. UML 2.x <<include>> & <<extend>> RELATIONSHIPS (strictly in open right corridor!)
+% =====================================================================
+% Tạo đặt chỗ cá nhân ..> Kiểm tra lịch trống & quy tắc thời gian (<<include>>)
+\draw[inc] (uc_book.east) -- (uc_check.south west)
+  node[stereo, pos=0.55, sloped, above] {<<include>>};
+
+% Xem tài nguyên và lịch trống ..> Kiểm tra lịch trống & quy tắc thời gian (<<include>>)
+\draw[inc] (uc_viewres.east) -- (uc_check.west)
+  node[stereo, midway, above] {<<include>>};
+
+% Đặt chỗ qua sơ đồ 2D ..> Tạo đặt chỗ cá nhân (<<include>>)
+\draw[inc] ($(uc_mapbook.north)+(0.5, 0)$) -- ($(uc_book.south)+(0.5, 0)$)
+  node[stereo, midway, right] {<<include>>};
+
+% Xem lịch sử & thông báo cá nhân ..> Tạo đặt chỗ cá nhân (<<extend>>, cleanly spaced below)
+\draw[inc] (uc_history.west) -- (uc_cancel.east)
+  node[stereo, midway, above] {<<extend>>};
+
+% Tạo đặt chỗ hộ cùng phòng ban ..> Tạo đặt chỗ cá nhân (<<extend>>, clean corridor at x=10.75)
+\draw[inc] (uc_dbook.east) -- (10.75, 13.45) -- (10.75, 17.40) -- (uc_book.east)
+  node[stereo, pos=0.62, right] {<<extend>>};
+
+% Xác nhận cảnh báo phòng ban ..> Xem báo cáo sử dụng phòng ban (<<extend>>)
+\draw[inc] (uc_dalert.south west) -- (uc_dreport.east)
+  node[stereo, midway, sloped, below] {<<extend>>};
+
+% Xác nhận cảnh báo tài nguyên dùng chung ..> Xem báo cáo toàn hệ thống (<<extend>>)
+\draw[inc] (uc_salert.south west) -- (uc_sreport.east)
+  node[stereo, midway, sloped, below] {<<extend>>};
+
+\end{tikzpicture}
+\end{document}

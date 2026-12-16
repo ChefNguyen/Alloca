@@ -1,0 +1,114 @@
+@startuml booking-activity
+' ===== Alloca — Academic Black & White Style (self-contained for plantuml.com) =====
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 13
+skinparam roundCorner 0
+skinparam ArrowColor black
+skinparam ArrowThickness 1
+skinparam ArrowFontSize 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam NoteFontSize 12
+skinparam PackageBackgroundColor white
+skinparam PackageBorderColor black
+skinparam RectangleBackgroundColor white
+skinparam RectangleBorderColor black
+skinparam FrameBackgroundColor white
+skinparam CloudBackgroundColor white
+skinparam NodeBackgroundColor white
+skinparam DatabaseBackgroundColor white
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor black
+skinparam ArtifactBackgroundColor white
+skinparam InterfaceBackgroundColor white
+skinparam ActorBackgroundColor white
+skinparam ActorBorderColor black
+skinparam UsecaseBackgroundColor white
+skinparam UsecaseBorderColor black
+skinparam ClassBackgroundColor white
+skinparam ClassBorderColor black
+skinparam ClassHeaderBackgroundColor white
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor black
+skinparam PartitionBackgroundColor white
+skinparam ParticipantBackgroundColor white
+skinparam ParticipantBorderColor black
+skinparam SequenceLifeLineBorderColor black
+skinparam SequenceGroupBackgroundColor white
+skinparam SequenceGroupBodyBackgroundColor white
+skinparam SequenceDividerBackgroundColor white
+skinparam SequenceReferenceBackgroundColor white
+skinparam SequenceBoxBackgroundColor white
+skinparam SequenceBoxBorderColor black
+skinparam MaxMessageSize 240
+<style>
+sequenceDiagram {
+  participant {
+    Padding 10
+  }
+}
+</style>
+start
+:Người dùng gửi yêu cầu đặt chỗ\n""POST /api/v1/bookings""\n(resourceId, startTime, endTime, purpose, userId?);
+
+if (Access token hợp lệ và\ntài khoản còn active?) then (Không)
+  :Trả về **401 Unauthorized**;
+  stop
+else (Có)
+endif
+
+if (Hợp lệ về thời gian?\n- Không ở quá khứ, cùng ngày local\n- Bước lưới 30 phút, dài 30 phút đến 8 giờ\n- Không đặt trước quá 30 ngày) then (Không)
+  :Trả về **400 Invalid Booking Window**;
+  stop
+else (Có)
+endif
+
+if (Người gọi có quyền đặt cho owner?\n- Employee: chỉ chính mình\n- Manager: owner cùng phòng ban\n- Admin: toàn hệ thống) then (Không)
+  :Trả về **403 Forbidden**;
+  stop
+else (Có)
+endif
+
+:Bắt đầu giao dịch PostgreSQL\n(READ COMMITTED);
+:Khóa dòng tài nguyên\n""SELECT ... FROM resources FOR UPDATE"";
+
+if (Tài nguyên tồn tại và\nkhác DELETED?) then (Không)
+  :Rollback giao dịch;
+  :Trả về **404 Not Found**;
+  stop
+else (Có)
+endif
+
+if (Trạng thái tài nguyên\nlà AVAILABLE?) then (Không)
+  :Rollback giao dịch;
+  :Trả về **409 Resource Unavailable**;
+  stop
+else (Có)
+endif
+
+if (Toàn bộ [startTime, endTime)\nnằm trong giờ hoạt động?) then (Không)
+  :Rollback giao dịch;
+  :Trả về **400 Outside Operating Schedule**;
+  stop
+else (Có)
+endif
+
+if (Trùng booking CONFIRMED khác?\n""start < existing.end AND end > existing.start"") then (Có)
+  :Rollback giao dịch;
+  :Trả về **409 Booking Conflict**;
+  stop
+else (Không)
+endif
+
+:Chèn bản ghi booking (CONFIRMED),\nbooking_status_history và\nnotification / notification_outbox cho owner;
+:Commit giao dịch và giải phóng khóa;
+:Trả về **201 Created**;
+stop
+@enduml
