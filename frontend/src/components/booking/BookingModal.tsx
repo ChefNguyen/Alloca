@@ -3,7 +3,7 @@ import type { Resource, Booking } from '@/types/api';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/lib/api';
 import { availableEnds, businessDate, businessTime, dateAfter } from '@/lib/bookingTime';
-import { createBooking, getAvailability, searchBookingOwners, searchBookingResources } from '@/services/bookingApi';
+import { createBooking, generateIdempotencyKey, getAvailability, searchBookingOwners, searchBookingResources } from '@/services/bookingApi';
 import type { Availability, BookingOwner } from '@/services/bookingApi';
 
 interface BookingModalProps {
@@ -60,6 +60,7 @@ const BookingForm: React.FC<BookingModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const key = `${resourceId}/${date}/${refresh}`;
 
   useEffect(() => {
@@ -111,14 +112,32 @@ const BookingForm: React.FC<BookingModalProps> = ({
     event.preventDefault();
     if (submittingRef.current || !ready) return;
     submittingRef.current = true; setSubmitting(true); setError(null);
+    const payload = {
+      resourceId,
+      ...(canDelegate && ownerId ? { userId: ownerId } : {}),
+      startTime: start,
+      endTime: end,
+      ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
+    };
+    const signature = JSON.stringify(payload);
+    if (idempotencyRef.current?.signature !== signature) {
+      idempotencyRef.current = { signature, key: generateIdempotencyKey() };
+    }
+    const idempotencyKey = idempotencyRef.current.key;
     try {
-      const booking = await createBooking({ resourceId, ...(canDelegate && ownerId ? { userId: ownerId } : {}),
-        startTime: start, endTime: end, ...(purpose.trim() ? { purpose: purpose.trim() } : {}) });
+      const booking = await createBooking(payload, idempotencyKey);
+      idempotencyRef.current = null;
       onBookingSuccess(booking); onClose();
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 409
-        ? 'This time was just booked by someone else. Availability has been refreshed; choose another slot.' : message(e));
-      setStart(''); setEnd(''); setRefresh(value => value + 1);
+      const retryable = !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
+      if (retryable) {
+        setError(message(e));
+      } else {
+        idempotencyRef.current = null;
+        setError(e instanceof ApiError && e.status === 409
+          ? 'This time was just booked by someone else. Availability has been refreshed; choose another slot.' : message(e));
+        setStart(''); setEnd(''); setRefresh(value => value + 1);
+      }
     } finally { submittingRef.current = false; setSubmitting(false); }
   };
 

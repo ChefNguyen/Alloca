@@ -31,6 +31,7 @@ vi.mock('../src/services/bookingApi', () => ({
   searchBookingOwners: vi.fn(),
   getAvailability: vi.fn(),
   createBooking: vi.fn(),
+  generateIdempotencyKey: vi.fn(() => 'dash-idem-1'),
 }));
 
 vi.mock('../src/services/analyticsApi', () => ({
@@ -82,6 +83,7 @@ const mockBooking1 = {
 beforeEach(() => {
   vi.resetAllMocks();
   state.role = 'EMPLOYEE';
+  vi.mocked(bookingApi.generateIdempotencyKey).mockReturnValue('dash-idem-1');
   vi.mocked(resourceApi.listResources).mockResolvedValue({
     items: [mockResource1, mockResource2],
     page: { number: 0, size: 100, totalElements: 2, totalPages: 1, first: true, last: true },
@@ -218,7 +220,7 @@ describe('Dashboard component with live API integration', () => {
     await waitFor(() => expect((screen.getByLabelText('End time') as HTMLSelectElement).value).toBe(endTime));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
     await waitFor(() => expect(bookingApi.listBookings).toHaveBeenCalledTimes(2));
-    expect(bookingApi.createBooking).toHaveBeenCalledWith({ resourceId: 'res-1', startTime, endTime });
+    expect(bookingApi.createBooking).toHaveBeenCalledWith({ resourceId: 'res-1', startTime, endTime }, 'dash-idem-1');
   });
 
   it('requests analytics using local dates accepted by the backend', async () => {

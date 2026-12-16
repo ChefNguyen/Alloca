@@ -74,9 +74,12 @@ stateDiagram-v2
 
 ---
 
-## 3. Kiểm soát tương tranh & Cơ chế khóa (Concurrency Control)
+## 3. Kiểm soát tương tranh, Khóa & HTTP `Idempotency-Key`
 
-Để tránh tình trạng đặt trùng phòng (double-booking) khi có nhiều request đồng thời, hệ thống sử dụng **Pessimistic Locking (`SELECT ... FOR UPDATE`)** trên dòng `Resource`:
+Hệ thống kết hợp **2 cơ chế bổ trợ nhau** cho hai bài toán khác nhau:
+
+1. **Chống tranh chấp giữa nhiều user / thao tác khác nhau (Cross-User & Cross-Operation Concurrency)**: sử dụng **Pessimistic Locking (`SELECT ... FOR UPDATE`)** trên dòng `Resource` kết hợp kiểm tra trùng giờ (`hasConfirmedConflict`) để ngăn double-booking và đảm bảo tính nhất quán với các thao tác suspend/delete/đổi lịch resource.
+2. **Chống lặp khi cùng một client gửi lại (Same-Request Retry Idempotency)**: hỗ trợ header tùy chọn `Idempotency-Key` cho `POST /api/v1/bookings` và `POST /api/v1/bookings/{id}/cancel`, thực thi trong **1 transaction `READ_COMMITTED` duy nhất** bằng `INSERT ... ON CONFLICT DO NOTHING` trên bảng `idempotency_keys` (TTL 24h, replay snapshot byte-for-byte kèm `Idempotency-Replayed: true`, trả `422 IDEMPOTENCY_KEY_REUSED` khi lệch payload). Chi tiết đặc tả tại [`booking-idempotency.md`](booking-idempotency.md).
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"background":"#F8FAFC","actorBkg":"#EFF6FF","actorBorder":"#2563EB","actorTextColor":"#0F172A","actorLineColor":"#94A3B8","signalColor":"#64748B","signalTextColor":"#0F172A","labelBoxBkgColor":"#FAFAFA","labelBoxBorderColor":"#94A3B8","labelTextColor":"#0F172A","loopTextColor":"#475569","noteBkgColor":"#FAFAFA","noteBorderColor":"#CBD5E1","noteTextColor":"#475569","sequenceNumberColor":"#64748B"}}}%%
@@ -177,10 +180,10 @@ flowchart TD
 
 ## 5. API Endpoints liên quan
 
-- `POST /api/v1/bookings` — Tạo booking mới.
+- `POST /api/v1/bookings` — Tạo booking mới (hỗ trợ header tùy chọn `Idempotency-Key`; replay trả `201` + `Location` + `Idempotency-Replayed: true`; lệch payload trả `422 IDEMPOTENCY_KEY_REUSED`).
 - `GET /api/v1/bookings` — Lấy danh sách booking theo phân quyền (Employee: của mình; Manager: của department; Admin: all).
 - `GET /api/v1/bookings/{id}` — Lấy chi tiết booking.
-- `POST /api/v1/bookings/{id}/cancel` — Hủy booking (`CONFIRMED` và `now < start_time`), body tùy chọn `{ "reason": "..." }` (tối đa 500 ký tự), thành công trả `204`. Hủy lại hoặc đã đến giờ bắt đầu trả `409 BOOKING_CANNOT_BE_CANCELLED`.
+- `POST /api/v1/bookings/{id}/cancel` — Hủy booking (`CONFIRMED` và `now < start_time`), body tùy chọn `{ "reason": "..." }` (tối đa 500 ký tự), thành công trả `204`. Hỗ trợ header tùy chọn `Idempotency-Key` (retry cùng key + cùng reason replay `204` + `Idempotency-Replayed: true`; không dùng key hoặc dùng key mới trên booking đã `CANCELLED`/`COMPLETED` trả `409 BOOKING_CANNOT_BE_CANCELLED`).
 - `GET /api/v1/resources/{resourceId}/availability` — Kiểm tra các khoảng thời gian trống theo ngày.
 
 ---

@@ -44,3 +44,12 @@ sequenceDiagram
     API-->>UserB: 409 Conflict
 
     Note over UserA,DB: Chỉ một yêu cầu thành công; booking không bị trùng được lưu
+
+    rect rgb(240, 249, 255)
+        Note over UserA,DB: Retry cùng client với cùng Idempotency-Key (trong 24h)
+        UserA->>API: POST /api/v1/bookings (Idempotency-Key: K1, cùng payload)
+        API->>DB: BEGIN (READ COMMITTED) -> DELETE expired -> INSERT idempotency_keys ON CONFLICT DO NOTHING (0 rows)
+        API->>DB: SELECT snapshot theo (actor, operation, K1) -> kiểm tra SHA-256 request_hash
+        DB-->>API: Khớp hash -> trả snapshot (201, Location, body gốc)
+        API-->>UserA: 201 Created + Idempotency-Replayed: true (không gọi BookingService)
+    end

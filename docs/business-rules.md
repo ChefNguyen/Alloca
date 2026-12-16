@@ -8,6 +8,7 @@ Phiên bản 1.1 — 2026-10-11. Tài liệu nguồn cho SRS, API, sơ đồ và
 - Nghiệp vụ: tài liệu này và `SRS.md`; HTTP contract: `api/openapi.yaml`; kiểm thử: `test-plan.md`.
 - Các đặc tả module hóa chi tiết (kèm sơ đồ Mermaid & test checklist) tại `specs/`:
   - Booking & Time: [`specs/booking-and-time.md`](specs/booking-and-time.md)
+  - Booking Idempotency: [`specs/booking-idempotency.md`](specs/booking-idempotency.md)
   - Resources & Schedules: [`specs/resources-and-schedules.md`](specs/resources-and-schedules.md)
   - RBAC & Security: [`specs/rbac-and-security.md`](specs/rbac-and-security.md)
   - Notifications & Jobs: [`specs/notifications-and-jobs.md`](specs/notifications-and-jobs.md)
@@ -33,6 +34,7 @@ Phiên bản 1.1 — 2026-10-11. Tài liệu nguồn cho SRS, API, sơ đồ và
 - Schedule có thể dùng phút bất kỳ; booking vẫn phải theo lưới 30 phút và nằm trong hợp các window liên tục.
 - Availability và map ngày chỉ xét slot còn đặt được: bỏ thời gian đã qua; ngày ngoài horizon không có slot hợp lệ. Booking chính thức luôn kiểm tra lại, không bảo đảm giữ slot từ lúc xem.
 - Không hỗ trợ sửa thời gian/resource của booking đã tạo trong Phase 1; hủy và tạo booking mới theo cùng quy tắc.
+- Tạo và hủy booking hỗ trợ header tùy chọn `Idempotency-Key` (phạm vi `(actor_id, operation, key)`, TTL 24h, chạy chung 1 transaction `READ_COMMITTED` với khóa resource và overlap check): retry cùng payload replay nguyên snapshot `201`/`204` kèm `Idempotency-Replayed: true`, lệch payload trả `422 IDEMPOTENCY_KEY_REUSED`, lỗi `4xx`/`5xx` rollback hoàn toàn (xem [`specs/booking-idempotency.md`](specs/booking-idempotency.md)).
 
 ## 3. Quyền và resource
 

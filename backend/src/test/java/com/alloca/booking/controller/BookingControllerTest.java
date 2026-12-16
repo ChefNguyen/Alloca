@@ -24,6 +24,9 @@ import com.alloca.booking.service.BookingService;
 import com.alloca.common.exception.ApiException;
 import com.alloca.common.exception.ErrorCode;
 import com.alloca.config.SecurityConfig;
+import com.alloca.idempotency.dto.IdempotentResult;
+import com.alloca.idempotency.service.IdempotencyHasher;
+import com.alloca.idempotency.service.IdempotencyService;
 import com.alloca.resource.domain.ResourceStatus;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -48,6 +51,9 @@ class BookingControllerTest {
 
     @MockitoBean
     private BookingService bookingService;
+
+    @MockitoBean
+    private IdempotencyService idempotencyService;
 
     @MockitoBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -232,6 +238,121 @@ class BookingControllerTest {
                         .with(employee()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("BOOKING_TIME_CONFLICT"));
+    }
+
+    @Test
+    @DisplayName("POST /bookings with fresh Idempotency-Key returns 201 without Idempotency-Replayed header")
+    void createBookingWithIdempotencyKeyFreshReturns201() throws Exception {
+        UUID bookingId = UUID.randomUUID();
+        UUID resourceId = UUID.randomUUID();
+        BookingResponse response = new BookingResponse(
+                bookingId, null, null, null, null,
+                Instant.parse("2026-11-02T02:00:00Z"), Instant.parse("2026-11-02T03:30:00Z"),
+                BookingStatus.CONFIRMED, "Standup", null, null, null, Instant.now());
+
+        when(idempotencyService.execute(any(), eq(IdempotencyHasher.OP_CREATE_BOOKING), eq("key-123"), any(), eq(BookingResponse.class), any()))
+                .thenReturn(new IdempotentResult<>(201, "/api/v1/bookings/" + bookingId, response, false));
+
+        String json = """
+            {
+                "resourceId": "%s",
+                "startTime": "2026-11-02T02:00:00Z",
+                "endTime": "2026-11-02T03:30:00Z",
+                "purpose": "Standup"
+            }
+            """.formatted(resourceId);
+
+        mvc.perform(post("/api/v1/bookings")
+                        .header(IdempotencyService.HEADER_NAME, "key-123")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .with(employee()))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/v1/bookings/" + bookingId))
+                .andExpect(header().doesNotExist(IdempotencyService.REPLAYED_HEADER_NAME))
+                .andExpect(jsonPath("$.id").value(bookingId.toString()));
+    }
+
+    @Test
+    @DisplayName("POST /bookings with replayed Idempotency-Key returns 201 and Idempotency-Replayed: true")
+    void createBookingWithIdempotencyKeyReplayedReturnsHeader() throws Exception {
+        UUID bookingId = UUID.randomUUID();
+        UUID resourceId = UUID.randomUUID();
+        BookingResponse response = new BookingResponse(
+                bookingId, null, null, null, null,
+                Instant.parse("2026-11-02T02:00:00Z"), Instant.parse("2026-11-02T03:30:00Z"),
+                BookingStatus.CONFIRMED, "Standup", null, null, null, Instant.now());
+
+        when(idempotencyService.execute(any(), eq(IdempotencyHasher.OP_CREATE_BOOKING), eq("key-123"), any(), eq(BookingResponse.class), any()))
+                .thenReturn(new IdempotentResult<>(201, "/api/v1/bookings/" + bookingId, response, true));
+
+        String json = """
+            {
+                "resourceId": "%s",
+                "startTime": "2026-11-02T02:00:00Z",
+                "endTime": "2026-11-02T03:30:00Z",
+                "purpose": "Standup"
+            }
+            """.formatted(resourceId);
+
+        mvc.perform(post("/api/v1/bookings")
+                        .header(IdempotencyService.HEADER_NAME, "key-123")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .with(employee()))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/v1/bookings/" + bookingId))
+                .andExpect(header().string(IdempotencyService.REPLAYED_HEADER_NAME, "true"))
+                .andExpect(jsonPath("$.id").value(bookingId.toString()));
+    }
+
+    @Test
+    @DisplayName("POST /bookings returns 422 IDEMPOTENCY_KEY_REUSED when key reused with different payload")
+    void createBookingReturns422OnIdempotencyMismatch() throws Exception {
+        UUID resourceId = UUID.randomUUID();
+        when(idempotencyService.execute(any(), eq(IdempotencyHasher.OP_CREATE_BOOKING), eq("key-123"), any(), eq(BookingResponse.class), any()))
+                .thenThrow(new ApiException(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,
+                        ErrorCode.IDEMPOTENCY_KEY_REUSED, "Key reused"));
+
+        String json = """
+            {
+                "resourceId": "%s",
+                "startTime": "2026-11-02T02:00:00Z",
+                "endTime": "2026-11-02T03:30:00Z"
+            }
+            """.formatted(resourceId);
+
+        mvc.perform(post("/api/v1/bookings")
+                        .header(IdempotencyService.HEADER_NAME, "key-123")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .with(employee()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+    }
+
+    @Test
+    @DisplayName("POST /bookings returns 400 VALIDATION_ERROR when Idempotency-Key header is invalid")
+    void createBookingReturns400OnInvalidIdempotencyKey() throws Exception {
+        UUID resourceId = UUID.randomUUID();
+        when(idempotencyService.execute(any(), eq(IdempotencyHasher.OP_CREATE_BOOKING), eq("   "), any(), eq(BookingResponse.class), any()))
+                .thenThrow(ApiException.invalidField(IdempotencyService.HEADER_NAME, "Invalid"));
+
+        String json = """
+            {
+                "resourceId": "%s",
+                "startTime": "2026-11-02T02:00:00Z",
+                "endTime": "2026-11-02T03:30:00Z"
+            }
+            """.formatted(resourceId);
+
+        mvc.perform(post("/api/v1/bookings")
+                        .header(IdempotencyService.HEADER_NAME, "   ")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .with(employee()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 }
 
