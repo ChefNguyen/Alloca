@@ -128,6 +128,19 @@ class ResourceServiceTest {
     }
 
     @Test
+    void mapBoundsCannotWrapAroundIntegerLimit() {
+        for (MapPosition position : List.of(new MapPosition(Integer.MAX_VALUE, 0, 1, 1),
+                new MapPosition(0, 1, 1, Integer.MAX_VALUE))) {
+            Resource resource = existing(ResourceStatus.AVAILABLE);
+            ResourceUpdateRequest request = new ResourceUpdateRequest();
+            request.setMapPosition(position);
+            assertThatThrownBy(() -> service.update(resource.getId(), request))
+                    .isInstanceOfSatisfying(ApiException.class,
+                            ex -> assertThat(ex.getFieldErrors()).extracting("field").containsExactly("mapPosition"));
+        }
+    }
+
+    @Test
     void updateRejectsMapPositionOutsideFloorMap() {
         Resource resource = existing(ResourceStatus.AVAILABLE);
         ResourceUpdateRequest request = new ResourceUpdateRequest();

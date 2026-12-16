@@ -5,17 +5,18 @@ import { listResources } from '@/services/resourceApi';
 import { listBookings } from '@/services/bookingApi';
 import { analyticsApi } from '@/services/analyticsApi';
 import { BookingModal } from '@/components/booking/BookingModal';
-import { businessDate, businessTime, dateAfter } from '@/lib/bookingTime';
+import { businessDate, businessTime, dateAfter, localBookingInstant } from '@/lib/bookingTime';
+import { useAuth } from '@/context/AuthContext';
+import { collectPages } from '@/lib/collectPages';
 
 export const Dashboard: React.FC = () => {
-  const { onOpenBookingModal, bookingRevision = 0 } = useOutletContext<{
-    bookingRevision?: number;
-    onOpenBookingModal: () => void;
-  }>();
+  const { bookingRevision = 0 } = useOutletContext<{ bookingRevision?: number }>();
+  const { user } = useAuth();
+  const canViewReports = user?.role === 'ADMIN' || (user?.role === 'MANAGER' && !!user.department);
+  const [localRevision, setLocalRevision] = useState(0);
 
   // State: Resources
   const [resources, setResources] = useState<Resource[]>([]);
-  const [totalResourcesCount, setTotalResourcesCount] = useState<number>(0);
   const [loadingResources, setLoadingResources] = useState<boolean>(true);
   const [resourceError, setResourceError] = useState<string | null>(null);
 
@@ -31,14 +32,16 @@ export const Dashboard: React.FC = () => {
   // State: Live Bookings & Telemetry
   const [todayBookings, setTodayBookings] = useState<Booking[]>([]);
   const [currentTime, setCurrentTime] = useState<Date>(() => new Date());
+  const today = businessDate(currentTime);
 
   // State: Analytics
   const [utilizationPercent, setUtilizationPercent] = useState<number>(0);
   const [trendPoints, setTrendPoints] = useState<BookingTrendPoint[]>([]);
 
   // State: Local Booking Modal for preselected space
-  const [isLocalModalOpen, setIsLocalModalOpen] = useState<boolean>(false);
-  const [modalSpaceId, setModalSpaceId] = useState<string>('');
+  const [reservation, setReservation] = useState<{
+    resourceId: string; date?: string; start?: string; end?: string;
+  } | null>(null);
 
   // Clock tick every 30s
   useEffect(() => {
@@ -51,10 +54,9 @@ export const Dashboard: React.FC = () => {
     try {
       setLoadingResources(true);
       setResourceError(null);
-      const result = await listResources({ size: 100, sort: 'name,asc' });
-      setResources(result.items);
-      setTotalResourcesCount(result.page?.totalElements || result.items.length);
-      setSelectedSpaceId((prev) => prev || result.items[0]?.id || '');
+      const items = await collectPages(page => listResources({ page, size: 100, sort: 'name,asc' }));
+      setResources(items);
+      setSelectedSpaceId(prev => items.some(r => r.id === prev) ? prev : items[0]?.id || '');
     } catch {
       setResourceError('Could not load workspaces. Please check connection.');
     } finally {
@@ -74,15 +76,14 @@ export const Dashboard: React.FC = () => {
   // 2. Fetch Today's Bookings for Telemetry & Live Occupancy
   useEffect(() => {
     let active = true;
-    const today = businessDate();
     const tomorrow = dateAfter(today, 1);
     const from = new Date(`${today}T00:00:00+07:00`).toISOString();
     const to = new Date(`${tomorrow}T00:00:00+07:00`).toISOString();
 
-    listBookings({ from, to, status: 'CONFIRMED', size: 100 })
-      .then((data) => {
+    collectPages(page => listBookings({ from, to, status: 'CONFIRMED', page, size: 100 }), () => active)
+      .then(items => {
         if (!active) return;
-        setTodayBookings(data.items);
+        setTodayBookings(items);
       })
       .catch(() => {
         // Silently fallback to empty array
@@ -92,12 +93,12 @@ export const Dashboard: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [bookingRevision]);
+  }, [bookingRevision, localRevision, today]);
 
   // 3. Fetch Utilization & Trends for Dashboard Cards
   useEffect(() => {
+    if (!canViewReports) return;
     let active = true;
-    const today = businessDate();
     const sevenDaysAgo = dateAfter(today, -6);
     const tomorrow = dateAfter(today, 1);
 
@@ -136,15 +137,15 @@ export const Dashboard: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [bookingRevision]);
+  }, [bookingRevision, localRevision, today, canViewReports]);
 
   // Calculations: Available Spaces
   const availableCount = useMemo(() => {
     return resources.filter((r) => r.status === 'AVAILABLE').length;
   }, [resources]);
 
-  const totalCount = totalResourcesCount || resources.length || 1;
-  const readyPercent = Math.round((availableCount / totalCount) * 100);
+  const totalCount = resources.length;
+  const readyPercent = totalCount ? Math.round((availableCount / totalCount) * 100) : 0;
 
   // Calculations: Active Occupancy Now
   const { activeOccupants, activeReservationsCount, occupancyPercent } = useMemo(() => {
@@ -228,10 +229,16 @@ export const Dashboard: React.FC = () => {
   }, [resources, filterType]);
 
   // Handler: Open modal for booking
-  const handleOpenBooking = (spaceId?: string) => {
-    const targetId = spaceId || selectedSpace?.id || '';
-    setModalSpaceId(targetId);
-    setIsLocalModalOpen(true);
+  const handleOpenBooking = (resourceId: string, quick = false) => {
+    if (!quick) {
+      setReservation({ resourceId });
+      return;
+    }
+    const date = quickDate < today ? today : quickDate;
+    const start = localBookingInstant(date, quickTime);
+    const minutes = selectedDuration === '30m' ? 30 : parseInt(selectedDuration, 10) * 60;
+    const end = new Date(Date.parse(start) + minutes * 60_000).toISOString();
+    setReservation({ resourceId, date, start, end });
   };
 
   // Status Badges
@@ -254,21 +261,6 @@ export const Dashboard: React.FC = () => {
           dot: 'bg-[#E05252]',
           label: status === 'SUSPENDED' ? 'Suspended' : 'Booked',
         };
-    }
-  };
-
-  const formatResourceType = (type: string) => {
-    switch (type) {
-      case 'ROOM':
-        return 'Meeting Room';
-      case 'POD':
-        return 'Phone Pod';
-      case 'DESK':
-        return 'Work Desk';
-      case 'EQUIPMENT':
-        return 'Media Studio';
-      default:
-        return type.replace(/_/g, ' ');
     }
   };
 
@@ -302,7 +294,6 @@ export const Dashboard: React.FC = () => {
 
   // Dynamic quick days
   const quickDays = useMemo(() => {
-    const today = businessDate();
     return [0, 1, 2, 3, 4].map((offset) => {
       const d = dateAfter(today, offset);
       const dateObj = new Date(`${d}T00:00:00+07:00`);
@@ -314,7 +305,7 @@ export const Dashboard: React.FC = () => {
       const label = offset === 0 ? `Today (${formatted})` : offset === 1 ? `Tomorrow (${formatted})` : formatted;
       return { value: d, label };
     });
-  }, []);
+  }, [today]);
 
   // SVG Line Chart Calculation for Weekly Frequency
   const { chartPath, chartAreaPath, avgFrequency } = useMemo(() => {
@@ -433,7 +424,7 @@ export const Dashboard: React.FC = () => {
                     Day
                   </label>
                   <select
-                    value={quickDate}
+                    value={quickDate < today ? today : quickDate}
                     onChange={(e) => setQuickDate(e.target.value)}
                     className="w-full h-10 px-2.5 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-medium text-[#242424] border-0 focus:ring-1 focus:ring-[#8A8070] focus:outline-none"
                   >
@@ -494,8 +485,8 @@ export const Dashboard: React.FC = () => {
               <div className="flex justify-center pt-2">
                 <button
                   type="button"
-                  onClick={() => handleOpenBooking(selectedSpaceId)}
-                  disabled={!selectedSpaceId}
+                  onClick={() => handleOpenBooking(selectedSpaceId, true)}
+                  disabled={!selectedSpaceId || selectedSpace?.status !== 'AVAILABLE'}
                   className="w-auto px-8 py-2.5 rounded-full bg-[#D97757] text-white text-xs font-[500] hover:bg-[#C56546] shadow-sm hover:shadow transition-all cursor-pointer disabled:opacity-50"
                 >
                   Confirm Allocation
@@ -540,7 +531,7 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* 3. Stacked Metric Card: Utilization Rate */}
-          <Link
+          {canViewReports && <Link
             to="/analytics"
             className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm flex items-center justify-between border-0 hover:bg-[#F5F2EB] transition-colors group cursor-pointer"
           >
@@ -578,7 +569,7 @@ export const Dashboard: React.FC = () => {
                 {selectedSpace?.zone?.floor ? selectedSpace.zone.floor.replace('Level ', 'L') : 'L1'}
               </span>
             </div>
-          </Link>
+          </Link>}
         </div>
 
         {/* ========================================================= */}
@@ -730,13 +721,13 @@ export const Dashboard: React.FC = () => {
           {/* 1. Live Occupancy Card */}
           <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-2 border-0">
             <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em] block">
-              Active Occupancy · Live
+              Reserved capacity · {user?.role === 'ADMIN' ? 'All' : user?.role === 'MANAGER' && user.department ? 'Department' : 'Mine'}
             </span>
             <div className="flex items-baseline gap-2">
               <span className="text-[56px] font-bold text-[#242424] leading-none tracking-tight">
                 {activeOccupants}
               </span>
-              <span className="text-[13px] font-[400] text-[#6B6560]">occupants</span>
+              <span className="text-[13px] font-[400] text-[#6B6560]">reserved seats</span>
             </div>
             <p className="text-[13px] font-[400] text-[#6B6560]">
               Active reservations: <span className="font-bold text-[#242424]">{activeReservationsCount}</span> ({occupancyPercent}% capacity)
@@ -818,7 +809,7 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* 3. Frequency Chart */}
-          <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3 border-0">
+          {canViewReports && <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3 border-0">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em]">
                 Weekly Frequency
@@ -851,26 +842,26 @@ export const Dashboard: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between text-[10px] uppercase font-bold text-[#8A8070] pt-2 border-t border-[#E5E0D8]/40 tracking-wider">
-              <span>Mon</span>
-              <span>Tue</span>
-              <span>Wed</span>
-              <span>Thu</span>
-              <span>Fri</span>
-              <span>Sat</span>
-              <span>Sun</span>
+              {trendPoints.slice(-7).map(point => (
+                <span key={point.date}>{new Date(point.date + 'T00:00:00+07:00')
+                  .toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Ho_Chi_Minh' })}</span>
+              ))}
             </div>
-          </div>
+          </div>}
         </div>
       </div>
 
       {/* Local Booking Modal pre-filled with selected space */}
       <BookingModal
-        isOpen={isLocalModalOpen}
+        isOpen={reservation !== null}
         resources={resources}
-        initialResourceId={modalSpaceId}
-        onClose={() => setIsLocalModalOpen(false)}
+        initialResourceId={reservation?.resourceId}
+        initialDate={reservation?.date}
+        initialStartTime={reservation?.start}
+        initialEndTime={reservation?.end}
+        onClose={() => setReservation(null)}
         onBookingSuccess={() => {
-          setIsLocalModalOpen(false);
+          setLocalRevision(value => value + 1);
           fetchResources();
         }}
       />

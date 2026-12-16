@@ -38,6 +38,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -59,6 +61,25 @@ class AnalyticsControllerTest {
 
     @MockitoBean
     private JwtAuthenticationFilter filter;
+
+    @ParameterizedTest
+    @CsvSource({
+            "/api/v1/alerts,-1,20", "/api/v1/alerts/utilization,0,0", "/api/v1/alerts,0,101"
+    })
+    void invalidAlertPaginationIsRejectedBeforeQuery(String path, int page, int size) throws Exception {
+        mvc.perform(get(path).with(admin()).param("page", String.valueOf(page)).param("size", String.valueOf(size)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        org.mockito.Mockito.verifyNoInteractions(service);
+    }
+
+    @Test
+    void alertsWithSameTriggerTimeHaveStableOrderAtMaximumPageSize() throws Exception {
+        mvc.perform(get("/api/v1/alerts/utilization").with(admin()).param("size", "100"))
+                .andExpect(status().isOk());
+        org.mockito.Mockito.verify(service).listAlerts(any(), any(), any(), any(),
+                eq(PageRequest.of(0, 100, org.springframework.data.domain.Sort.Direction.DESC, "triggeredAt", "id")));
+    }
 
     @BeforeEach
     void setUp() throws Exception {

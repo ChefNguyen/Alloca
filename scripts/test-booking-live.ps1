@@ -1,8 +1,16 @@
 $ErrorActionPreference = 'Stop'
 $smokeRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $smokeTarget = Join-Path $smokeRoot 'backend\target'
-$smokeJar = Join-Path $smokeTarget 'alloca-backend-0.1.0-SNAPSHOT.jar'
+$smokeJar = Join-Path $smokeTarget 'alloca-backend.jar'
 if (-not (Test-Path -LiteralPath $smokeJar)) { throw 'Run backend mvnw verify first.' }
+# Oracle's javapath shim can spawn a second JVM. Track the actual server process.
+$smokeJavaHome = $env:JAVA_HOME
+if (-not $smokeJavaHome) {
+    $javaSettings = & java -XshowSettings:properties -version 2>&1 | Out-String
+    if ($javaSettings -match '(?m)^\s*java\.home\s*=\s*(.+)$') { $smokeJavaHome = $Matches[1].Trim() }
+}
+if (-not $smokeJavaHome) { throw 'Cannot locate Java. Set JAVA_HOME to the JDK directory.' }
+$smokeJava = Join-Path $smokeJavaHome 'bin\java.exe'
 foreach ($smokePort in @(15436, 18083)) {
     if (Get-NetTCPConnection -LocalPort $smokePort -State Listen -ErrorAction SilentlyContinue) {
         throw "Test port $smokePort is already in use. No existing service was changed."
@@ -25,13 +33,16 @@ try {
 
     $smokeLog = Join-Path $smokeTarget 'booking-live-server.log'
     $smokeErrors = Join-Path $smokeTarget 'booking-live-server-errors.log'
-    $smokeArgs = @('-jar', $smokeJar,
+    $smokeArgs = @('-jar', ('"' + $smokeJar + '"'),
         '--spring.config.location=optional:classpath:booking-smoke-no-config.properties',
+        '--app.floor-map.local-dir=backend/target/booking-smoke-maps',
         '--spring.datasource.url=jdbc:postgresql://127.0.0.1:15436/smoke', '--spring.datasource.username=smoke', '--spring.datasource.password=only-smoke-password',
         '--spring.jpa.hibernate.ddl-auto=validate', '--spring.jpa.open-in-view=false', '--spring.jpa.properties.hibernate.jdbc.time_zone=UTC',
-        '--spring.jackson.deserialization.fail-on-unknown-properties=true', '--JWT_SECRET=isolated-booking-live-smoke-secret-at-least-32-bytes',
+        '--spring.jackson.deserialization.fail-on-unknown-properties=true',
+        '--spring.jackson.deserialization.accept-float-as-int=false', '--spring.jackson.deserialization.fail-on-numbers-for-enums=true',
+        '--JWT_SECRET=isolated-booking-live-smoke-secret-at-least-32-bytes',
         '--CORS_ALLOWED_ORIGINS=http://localhost:5173', '--server.address=127.0.0.1', '--server.port=18083')
-    $smokeProcess = Start-Process -FilePath 'java' -ArgumentList $smokeArgs -WorkingDirectory $smokeRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $smokeLog -RedirectStandardError $smokeErrors
+    $smokeProcess = Start-Process -FilePath $smokeJava -ArgumentList $smokeArgs -WorkingDirectory $smokeRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $smokeLog -RedirectStandardError $smokeErrors
     $smokeDeadline = (Get-Date).AddSeconds(60)
     do {
         if ($smokeProcess.HasExited) { throw "Test server exited. Check $smokeLog and $smokeErrors." }
@@ -60,7 +71,10 @@ select gen_random_uuid(),'00000000-0000-0000-0000-000000000301',day,'08:00','17:
     } finally { Pop-Location }
 } finally {
     $env:ALLOCA_SMOKE_BASE_URL = $smokeOldBase
-    if ($smokeProcess -and -not $smokeProcess.HasExited) { Stop-Process -Id $smokeProcess.Id }
+    if ($smokeProcess -and -not $smokeProcess.HasExited) {
+        Stop-Process -InputObject $smokeProcess
+        $null = $smokeProcess.WaitForExit(10000)
+    }
     # Only the exact container ID created above is stopped; --rm removes its disposable data.
     if ($smokeContainer -and $smokeContainer -match '^[0-9a-f]{64}$') { & docker stop --time 5 $smokeContainer | Out-Null }
 }

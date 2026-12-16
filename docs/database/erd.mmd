@@ -139,6 +139,7 @@ erDiagram
         int available_minutes
         string status "OPEN ACKNOWLEDGED RESOLVED"
         uuid acknowledged_by FK "nullable"
+        timestamp acknowledged_at "nullable"
         timestamp triggered_at
         timestamp resolved_at
         string resolution_reason

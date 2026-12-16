@@ -28,13 +28,14 @@ import com.alloca.resource.repository.ResourceScheduleRepository;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -73,6 +74,7 @@ public class AnalyticsService {
     private final AlertRepository alertRepository;
     private final UserRepository userRepository;
     private final AlertEvaluationWorker alertEvaluationWorker;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public UtilizationReportResponse getUtilizationReport(
@@ -314,7 +316,7 @@ public class AnalyticsService {
         User user = userRepository.findById(principal.getId())
                 .orElseThrow(() -> ApiException.notFound(ErrorCode.USER_NOT_FOUND, "User not found"));
 
-        alert.acknowledge(user);
+        alert.acknowledge(user, clock.instant().truncatedTo(ChronoUnit.MICROS));
         return AlertResponse.from(alert);
     }
 
@@ -438,6 +440,10 @@ public class AnalyticsService {
                 }
             }
 
+            if (departmentId != null && (resource.getDepartment() == null
+                    || !departmentId.equals(resource.getDepartment().getId()))) {
+                return List.of();
+            }
             return List.of(resource);
         }
 

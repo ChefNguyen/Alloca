@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.alloca.analytics.domain.Alert;
 import com.alloca.analytics.domain.AlertStatus;
 import com.alloca.analytics.dto.AlertResponse;
+import com.alloca.analytics.dto.BookingTrendPoint;
 import com.alloca.analytics.dto.BookingTrendReportResponse;
 import com.alloca.analytics.dto.UtilizationReportResponse;
 import com.alloca.analytics.repository.AlertRepository;
@@ -35,6 +36,7 @@ import com.alloca.resource.domain.Zone;
 import com.alloca.resource.repository.ResourceRepository;
 import com.alloca.resource.repository.ResourceScheduleRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -62,6 +64,9 @@ import org.springframework.http.HttpStatus;
 class AnalyticsServiceTest {
 
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
+    @Mock
+    private Clock clock;
 
     @Mock
     private ResourceRepository resourceRepository;
@@ -117,6 +122,31 @@ class AnalyticsServiceTest {
         managerPrincipal = new UserPrincipal(UUID.randomUUID(), "manager1", Role.MANAGER, deptId);
         otherManagerPrincipal = new UserPrincipal(UUID.randomUUID(), "manager2", Role.MANAGER, UUID.randomUUID());
         employeePrincipal = new UserPrincipal(UUID.randomUUID(), "emp", Role.EMPLOYEE, deptId);
+    }
+
+    @Test
+    void adminResourceAndDepartmentFiltersMustBothMatch() {
+        LocalDate from = LocalDate.of(2026, 10, 5);
+        LocalDate to = from.plusDays(1);
+        UUID roomId = testRoom.getId();
+        UUID otherDepartment = UUID.randomUUID();
+        when(resourceRepository.findWithRelationsById(roomId)).thenReturn(Optional.of(testRoom));
+
+        assertThat(analyticsService.getUtilizationReport(adminPrincipal, from, to, roomId, otherDepartment)
+                .metrics()).isEmpty();
+        assertThat(analyticsService.getBookingTrends(adminPrincipal, from, to, roomId, otherDepartment)
+                .points()).containsExactly(new BookingTrendPoint(from, 0, 0, 0));
+        verify(bookingRepository, never()).findBookingsStartingInPeriod(any(), any(), any());
+        assertThat(new String(analyticsService.exportUtilizationCsv(adminPrincipal, from, to, roomId, otherDepartment),
+                java.nio.charset.StandardCharsets.UTF_8).lines()).hasSize(1);
+        assertThat(analyticsService.getUtilizationReport(adminPrincipal, from, to, roomId, testDept.getId())
+                .metrics()).hasSize(1);
+
+        testRoom.setDepartment(null);
+        assertThat(analyticsService.getUtilizationReport(adminPrincipal, from, to, roomId, testDept.getId())
+                .metrics()).isEmpty();
+        assertThat(analyticsService.getUtilizationReport(adminPrincipal, from, to, roomId, null)
+                .metrics()).hasSize(1);
     }
 
     private Booking createBooking(Resource resource, BookingStatus status, Instant start, Instant end) {
@@ -382,7 +412,11 @@ class AnalyticsServiceTest {
                 managerPrincipal.getId(), "mgr", "mgr@alloca.test", "hash", "Manager", Role.MANAGER, testDept);
         when(userRepository.findById(managerPrincipal.getId())).thenReturn(Optional.of(managerUser));
 
+        Instant confirmedAt = alert.getTriggeredAt().plusSeconds(600).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        when(clock.instant()).thenReturn(confirmedAt);
         AlertResponse response = analyticsService.acknowledgeAlert(managerPrincipal, alertId);
+        assertThat(response.acknowledgedAt()).isEqualTo(confirmedAt);
+        assertThat(response.createdAt()).isEqualTo(alert.getTriggeredAt());
         assertThat(response.status()).isEqualTo(AlertStatus.ACKNOWLEDGED);
         assertThat(alert.getStatus()).isEqualTo(AlertStatus.ACKNOWLEDGED);
 
@@ -394,6 +428,8 @@ class AnalyticsServiceTest {
                     assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
                     assertThat(apiEx.getCode()).isEqualTo(ErrorCode.ALERT_CANNOT_BE_ACKNOWLEDGED);
                 });
+        alert.resolve("RATE_NORMALIZED", confirmedAt.plusSeconds(60));
+        assertThat(AlertResponse.from(alert).acknowledgedAt()).isEqualTo(confirmedAt);
     }
 
     @Test

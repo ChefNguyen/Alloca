@@ -116,6 +116,22 @@ describe('My Bookings with real asynchronous API commands', () => {
 });
 
 describe('Booking form API integration', () => {
+  it('accepts the same instant with or without milliseconds in a preselected interval', async () => {
+    vi.mocked(api.getAvailability).mockResolvedValue({ ...availability, availableSlots: availability.availableSlots.map(s => ({
+      startTime: s.startTime.replace('.000Z', 'Z'), endTime: s.endTime.replace('.000Z', 'Z'),
+    })) });
+    renderForm({ initialDate: tomorrow, initialStartTime: slot('09:00'), initialEndTime: slot('10:00') });
+    await screen.findByRole('option', { name: '09:00' });
+    expect((screen.getByLabelText('Start time') as HTMLSelectElement).value).toBe(slot('09:00'));
+    expect((screen.getByRole('button', { name: 'Confirm reservation' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('does not accept a preselected interval when its last slot is taken', async () => {
+    vi.mocked(api.getAvailability).mockResolvedValue({ ...availability, availableSlots: availability.availableSlots.slice(0, 1) });
+    renderForm({ initialDate: tomorrow, initialStartTime: slot('09:00'), initialEndTime: slot('10:00') });
+    await screen.findByRole('option', { name: '09:00' });
+    expect((screen.getByRole('button', { name: 'Confirm reservation' }) as HTMLButtonElement).disabled).toBe(true);
+  });
 
   it('shows loading indicators without adding rows to the form', async () => {
     state.user = { ...owner, role: 'MANAGER', department: { id: 'A' } };

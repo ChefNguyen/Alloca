@@ -7,6 +7,8 @@ import com.alloca.auth.controller.UserController;
 import com.alloca.booking.controller.BookingController;
 import com.alloca.booking.controller.BookingQueryController;
 import com.alloca.floormap.controller.FloorMapController;
+import com.alloca.notification.controller.NotificationController;
+import com.alloca.notification.controller.NotificationSettingsController;
 import com.alloca.resource.controller.ResourceController;
 import com.alloca.resource.controller.ResourceScheduleController;
 import com.alloca.resource.controller.ZoneController;
@@ -35,6 +37,8 @@ class OpenApiConfigTest {
             BookingController.class,
             BookingQueryController.class,
             AnalyticsController.class,
+            NotificationController.class,
+            NotificationSettingsController.class,
             FloorMapController.class
     );
 
