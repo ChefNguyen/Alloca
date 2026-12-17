@@ -5,15 +5,15 @@ Cơ sở dữ liệu của Alloca được thiết kế hướng đến tính to
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{Images/diagrams/erd.pdf}
-\caption{Sơ đồ thực thể -- liên kết mở rộng (EER -- chuẩn Elmasri \& Navathe) hệ thống Alloca}
+\caption{Sơ đồ thực thể -- liên kết mở rộng (EER -- chuẩn Elmasri \& Navathe) các thực thể nghiệp vụ của Alloca}
 \label{fig:erd_diagram}
 \end{figure}
 
-\subsubsection{Đặc tả chi tiết lược đồ 12 bảng dữ liệu}
-Bảng~\ref{tab:db_tables_overview} tổng hợp danh sách 12 bảng, vai trò nghiệp vụ và các ràng buộc bảo vệ tính đúng đắn trực tiếp ở tầng PostgreSQL (\texttt{V1}--\texttt{V6}).
+\subsubsection{Đặc tả chi tiết lược đồ 13 bảng dữ liệu}
+Bảng~\ref{tab:db_tables_overview} tổng hợp danh sách 13 bảng, vai trò nghiệp vụ và các ràng buộc bảo vệ tính đúng đắn trực tiếp ở tầng PostgreSQL (\texttt{V1}--\texttt{V8}).
 
 \begin{longtable}{|p{0.8cm}|p{3.8cm}|p{4.6cm}|p{5.5cm}|}
-\caption{Tổng quan 12 bảng cơ sở dữ liệu PostgreSQL của Alloca}
+\caption{Tổng quan 13 bảng cơ sở dữ liệu PostgreSQL của Alloca}
 \label{tab:db_tables_overview} \\
 \hline
 \rowcolor{AllocaHeaderBg}
@@ -37,6 +37,7 @@ Bảng~\ref{tab:db_tables_overview} tổng hợp danh sách 12 bảng, vai trò 
 10 & \texttt{notification\_outbox} & Bảng trung gian Outbox phục vụ phát thông báo đáng tin cậy và mở rộng email. & \texttt{num\_nonnulls(booking\_id, alert\_id) = 1}; partial index \texttt{idx\_notification\_outbox\_pending} trên \texttt{available\_at WHERE processed\_at IS NULL}. \\ \hline
 11 & \texttt{app\_settings} & Bảng cấu hình đơn dòng toàn hệ thống (\texttt{reminder\_lead\_minutes}). & \texttt{singleton\_id = 1}; \texttt{reminder\_lead\_minutes BETWEEN 1 AND 1440}; khởi tạo mặc định 15 phút. \\ \hline
 12 & \texttt{activity\_logs} & Nhật ký kiểm toán hành động nhạy cảm (đăng nhập, quản trị user, cấu hình). & \texttt{user\_id} nullable cho hệ thống, lưu \texttt{action}, \texttt{entity\_type}, \texttt{entity\_id}, \texttt{metadata}, \texttt{ip\_address}. \\ \hline
+13 & \texttt{idempotency\_keys} & Lưu dấu băm yêu cầu và phản hồi tạo hoặc hủy booking trong 24 giờ. & Duy nhất theo \texttt{actor\_id}, \texttt{operation} và \texttt{idempotency\_key}. Chi tiết tại Bảng~\ref{tab:col_idempotency_keys}, trang~\pageref{tab:col_idempotency_keys}. \\ \hline
 \end{longtable}
 
 Chi tiết cấu trúc cột và kiểu dữ liệu của các bảng trọng tâm nhất (\texttt{users}, \texttt{zones}, \texttt{resources}, \texttt{bookings}, \texttt{alerts}, \texttt{notifications}) được trình bày cụ thể từ Bảng~\ref{tab:col_users_zones} đến Bảng~\ref{tab:col_bookings_alerts}.
@@ -124,8 +125,51 @@ Chi tiết cấu trúc cột và kiểu dữ liệu của các bảng trọng t�
 \hline
 \end{longtable}
 
-\subsubsection{Lịch sử tiến hóa lược đồ qua Flyway Migrations (V1--V6)}
-Toàn bộ các thay đổi cấu trúc CSDL từ khởi tạo đến sản xuất được kiểm soát tuần tự thông qua 06 tệp migration bất biến tại \texttt{backend/src/main/resources/db/migration/}:
+\clearpage
+\subsubsection{Bảng \texttt{idempotency\_keys} cho yêu cầu tạo và hủy đặt chỗ}
+\label{sec:booking_keys}
+Khi người dùng gửi lại yêu cầu sau khi mất kết nối, hệ thống dùng khóa để tìm phản hồi đã lưu trong 24 giờ. Với đặt chỗ hộ, \texttt{actor\_id} là tài khoản thực hiện thao tác, còn người được đặt hộ được xác định trong dữ liệu dùng để tính \texttt{request\_hash}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small]
+\node[draw,fill=AllocaHeaderBg,minimum width=3.3cm,minimum height=1.25cm,align=center] (u) at (0,0) {\textbf{users}\\\texttt{id} (PK)};
+\node[draw,fill=AllocaHeaderBg,minimum width=5cm,minimum height=1.25cm,align=center] (k) at (9,0) {\textbf{idempotency\_keys}\\\texttt{actor\_id} (FK)};
+\draw (u.east) -- node[above,near start]{1} node[above,near end]{0..N} node[below]{thực hiện yêu cầu} (k.west);
+\end{tikzpicture}
+\caption{Mỗi khóa thuộc một tài khoản. Một tài khoản có thể có nhiều khóa.}
+\label{fig:actor_keys}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Cấu trúc bảng \texttt{idempotency\_keys} theo Flyway V8}
+\label{tab:col_idempotency_keys}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{|l|l|c|>{\raggedright\arraybackslash}X|}
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Tên cột} & \textbf{Kiểu SQL} & \textbf{Cho phép NULL} & \textbf{Ý nghĩa và ràng buộc} \\ \hline
+\texttt{id} & uuid & Không & Khóa chính của bản ghi. \\ \hline
+\texttt{actor\_id} & uuid & Không & Tham chiếu \texttt{users.id}. Xóa tài khoản sẽ xóa các khóa liên quan. \\ \hline
+\texttt{operation} & varchar(64) & Không & Phương thức HTTP và mẫu đường dẫn tạo hoặc hủy đặt chỗ. \\ \hline
+\texttt{idempotency\_key} & varchar(128) & Không & Giá trị header \texttt{Idempotency-Key} do ứng dụng gửi lên. \\ \hline
+\texttt{request\_hash} & varchar(64) & Không & SHA-256 của nội dung đã chuẩn hóa, biểu diễn bằng 64 ký tự hệ 16. \\ \hline
+\texttt{response\_status} & integer & Có & Mã HTTP từ 200 đến 299 khi thành công. Tạo trả 201, hủy trả 204. \\ \hline
+\texttt{response\_location} & varchar(255) & Có & Giá trị header \texttt{Location} khi tạo đặt chỗ. \\ \hline
+\texttt{response\_body} & text & Có & Nội dung JSON ban đầu. Phản hồi 204 không có nội dung. \\ \hline
+\texttt{created\_at} & timestamptz & Không & Thời điểm tạo, mặc định là \texttt{CURRENT\_TIMESTAMP}. \\ \hline
+\texttt{completed\_at} & timestamptz & Có & Thời điểm lưu kết quả thành công. \\ \hline
+\texttt{expires\_at} & timestamptz & Không & Thời điểm hết hạn. Có chỉ mục để tìm và dọn các khóa cũ. \\ \hline
+\end{tabularx}
+\end{table}
+
+\textbf{Ràng buộc duy nhất.} PostgreSQL chỉ cho phép một bản ghi cho mỗi bộ ba \texttt{(actor\_id, operation, idempotency\_key)}. Trong thời hạn của khóa, nếu dấu băm trùng khớp, máy chủ gửi lại phản hồi đã lưu. Nếu dấu băm khác, máy chủ trả lỗi \texttt{422}.
+
+\clearpage
+\subsubsection{Lịch sử tiến hóa lược đồ qua Flyway Migrations (V1--V8)}
+Toàn bộ các thay đổi cấu trúc CSDL từ khởi tạo đến sản xuất được kiểm soát tuần tự thông qua 08 tệp migration bất biến tại \texttt{backend/src/main/resources/db/migration/}:
 \begin{itemize}[leftmargin=1.5em]
   \item \texttt{V1\_\_initial\_schema.sql}: Khởi tạo 12 bảng dữ liệu chuẩn, toàn bộ ràng buộc \texttt{CHECK} / \texttt{UNIQUE} / \texttt{FOREIGN KEY}, 12 chỉ mục tối ưu hóa truy vấn và chèn bản ghi mặc định \texttt{app\_settings(1, 15)}.
   \item \texttt{V2\_\_restore\_timestamp\_defaults.sql}: Khôi phục biểu thức \texttt{DEFAULT current\_timestamp} cho bảng \texttt{departments} và \texttt{users} sau khi xử lý vấn đề công cụ chỉnh sửa trực quan phía đám mây làm rơi giá trị mặc định.
@@ -133,4 +177,6 @@ Toàn bộ các thay đổi cấu trúc CSDL từ khởi tạo đến sản xu�
   \item \texttt{V4\_\_notification\_read\_state.sql}: Bổ sung cột \texttt{read\_at timestamptz} cho bảng \texttt{notifications} để ghi nhận chính xác lần chuyển trạng thái chưa đọc $\to$ đã đọc đầu tiên.
   \item \texttt{V5\_\_single\_active\_alert\_episode.sql}: Thực thi khối kiểm tra \texttt{DO \$\$} từ chối di trú nếu tồn tại cảnh báo active trùng lặp, sau đó tạo partial unique index \texttt{uq\_alerts\_active\_resource\_type} bảo đảm mỗi tài nguyên chỉ có một episode cảnh báo \texttt{OPEN}/\texttt{ACKNOWLEDGED} tại một thời điểm.
   \item \texttt{V6\_\_reminder\_candidates.sql}: Tạo partial index \texttt{idx\_bookings\_pending\_reminders ON bookings (start\_time, id) WHERE status = 'CONFIRMED' AND reminder\_sent\_at IS NULL} giúp tiến trình nhắc lịch quét ứng viên cực nhanh ngay cả khi bảng \texttt{bookings} phình to qua nhiều năm.
+  \item \texttt{V7\_\_alert\_acknowledged\_at.sql} thêm cột thời điểm xác nhận cảnh báo \texttt{acknowledged\_at}. Các cảnh báo cũ chưa ghi nhận thời điểm xác nhận giữ giá trị \texttt{NULL}.
+  \item \texttt{V8\_\_idempotency\_keys.sql} bổ sung bảng kỹ thuật \texttt{idempotency\_keys}. Mỗi người dùng có thể sở hữu nhiều khóa. Khóa ngoại \texttt{actor\_id} tham chiếu \texttt{users.id} và xóa theo tài khoản. Hệ thống lưu mã HTTP, vị trí và nội dung phản hồi thành công trong cùng giao dịch với booking.
 \end{itemize}

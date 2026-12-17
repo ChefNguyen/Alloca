@@ -1,0 +1,111 @@
+\clearpage
+\subsection{Giao diện người dùng}
+\subsubsection{Đăng nhập và hồ sơ cá nhân}
+Các ảnh trong mục này được chụp trên \texttt{alloca.hcmut.workers.dev} ngày 17/12/2026 với quyền quản trị viên. Sau khi đăng nhập (UC-01), người dùng có thể xem hồ sơ và đổi mật khẩu (UC-03).\par\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.35\textheight,keepaspectratio]{Images/ui/login.jpg}\par
+\captionof{figure}{Màn hình đăng nhập AllocaSpace.}\label{fig:ui-login}\par}
+\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.35\textheight,keepaspectratio]{Images/ui/profile.jpg}\par
+\captionof{figure}{Thông tin tài khoản và chức năng đổi mật khẩu.}\label{fig:ui-profile}\par}
+\medskip
+\clearpage
+\subsubsection{Tổng quan và tra cứu tài nguyên}
+Từ trang tổng quan, người dùng xem nhanh tình trạng không gian làm việc. Danh mục cho phép lọc theo loại, khu vực và trạng thái trước khi mở chi tiết từng tài nguyên (UC-10).\par\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/dashboard.jpg}\par
+\captionof{figure}{Tổng quan không gian làm việc và các lượt đặt.}\label{fig:ui-dashboard}\par}
+\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/directory.jpg}\par
+\captionof{figure}{Danh mục tài nguyên và bộ lọc tìm kiếm.}\label{fig:ui-directory}\par}
+\medskip
+\clearpage
+\subsubsection{Chọn vị trí và xem lịch hoạt động}
+Trên sơ đồ Lotus, người dùng chọn một vị trí để xem tình trạng theo ngày (UC-21). Trang chi tiết của Lotus A Focus Desk cho biết sức chứa và giờ hoạt động từng ngày trong tuần (UC-10).\par\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/floor-map.jpg}\par
+\captionof{figure}{Trạng thái các vị trí trên sơ đồ khu vực Lotus.}\label{fig:ui-floor-map}\par}
+\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/resource.jpg}\par
+\captionof{figure}{Thông tin và lịch tuần của Lotus A Focus Desk.}\label{fig:ui-resource}\par}
+\medskip
+\clearpage
+\subsubsection{Đặt chỗ và tra cứu các lượt đặt}
+Người dùng chọn ngày để tra cứu khung giờ trống (UC-11), sau đó đặt cho mình hoặc đặt hộ khi có quyền (UC-12, UC-13). Danh sách bên dưới hiển thị các lượt đặt trong phạm vi quản trị viên được phép xem (UC-14).\par\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/reserve.jpg}\par
+\captionof{figure}{Biểu mẫu đặt chỗ ở chế độ đặt cho bản thân.}\label{fig:ui-reserve}\par}
+\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/bookings.jpg}\par
+\captionof{figure}{Danh sách đặt chỗ với phạm vi hiển thị tất cả các lượt đặt.}\label{fig:ui-bookings}\par}
+\medskip
+\clearpage
+\subsubsection{Lịch sử trạng thái và xác nhận hủy}
+Từ một lượt đặt, người dùng mở lịch sử để xem các lần thay đổi trạng thái (UC-14). Khi chọn hủy trước giờ bắt đầu (UC-15), người dùng có thể quay lại bằng nút \textit{Keep reservation}.\par\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/history.jpg}\par
+\captionof{figure}{Chi tiết và lịch sử trạng thái của một lượt đặt.}\label{fig:ui-history}\par}
+\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/cancel.jpg}\par
+\captionof{figure}{Hộp thoại xác nhận trước khi hủy đặt chỗ.}\label{fig:ui-cancel}\par}
+\medskip
+\clearpage
+\subsubsection{Quản lý người dùng và phòng ban}
+Quản trị viên đối chiếu vai trò, phòng ban và trạng thái tài khoản trong danh sách người dùng (UC-04). Mỗi phòng ban có một thẻ riêng với các thao tác chỉnh sửa và xóa (UC-05).\par\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/users.jpg}\par
+\captionof{figure}{Danh sách tài khoản demo và vai trò được cấp.}\label{fig:ui-users}\par}
+\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/departments.jpg}\par
+\captionof{figure}{Danh sách phòng ban và các thao tác quản trị.}\label{fig:ui-departments}\par}
+\medskip
+\clearpage
+\subsubsection{Quản lý danh mục tài nguyên}
+Quản trị viên theo dõi trạng thái từng tài nguyên và mở trình đơn thao tác trên dòng tương ứng (UC-08). Khi tạo mới, quản trị viên khai báo tên, loại, vị trí và sức chứa của tài nguyên (UC-07).\par\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/assets.jpg}\par
+\captionof{figure}{Danh sách tài nguyên trong khu vực quản trị.}\label{fig:ui-assets}\par}
+\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/asset-form.jpg}\par
+\captionof{figure}{Biểu mẫu tạo tài nguyên mới.}\label{fig:ui-asset-form}\par}
+\medskip
+\clearpage
+\subsubsection{Lịch hoạt động và cài đặt hệ thống}
+Lịch tuần xác định giờ mở cửa riêng cho từng tài nguyên (UC-09). Thời gian nhắc lịch và ngưỡng cảnh báo mặc định được cấu hình ở cấp hệ thống (UC-17).\par\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/schedule.jpg}\par
+\captionof{figure}{Khung giờ hoạt động theo ngày của Bamboo A Workshop.}\label{fig:ui-schedule}\par}
+\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/settings.jpg}\par
+\captionof{figure}{Thời gian nhắc lịch và ngưỡng cảnh báo mặc định.}\label{fig:ui-settings}\par}
+\medskip
+\clearpage
+\subsubsection{Quản lý khu vực và định vị tài nguyên}
+Quản trị viên chọn khu vực (UC-06), tải ảnh mặt bằng (UC-19) và xác định vị trí từng tài nguyên trên ảnh (UC-20). Trình biên tập cho phép đối chiếu vùng đã chọn với tên tài nguyên trước khi lưu.\par\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/zones.jpg}\par
+\captionof{figure}{Ảnh xem trước mặt bằng của các khu vực Lotus và Bamboo.}\label{fig:ui-zones}\par}
+\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/editor.jpg}\par
+\captionof{figure}{Trình biên tập tọa độ tài nguyên trên sơ đồ Lotus.}\label{fig:ui-editor}\par}
+\medskip
+\clearpage
+\subsubsection{Thông báo và phân tích sử dụng}
+Bảng thông báo hiển thị trạng thái trống của tài khoản demo (UC-16). Trong kỳ bảy ngày được chọn, trang phân tích ghi nhận 36 giờ đặt chỗ, tỷ lệ sử dụng trung bình 10,7\% và không có cảnh báo đang hoạt động (UC-18).\par\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/notifications.jpg}\par
+\captionof{figure}{Bảng thông báo khi tài khoản chưa có thông báo.}\label{fig:ui-notifications}\par}
+\medskip
+{\centering
+\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/analytics.jpg}\par
+\captionof{figure}{Chỉ số sử dụng, xu hướng đặt chỗ và tùy chọn xuất CSV.}\label{fig:ui-analytics}\par}
+\medskip

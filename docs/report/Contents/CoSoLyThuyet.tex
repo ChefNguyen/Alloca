@@ -20,7 +20,7 @@ Tầng Backend được phát triển trên nền tảng \textbf{Java 17 LTS} v�
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{Khóa bi quan mức hàng (\texttt{SELECT ... FOR UPDATE}):} Thay vì khóa lạc quan (\textit{optimistic locking}) dễ dẫn đến ngoại lệ thất bại hàng loạt khi nhiều người dùng cùng đặt một phòng hoặc khi quản trị viên đồng thời sửa lịch mở cửa, Alloca khóa độc quyền chính bản ghi tài nguyên (\texttt{resources}) trong giao dịch. Mọi yêu cầu đồng thời trên cùng tài nguyên được tuần tự hóa an toàn tại tầng CSDL.
   \item \textbf{Định danh UUIDv7 (\texttt{uuid-creator 6.1.1}):} Thay thế UUIDv4 ngẫu nhiên bằng UUIDv7 chứa tiền tố dấu thời gian đơn điệu tăng, giúp khóa chính duy trì tính cục bộ trang chỉ mục B-Tree khi chèn dữ liệu tuần tự mà vẫn sinh được tại tầng ứng dụng trước khi ghi DB.
-  \item \textbf{Quản trị phiên bản lược đồ bằng Flyway:} Mọi thay đổi DDL được quản lý thành các tệp di trú bất biến (\texttt{V1} đến \texttt{V6}), bảo đảm sự đồng nhất tuyệt đối giữa môi trường phát triển cục bộ, môi trường kiểm thử Testcontainers và RDS trên AWS.
+  \item \textbf{Quản trị phiên bản lược đồ bằng Flyway:} Mọi thay đổi DDL được quản lý thành các tệp di trú bất biến (\texttt{V1} đến \texttt{V8}), bảo đảm sự đồng nhất tuyệt đối giữa môi trường phát triển cục bộ, môi trường kiểm thử Testcontainers và RDS trên AWS.
 \end{itemize}
 
 \subsubsection{Bảo mật phiên trình duyệt với Access Token bộ nhớ và HttpOnly Refresh Cookie}
@@ -42,57 +42,23 @@ Hệ thống ứng dụng mô hình phòng thủ theo chiều sâu (\textit{defe
 \end{itemize}
 
 \subsection{Khảo sát các sản phẩm và giải pháp liên quan}
-Trước khi chốt kiến trúc thiết kế cho Alloca, nhóm đã khảo sát bốn nền tảng quản lý không gian và đặt lịch phổ biến hiện nay nhằm đánh giá điểm mạnh, hạn chế và xác định khoảng trống giải pháp phù hợp với tổ chức quy mô vừa.
-
-\subsubsection{Robin Powered (Workplace Management Platform)}
-\textbf{Robin} là nền tảng SaaS thương mại chuyên quản lý bàn làm việc, phòng họp và sơ đồ mặt bằng doanh nghiệp.
-\begin{itemize}[leftmargin=1.5em]
-  \item \textit{Ưu điểm:} Giao diện trực quan, hỗ trợ bản đồ mặt bằng tương tác mượt mà, tích hợp sâu với cảm biến hiện diện và lịch doanh nghiệp bên ngoài.
-  \item \textit{Hạn chế:} Mô hình định giá theo từng chỗ ngồi/phòng hàng tháng chi phí cao đối với tổ chức vừa hoặc đơn vị giáo dục; dữ liệu lưu trên hạ tầng đám mây đa khách thuê của nhà cung cấp, khó tùy biến sâu các quy tắc phân quyền phòng ban nội bộ.
-\end{itemize}
-
-\subsubsection{Envoy Workplace}
-\textbf{Envoy Workplace} tập trung vào bài toán check-in khách đến thăm, quản lý bàn làm việc kết hợp kiểm soát an ninh ra vào tòa nhà.
-\begin{itemize}[leftmargin=1.5em]
-  \item \textit{Ưu điểm:} Trải nghiệm kéo-thả sơ đồ tốt, hỗ trợ thông báo đa kênh và quản lý năng lực sức chứa văn phòng rất hiệu quả.
-  \item \textit{Hạn chế:} Trọng tâm thiên về quản lý bàn làm việc và khách viếng thăm hơn là tài nguyên vật lý đa dạng (phòng + thiết bị + bàn với bộ quy tắc giờ hoạt động tuần riêng biệt); chi phí cấp phép cao và không cho phép tự chủ mã nguồn hoặc lưu trữ dữ liệu tại chỗ/VPC riêng.
-\end{itemize}
-
-\subsubsection{Kadence}
-\textbf{Kadence} nổi bật với các tính năng lập lịch nhóm hybrid, điều phối khu vực làm việc theo đội nhóm (\textit{neighborhoods}) và báo cáo tỷ lệ sử dụng văn phòng.
-\begin{itemize}[leftmargin=1.5em]
-  \item \textit{Ưu điểm:} Trình bày sơ đồ tầng sạch sẽ, hỗ trợ đặt chỗ nhanh cho đồng nghiệp và bảng điều khiển phân tích xu hướng sử dụng.
-  \item \textit{Hạn chế:} Là hệ thống đóng, phụ thuộc vào cấu hình do nhà cung cấp quy định; không cung cấp cơ chế kiểm soát tương tranh minh bạch hay hợp đồng OpenAPI mở để tích hợp sâu vào hệ thống nội bộ của doanh nghiệp.
-\end{itemize}
-
-\subsubsection{Google Calendar Resource Scheduling}
-\textbf{Google Calendar (Google Workspace)} cho phép quản trị viên khai báo tài nguyên phòng họp để nhân viên đính kèm trực tiếp khi tạo sự kiện họp.
-\begin{itemize}[leftmargin=1.5em]
-  \item \textit{Ưu điểm:} Quen thuộc với hầu hết nhân viên văn phòng, chi phí triển khai bổ sung thấp nếu doanh nghiệp đã sử dụng Google Workspace.
-  \item \textit{Hạn chế:} Thiếu hoàn toàn sơ đồ mặt bằng 2D gắn trạng thái theo ngày/khung giờ; không hỗ trợ cơ chế đặt hộ theo phạm vi phòng ban của Quản lý (\textit{Manager owner-department scope}); thiếu bảng theo dõi tỷ lệ sử dụng chuyên sâu theo khung giờ hoạt động cấu hình của từng tài nguyên và thiếu cơ chế cảnh báo ngưỡng quá tải tự động.
-\end{itemize}
-
-\subsubsection{Bảng so sánh tổng hợp và định vị Alloca}
-Bảng~\ref{tab:related_systems} tổng hợp so sánh các giải pháp khảo sát với hệ thống Alloca theo bảy tiêu chí kỹ thuật trọng tâm.
+Bảng~\ref{tab:related_systems} đối chiếu các tính năng được mô tả trong tài liệu chính thức của bốn sản phẩm. Nhóm dùng cùng hai tiêu chí cho mọi sản phẩm gồm đối tượng có thể đặt và cách người dùng tìm hoặc chọn tài nguyên.
 
 \begin{table}[htbp]
 \centering
-\caption{Bảng so sánh các hệ thống liên quan và hệ thống Alloca đề xuất}
+\caption{Đối chiếu các giải pháp đặt tài nguyên theo tài liệu công khai}
 \label{tab:related_systems}
 \renewcommand{\arraystretch}{1.25}
-\begin{tabular}{|p{3.9cm}|>{\centering\arraybackslash}p{1.65cm}|>{\centering\arraybackslash}p{1.8cm}|>{\centering\arraybackslash}p{1.65cm}|>{\centering\arraybackslash}p{1.9cm}|>{\centering\arraybackslash}p{2.7cm}|}
+\begin{tabular}{|p{3cm}|p{4.5cm}|p{7.2cm}|}
 \hline
 \rowcolor{AllocaHeaderBg}
-\textbf{Tiêu chí đánh giá} & \textbf{Robin} & \textbf{Envoy} & \textbf{Kadence} & \textbf{Google Cal.} & \textbf{Alloca (Đề xuất)} \\
-\hline
-Tự chủ mã nguồn \& VPC riêng & Không & Không & Không & Không & \textbf{Có (Java/React)} \\ \hline
-Quản lý Phòng + Bàn + Thiết bị & Tốt & Chủ yếu Bàn & Chủ yếu Bàn & Phòng họp & \textbf{Cả 3 loại} \\ \hline
-Sơ đồ 2D trạng thái 2 bước & Có & Có & Có & Không & \textbf{Có (PNG/JPEG + SVG)} \\ \hline
-Phân quyền đặt hộ theo Department & Hạn chế & Hạn chế & Theo nhóm & Không & \textbf{Có (RBAC 3 cấp)} \\ \hline
-Lịch hoạt động riêng \& bảo vệ lịch & Cơ bản & Cơ bản & Cơ bản & Cơ bản & \textbf{Khóa kiểm tra 409} \\ \hline
-Cảnh báo quá tải tự động (7 ngày) & Có & Có & Có & Không & \textbf{Có (Single Episode)} \\ \hline
-Hợp đồng OpenAPI 3 & Giới hạn & Giới hạn & Giới hạn & API chung & \textbf{Chuẩn OpenAPI 3 + UI} \\ \hline
+\textbf{Giải pháp} & \textbf{Đối tượng đặt} & \textbf{Cách tìm và đặt tài nguyên} \\ \hline
+Robin [\ref{ref:robin}] & Bàn và phòng làm việc & Cấu hình bàn và phòng trên sơ đồ tầng để người dùng chọn vị trí đặt. \\ \hline
+Envoy [\ref{ref:envoy}] & Bàn, phòng và chỗ đỗ xe & Đặt qua ứng dụng hoặc lịch làm việc, với bản đồ không gian và nhắc lịch. \\ \hline
+Kadence [\ref{ref:kadence}] & Bàn và khu vực ngồi theo nhóm & Tìm bàn qua sơ đồ hoặc gợi ý chỗ gần đồng nghiệp. Có thể phân khu cho nhóm theo ngày. \\ \hline
+Google Calendar [\ref{ref:google-rooms}] & Phòng họp và tài nguyên như máy chiếu & Chọn phòng hoặc thiết bị khi tạo sự kiện lịch trong Google Workspace. \\ \hline
+Alloca & Phòng, bàn và thiết bị & Lọc danh mục hoặc chọn trên sơ đồ tầng. Người dùng kiểm tra khung giờ và phạm vi đặt chỗ trên cùng một ứng dụng. \\ \hline
 \end{tabular}
 \end{table}
 
-Qua bảng đối chiếu, có thể thấy \textbf{Alloca} không sao chép một nền tảng SaaS đóng mà giải quyết trực diện khoảng trống của các tổ chức cần tự chủ hoàn toàn hạ tầng và dữ liệu: kết hợp tính toàn vẹn giao dịch của hệ quản trị CSDL quan hệ (khóa bi quan mức hàng, bất biến đặt chỗ, lịch sử kiểm toán đầy đủ), phân quyền chặt chẽ theo cấu trúc phòng ban thực tế và trải nghiệm sơ đồ mặt bằng 2D an toàn trên chi phí hạ tầng tối ưu.
+Trọng tâm của Alloca là áp dụng cùng một bộ quy tắc đặt chỗ cho ba loại tài nguyên, hỗ trợ đặt hộ đúng phạm vi phòng ban và giữ lịch sử khi quản trị viên thay đổi trạng thái hoặc lịch hoạt động. Các tiêu chí nghiệm thu của Alloca gắn với những hành vi này và được trình bày ở chương kiểm thử.

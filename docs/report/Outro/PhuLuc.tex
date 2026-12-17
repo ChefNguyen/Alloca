@@ -50,15 +50,15 @@ Phụ lục này thống kê toàn bộ \textbf{50 phương thức/đường d�
 \texttt{GET} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability} & Floor Maps & Lấy marker khả dụng theo ngày (4 màu + ẩn) \\ \hline
 \texttt{GET} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability/\allowbreak check} & Floor Maps & Đánh giá nhị phân theo khoảng giờ được chọn \\ \hline
 \texttt{GET} & \texttt{/\allowbreak bookings} & Bookings & Lấy lịch sử booking theo phạm vi vai trò \\ \hline
-\texttt{POST} & \texttt{/\allowbreak bookings} & Bookings & Tạo booking mới dưới khóa \texttt{SELECT FOR UPDATE} \\ \hline
+\texttt{POST} & \texttt{/\allowbreak bookings} & Bookings & Tạo booking, hỗ trợ \texttt{Idempotency-Key} và khóa \texttt{SELECT FOR UPDATE} \\ \hline
 \texttt{GET} & \texttt{/\allowbreak bookings/\allowbreak \{bookingId\}} & Bookings & Lấy chi tiết một booking \\ \hline
-\texttt{POST} & \texttt{/\allowbreak bookings/\allowbreak \{bookingId\}/\allowbreak cancel} & Bookings & Hủy booking trước giờ bắt đầu \\ \hline
+\texttt{POST} & \texttt{/\allowbreak bookings/\allowbreak \{bookingId\}/\allowbreak cancel} & Bookings & Hủy trước giờ bắt đầu, hỗ trợ \texttt{Idempotency-Key} \\ \hline
 \texttt{GET} & \texttt{/\allowbreak bookings/\allowbreak \{bookingId\}/\allowbreak history} & Bookings & Lấy lịch sử chuyển trạng thái booking \\ \hline
 \texttt{GET} & \texttt{/\allowbreak notifications} & Notifications & Liệt kê thông báo của người dùng hiện tại \\ \hline
 \texttt{PATCH} & \texttt{/\allowbreak notifications/\allowbreak \{notificationId\}/\allowbreak read} & Notifications & Đánh dấu một thông báo đã đọc \\ \hline
 \texttt{PATCH} & \texttt{/\allowbreak notifications/\allowbreak read-all} & Notifications & Đánh dấu tất cả thông báo cá nhân là đã đọc \\ \hline
-\texttt{GET} & \texttt{/\allowbreak system/\allowbreak settings} & Notifications & Lấy cấu hình \texttt{reminderLeadMinutes} (Admin) \\ \hline
-\texttt{PATCH} & \texttt{/\allowbreak system/\allowbreak settings} & Notifications & Cập nhật \texttt{reminderLeadMinutes} (Admin) \\ \hline
+\texttt{GET} & \texttt{/\allowbreak system/\allowbreak settings} & Notifications & Lấy cấu hình \texttt{reminderMinutesBefore} (Admin) \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak system/\allowbreak settings} & Notifications & Cập nhật \texttt{reminderMinutesBefore} (Admin) \\ \hline
 \texttt{GET} & \texttt{/\allowbreak analytics/\allowbreak utilization} & Analytics & Phân tích tỷ lệ thời gian đã đặt theo kỳ \\ \hline
 \texttt{GET} & \texttt{/\allowbreak analytics/\allowbreak trends} & Analytics & Lấy xu hướng booking theo ngày bắt đầu \\ \hline
 \texttt{GET} & \texttt{/\allowbreak reports/\allowbreak utilization} & Analytics & Xuất dữ liệu báo cáo utilization theo kỳ \\ \hline
@@ -91,3 +91,26 @@ Phụ lục này thống kê toàn bộ \textbf{50 phương thức/đường d�
 \texttt{alloca.alerts.cron} & \texttt{0 5 0 * * ?} & Lịch chạy hàng ngày lúc 00:05 theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh}. \\ \hline
 \texttt{alloca.reminders.\allowbreak interval-ms} & \texttt{60000} & Chu kỳ quét nhắc lịch và hoàn tất booking mỗi 60 giây. \\ \hline
 \end{longtable}
+
+
+\section{Phụ lục C: Minh chứng kiểm tra API sửa lịch tài nguyên}
+\label{app:verification}
+Bộ Postman được chạy bằng Newman 6.2.1 trên backend \texttt{0955bc9} và cơ sở dữ liệu PostgreSQL 16 cục bộ tách riêng. Kết quả gồm \textbf{8 yêu cầu HTTP và 17 xác nhận đều đạt}. Hai đường dẫn Swagger UI và \texttt{/v3/api-docs} đã trả \texttt{200 OK}. Tài liệu SpringDoc sinh tại thời điểm chạy có OpenAPI 3.1.0, hai thao tác \texttt{GET}/\texttt{PUT} cho lịch tài nguyên và cấu hình Bearer JWT.
+
+\begin{longtable}{|p{3.5cm}|p{5.5cm}|p{5.4cm}|}
+\caption{Minh chứng HTTP cho ca thay lịch xung đột với booking đã xác nhận}
+\label{tab:schedule_evidence} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Thao tác} & \textbf{Đầu vào} & \textbf{Kết quả quan sát} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Thao tác} & \textbf{Đầu vào} & \textbf{Kết quả quan sát} \\ \hline
+\endhead
+Thiết lập dữ liệu & Admin tạo phòng, đặt lịch mở cửa 08:00--12:00 và tạo booking 09:00--10:00 cùng ngày. & Lưu lịch trả \texttt{200}. Tạo booking trả \texttt{201} với trạng thái \texttt{CONFIRMED}. \\ \hline
+Thay lịch hoạt động & \texttt{PUT} \path{/api/v1/resources/{id}/schedules} với khung giờ 13:00--17:00 thay cho khung giờ cũ. & \texttt{409 Conflict}, mã \texttt{RESOURCE\_SCHEDULE\_CONFLICTS\_WITH\_BOOKINGS}. Danh sách \texttt{conflictingBookingIds} chứa ID booking đã tạo. \\ \hline
+Đọc lại lịch & \texttt{GET} lịch tuần của cùng phòng. & \texttt{200 OK}. Payload lịch trùng với kết quả đọc trước đó và vẫn có khung 08:00--12:00. \\ \hline
+\end{longtable}
+
+Tệp collection, cấu hình môi trường mẫu, kết quả HTTP đã lược bỏ token và bản ghi coverage nằm trong \texttt{docs/report/evidence}. Các bước chạy lại từ dữ liệu local được ghi trong \texttt{README.md} của thư mục này.

@@ -14,8 +14,9 @@
 7. Lưu booking mới, ghi lịch sử trạng thái và lưu notification/outbox trong cùng transaction rồi commit.\newline
 8. Sau commit, kích hoạt phát thông báo (và adapter email nếu bật), trả về \texttt{201 Created}.
 }
-\ucrow{Luồng thay thế}{Không có.}
+\ucrow{Luồng thay thế}{Khi mất phản hồi, gửi lại cùng \texttt{Idempotency-Key} và cùng nội dung trong 24 giờ để nhận lại kết quả \texttt{201} ban đầu. Hệ thống chỉ tạo một booking.}
 \ucrow{Luồng ngoại lệ}{
+-- Khóa sai định dạng trả \texttt{400}. Dùng lại khóa còn hạn cho nội dung khác trả \texttt{422}.\newline
 -- \textbf{Vi phạm lưới 30 phút, quá khứ, qua đêm hoặc vượt 30 ngày:} Trả về \texttt{400 Bad Request}.\newline
 -- \textbf{Tài nguyên \texttt{SUSPENDED} hoặc nằm ngoài giờ mở cửa:} Trả về \texttt{409 Conflict} hoặc \texttt{400 Bad Request}.\newline
 -- \textbf{Xung đột lịch do đã có đặt chỗ trước hoặc luồng song song chiếm khóa thành công:} Rollback transaction, trả về \texttt{409 Conflict}.
@@ -34,8 +35,9 @@
 3. Backend kiểm tra vai trò và phạm vi: Employee chỉ đặt được cho chính mình; Manager chỉ đặt cho người cùng phòng ban; Admin đặt cho mọi tài khoản active.\newline
 4. Thực thi toàn bộ quy trình kiểm tra lịch, khóa \texttt{FOR UPDATE} và lưu giao dịch tương tự \texttt{UC-12}.
 }
-\ucrow{Luồng thay thế}{Không có.}
+\ucrow{Luồng thay thế}{Áp dụng cơ chế gửi lại của UC-12. Khóa thuộc người thực hiện đặt hộ. Mã người được đặt hộ là một phần của nội dung yêu cầu.}
 \ucrow{Luồng ngoại lệ}{
+-- Khóa sai định dạng trả \texttt{400}. Dùng lại khóa còn hạn cho nội dung khác trả \texttt{422}.\newline
 -- \textbf{Employee đặt hộ người khác hoặc Manager đặt hộ nhân viên phòng ban khác:} Trả về \texttt{403 Forbidden}.\newline
 -- \textbf{Người được đặt hộ đã bị khóa (\texttt{is\_active = false}):} Trả về \texttt{400 Bad Request} hoặc \texttt{409 Conflict}.
 }
@@ -48,7 +50,7 @@
 \ucrow{Tiền điều kiện}{Đã đăng nhập hợp lệ.}
 \ucrow{Hậu điều kiện}{Trả về dữ liệu lọc phân trang hoặc lịch sử trạng thái kèm tác nhân thay đổi (System là \texttt{null}).}
 \ucrow{Luồng tương tác chính}{
-1. Frontend gửi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak bookings} (lọc theo trạng thái, khoảng thời gian, tài nguyên, phạm vi).\newline
+1. Trang \texttt{/\allowbreak my-bookings} cho lọc theo trạng thái và khoảng ngày, đồng thời hỗ trợ sắp xếp và phân trang. Admin và Manager có phòng ban còn có thể chọn phạm vi phù hợp với vai trò. Frontend gửi các tham số tương ứng qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak bookings}.\newline
 2. Backend tự động áp đặt bộ lọc scope dựa trên \textit{phòng ban hiện tại của chủ booking (\texttt{user\_id})}: Employee chỉ thấy của mình; Manager thấy của mình và nhân viên cùng phòng ban; Admin thấy toàn bộ.\newline
 3. Người dùng chọn một booking để gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak bookings/\allowbreak \{bookingId\}} và \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak bookings/\allowbreak \{bookingId\}/\allowbreak history}.
 }
@@ -71,10 +73,11 @@
 3. Kiểm tra trạng thái còn \texttt{CONFIRMED} và $now_{server} < \text{start\_time}$.\newline
 4. Cập nhật \texttt{status = 'CANCELLED'}, ghi \texttt{booking\_status\_history}, tạo thông báo cho các bên liên quan (ngoại trừ chính người hủy), commit transaction và trả \texttt{204 No Content}.
 }
-\ucrow{Luồng thay thế}{Không có.}
+\ucrow{Luồng thay thế}{Gửi lại cùng \texttt{Idempotency-Key}, mã booking và lý do trong 24 giờ trả lại \texttt{204}. Lịch sử và thông báo hủy chỉ được ghi một lần.}
 \ucrow{Luồng ngoại lệ}{
+-- Khóa sai định dạng trả \texttt{400}. Dùng lại khóa còn hạn cho nội dung khác trả \texttt{422}.\newline
 -- \textbf{Không đúng chủ sở hữu hoặc ngoài phạm vi phòng ban:} Trả về \texttt{403 Forbidden}.\newline
--- \textbf{Booking đã đến giờ bắt đầu ($now \ge \text{start\_time}$), đã hoàn tất hoặc đã hủy trước đó:} Trả về \texttt{409 Conflict} (\texttt{BOOKING\_CANNOT\_BE\_CANCELLED}).
+-- \textbf{Booking đã đến giờ bắt đầu ($now \ge \text{start\_time}$), đã hoàn tất hoặc đã hủy trước đó và yêu cầu không phải lần gửi lại hợp lệ:} Trả về \texttt{409 Conflict} (\texttt{BOOKING\_CANNOT\_BE\_CANCELLED}).
 }
 \end{usecasespec}
 

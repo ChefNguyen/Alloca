@@ -82,8 +82,8 @@
 \ucrow{Tiền điều kiện}{Người dùng đã xác thực.}
 \ucrow{Hậu điều kiện}{Trả về trang danh sách tài nguyên phân trang hoặc thông tin chi tiết kèm danh sách khung giờ mở cửa.}
 \ucrow{Luồng tương tác chính}{
-1. Người dùng nhập từ khóa hoặc chọn bộ lọc (\texttt{zoneId}, \texttt{type}, \texttt{status}, \texttt{departmentId}, \texttt{minCapacity}).\newline
-2. Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak resources} với tham số phân trang.\newline
+1. Ở chế độ danh sách, người dùng lọc theo loại tài nguyên (\texttt{type}), khu vực (\texttt{zoneId}) hoặc trạng thái (\texttt{status}).\newline
+2. Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak resources} với bộ lọc đã chọn và tham số phân trang.\newline
 3. Hệ thống tự động loại bỏ tài nguyên \texttt{DELETED} khỏi danh mục thông thường và trả về kết quả.\newline
 4. Người dùng chọn một tài nguyên để xem chi tiết qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{resourceId\}}.
 }
@@ -96,80 +96,19 @@
 \begin{usecasespec}{UC-11: Tra cứu khung giờ trống theo ngày}
 \ucrow{Tác nhân}{Nhân viên, Quản lý, Quản trị viên.}
 \ucrow{Mô tả}{Tính toán và hiển thị các khoảng thời gian và slot 30 phút còn trống có thể đặt được của một tài nguyên vào một ngày cụ thể theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh}.}
-\ucrow{Điều kiện kích hoạt}{Người dùng chọn ngày trên màn hình chi tiết tài nguyên hoặc hộp thoại đặt chỗ.}
+\ucrow{Điều kiện kích hoạt}{Người dùng bấm \textit{Book this Resource} tại trang chi tiết tài nguyên để mở hộp thoại đặt chỗ, rồi chọn ngày trong hộp thoại.}
 \ucrow{Tiền điều kiện}{Tài nguyên chưa bị xóa mềm; ngày tra cứu hợp lệ (\texttt{YYYY-MM-DD}).}
 \ucrow{Hậu điều kiện}{Trả về danh sách các khoảng trống liên tục (\textit{free intervals}) và lưới slot 30 phút hợp lệ.}
 \ucrow{Luồng tương tác chính}{
-1. Frontend gửi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{resourceId\}/\allowbreak availability?\allowbreak date=YYYY-MM-DD}.\newline
+1. Khi mở hộp thoại đặt chỗ hoặc thay đổi ngày trong hộp thoại, Frontend gửi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{resourceId\}/\allowbreak availability?\allowbreak date=YYYY-MM-DD}.\newline
 2. Backend quy đổi ngày địa phương \texttt{Asia/\allowbreak Ho\_Chi\_Minh}, lấy lịch mở cửa của thứ tương ứng trong tuần.\newline
 3. Hợp nhất các cửa sổ tiếp giáp, cắt bỏ phần thời gian $\le now_{server}$ và phần nằm ngoài giới hạn 30 ngày.\newline
 4. Lấy tập booking \texttt{CONFIRMED} giao với ngày đó, thực hiện phép trừ tập khoảng nửa mở để tính các khoảng trống $\ge 30$ phút và chia lưới 30 phút.\newline
-5. Trả về danh sách slot khả dụng (trả rỗng nếu tài nguyên đang \texttt{SUSPENDED} hoặc đóng cửa).
+5. Hộp thoại dùng danh sách slot khả dụng để người dùng chọn giờ bắt đầu và kết thúc. Danh sách rỗng khi tài nguyên đang \texttt{SUSPENDED} hoặc đóng cửa.
 }
 \ucrow{Luồng thay thế}{Không có.}
 \ucrow{Luồng ngoại lệ}{
 -- \textbf{Sai định dạng ngày:} Trả về \texttt{400 Bad Request}.\newline
 -- \textbf{Tài nguyên không tồn tại hoặc \texttt{DELETED}:} Trả về \texttt{404 Not Found}.
-}
-\end{usecasespec}
-
-\begin{usecasespec}{UC-19: Tải lên ảnh sơ đồ mặt bằng tầng (PNG/JPEG)}
-\ucrow{Tác nhân}{Quản trị viên (Admin).}
-\ucrow{Mô tả}{Tải lên hoặc thay thế tệp ảnh mặt bằng dạng raster (PNG hoặc JPEG) cho một khu vực (\textit{Zone}).}
-\ucrow{Điều kiện kích hoạt}{Admin mở chức năng cấu hình sơ đồ mặt bằng của khu vực tại \texttt{/\allowbreak administration}.}
-\ucrow{Tiền điều kiện}{Tệp chọn có định dạng PNG hoặc JPEG hợp lệ, kích thước $\le 10$ MiB. Khu vực tồn tại và chưa bị xóa mềm.}
-\ucrow{Hậu điều kiện}{Ảnh được lưu trữ tại \texttt{maps/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak ...} (Amazon S3 trên môi trường AWS hoặc thư mục cục bộ ở môi trường dev); các trường \texttt{floor\_map\_url}, \texttt{floor\_map\_width}, \texttt{floor\_map\_height} của bảng \texttt{zones} được cập nhật.}
-\ucrow{Luồng tương tác chính}{
-1. Admin chọn tệp ảnh và gửi \texttt{PUT /\allowbreak api/\allowbreak v1/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak floor-map} qua \texttt{multipart/\allowbreak form-data}.\newline
-2. Backend kiểm tra dung lượng tệp không vượt quá 10 MiB ($10\,485\,760$ bytes).\newline
-3. Thành phần \texttt{FloorMapImageValidator} đọc trực tiếp chuỗi \textit{magic bytes} đầu tệp và giải mã kích thước ảnh thực tế (\texttt{ImageIO}), từ chối SVG và mọi định dạng giả mạo đuôi file.\newline
-4. Lưu ảnh vào storage (\texttt{HybridFloorMapStorage} hoặc \texttt{AwsFloorMapStorage}) dưới URL cùng origin \texttt{/\allowbreak maps/\allowbreak zones/\allowbreak ...}.\newline
-5. Cập nhật kích thước ảnh thực vào bảng \texttt{zones} và xác thực các marker đang có để bảo đảm tính tương thích tọa độ.
-}
-\ucrow{Luồng thay thế}{Nếu khu vực đã có ảnh sơ đồ cũ, ảnh mới ghi thay thế và cập nhật tham chiếu URL.}
-\ucrow{Luồng ngoại lệ}{
--- \textbf{Tệp vượt quá 10 MiB:} Trả về \texttt{413 Payload Too Large}.\newline
--- \textbf{Tệp là SVG, văn bản, hoặc sai chữ ký magic bytes PNG/JPEG:} Trả về \texttt{400 Bad Request} (\texttt{VALIDATION\_ERROR}).
-}
-\end{usecasespec}
-
-\begin{usecasespec}{UC-20: Định vị tọa độ pixel tài nguyên trên sơ đồ}
-\ucrow{Tác nhân}{Quản trị viên (Admin).}
-\ucrow{Mô tả}{Gán hoặc điều chỉnh tọa độ và kích thước khối đại diện (\textit{marker}) của một tài nguyên trên hệ tọa độ pixel gốc của ảnh mặt bằng khu vực.}
-\ucrow{Điều kiện kích hoạt}{Admin mở trình biên tập sơ đồ (\texttt{FloorMapEditorModal}) và nhấp/kéo chọn vị trí cho tài nguyên.}
-\ucrow{Tiền điều kiện}{Khu vực chứa tài nguyên đã có ảnh mặt bằng hợp lệ (\texttt{floor\_map\_width}, \texttt{floor\_map\_height} khác rỗng).}
-\ucrow{Hậu điều kiện}{Các cột \texttt{map\_x}, \texttt{map\_y}, \texttt{map\_width}, \texttt{map\_height} của tài nguyên được lưu bền vững trong \texttt{resources}.}
-\ucrow{Luồng tương tác chính}{
-1. Giao diện hiển thị ảnh mặt bằng cùng lưới tọa độ thực tế và tự tính quy đổi tọa độ chuột sang hệ tọa độ pixel gốc của ảnh.\newline
-2. Admin chọn tài nguyên, định vị khung hình chữ nhật (\texttt{mapX}, \texttt{mapY}, \texttt{mapWidth}, \texttt{mapHeight}) và nhấn Lưu.\newline
-3. Frontend gửi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{resourceId\}} kèm đối tượng \texttt{mapPosition}.\newline
-4. Backend kiểm tra các ràng buộc: $x \ge 0$, $y \ge 0$, $width > 0$, $height > 0$, đồng thời $x + width \le \text{floor\_map\_width}$ và $y + height \le \text{floor\_map\_height}$.\newline
-5. Lưu DB và trả về \texttt{200 OK}.
-}
-\ucrow{Luồng thay thế}{Admin có thể xóa vị trí marker bằng cách gửi \texttt{mapPosition = null} (tất cả 4 giá trị đều null).}
-\ucrow{Luồng ngoại lệ}{
--- \textbf{Tọa độ vượt ra ngoài biên ảnh gốc hoặc thiếu một trong bốn giá trị:} Trả về \texttt{400 Bad Request}.\newline
--- \textbf{Khu vực chưa tải ảnh mặt bằng:} Trả về \texttt{400 Bad Request}.
-}
-\end{usecasespec}
-
-\begin{usecasespec}{UC-21: Xem sơ đồ tương tác và đặt chỗ trực quan hai bước}
-\ucrow{Tác nhân}{Nhân viên, Quản lý, Quản trị viên.}
-\ucrow{Mô tả}{Quan sát trạng thái khả dụng của toàn bộ tài nguyên trong một khu vực theo ngày (bước 1) và thu hẹp theo khoảng giờ cụ thể để click đặt chỗ trực tiếp (bước 2).}
-\ucrow{Điều kiện kích hoạt}{Người dùng truy cập mục Sơ đồ tương tác tại \texttt{/\allowbreak find-resource} hoặc bảng tổng quan \texttt{/\allowbreak }.}
-\ucrow{Tiền điều kiện}{Người dùng đã đăng nhập; khu vực được chọn đã cấu hình ảnh mặt bằng.}
-\ucrow{Hậu điều kiện}{Hiển thị lớp phủ SVG chính xác theo kích thước màn hình; nếu người dùng chọn khung giờ trống và click vào marker Xanh lá, mở hộp thoại đặt chỗ với thông tin được điền sẵn.}
-\ucrow{Luồng tương tác chính}{
-1. \textbf{Bước 1 (Tổng quan ngày):} Người dùng chọn Khu vực và Ngày (\texttt{localDate}). Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability?\allowbreak date=...}.\newline
-2. Backend tính trạng thái từng tài nguyên gắn marker trong ngày: Xanh lá (trống toàn bộ slot hợp lệ), Vàng (trống một phần $\ge 30$p), Đỏ (kín hoặc không còn slot hợp lệ), Xám (\texttt{SUSPENDED}), Ẩn (\texttt{DELETED}).\newline
-3. Giao diện vẽ ảnh nền cùng lớp SVG overlay theo \texttt{viewBox = "0 0 floorMapWidth floorMapHeight"} kèm nhãn chữ/chú giải.\newline
-4. \textbf{Bước 2 (Khoảng giờ cụ thể):} Người dùng chọn \texttt{startTime} và \texttt{endTime}. Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability/\allowbreak check?\allowbreak startTime=...\allowbreak \&endTime=...}.\newline
-5. Backend đánh giá nhị phân: Xanh lá (\texttt{available = true}) nếu khoảng chọn hoàn toàn đặt được, hoặc Đỏ (\texttt{available = false}) nếu vướng lịch/ngoài giờ/tạm ngưng (tuyệt đối không hiển thị màu Vàng).\newline
-6. Người dùng nhấp vào một marker màu Xanh lá để mở ngay biểu mẫu \texttt{BookingModal} đã điền sẵn tài nguyên và khung giờ.
-}
-\ucrow{Luồng thay thế}{Ở chế độ Bước 1, người dùng vẫn có thể nhấp marker để chuyển tới trang chi tiết tài nguyên xem lịch trống.}
-\ucrow{Luồng ngoại lệ}{
--- \textbf{Khoảng thời gian chọn ở Bước 2 nhỏ hơn 30 phút hoặc sai múi giờ/quá 8 giờ:} Trả về \texttt{400 Bad Request}.\newline
--- \textbf{Trong thời gian người dùng nhìn bản đồ, tài nguyên vừa bị người khác đặt xong:} Khi bấm xác nhận đặt chỗ, giao dịch \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak bookings} với \texttt{SELECT FOR UPDATE} sẽ trả về \texttt{409 Conflict} an toàn.
 }
 \end{usecasespec}

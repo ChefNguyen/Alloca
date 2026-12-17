@@ -7,18 +7,32 @@
   \item \textbf{Tầng 1 -- Kiểm thử đơn vị và tầng WebMVC (Backend Unit \& Controller Tests):}
     Sử dụng JUnit 5, AssertJ và Mockito với \texttt{@WebMvcTest} cho lớp Controller và kiểm thử thuần (không phụ thuộc Spring Context) cho tầng Domain (\texttt{BookingTimeRules}, \texttt{AvailabilityCalculator}, \texttt{OperatingSchedule}, \texttt{FloorMapImageValidator}) cũng như các Service với Repository giả lập. Nhóm còn tích hợp kiểm thử hợp đồng tài liệu \texttt{OpenApiConfigTest} và \texttt{OpenApiSecurityTest} để phát hiện thiếu chú thích \texttt{@Tag}/\texttt{@Operation} trên bất kỳ endpoint mới nào.
   \item \textbf{Tầng 2 -- Kiểm thử tích hợp với PostgreSQL 16 thật (\texttt{Testcontainers}):}
-    Các lớp kiểm thử hậu tố \texttt{*IT.java} sử dụng \texttt{PostgreSQLContainer<>("postgres:16-alpine")}, chạy toàn bộ chuỗi di trú Flyway \texttt{V1}--\texttt{V6} và tiêm \texttt{MutableClock} để kiểm chứng chính xác hành vi khóa hàng \texttt{SELECT ... FOR UPDATE}, giao dịch nguyên tử, chỉ mục từng phần và truy vấn JDBC/JPA trong môi trường PostgreSQL thực thụ.
+    Các lớp kiểm thử hậu tố \texttt{*IT.java} sử dụng \texttt{PostgreSQLContainer<>("postgres:16-alpine")}, chạy toàn bộ chuỗi di trú Flyway \texttt{V1}--\texttt{V8} và tiêm \texttt{MutableClock} để kiểm chứng chính xác hành vi khóa hàng \texttt{SELECT ... FOR UPDATE}, giao dịch nguyên tử, chỉ mục từng phần và truy vấn JDBC/JPA trong môi trường PostgreSQL thực thụ.
   \item \textbf{Tầng 3 -- Kiểm thử API Client, UI Component và Build Frontend:}
     Kết hợp \texttt{node --test} (kiểm thử thuần lớp gọi API, quản lý phiên bộ nhớ RAM, chuẩn hóa múi giờ UTC+7, xây dựng chuỗi tham số) và \textbf{Vitest + Testing Library + jsdom} (kiểm thử hành vi hiển thị theo vai trò, hộp thoại đặt chỗ, sơ đồ mặt bằng, chuông thông báo, trang phân tích). Ngoài ra thực thi kiểm tra kiểu tĩnh \texttt{tsc -b}, đóng gói sản xuất \texttt{vite build} và bộ phân tích tĩnh \texttt{oxlint}.
   \item \textbf{Tầng 4 -- Kiểm thử định tuyến Worker biên:}
     Chạy \texttt{node --test deploy/cloudflare/worker.test.mjs} để xác nhận hành vi proxy đúng phương thức/header/cookie cho \texttt{/api/*}, tải ảnh qua \texttt{/maps/*}, chặn ghi trên \texttt{/maps/*}, SPA fallback và trả \texttt{502} không cache khi gốc riêng tư không phản hồi.
 \end{enumerate}
 
-\subsection{Kết quả thực thi kiểm thử tự động trên nhánh \texttt{develop}}
-Tại thời điểm hoàn thiện báo cáo trên nhánh \texttt{develop}, nhóm đã chạy lại toàn bộ các bộ kiểm thử không cần Docker và kiểm tra đóng gói, ghi nhận kết quả thực tế tại Bảng~\ref{tab:verified_test_runs}.
+\subsection{Kết quả thực thi kiểm thử tự động trên nhánh \texttt{main}}
+
+\textbf{Quy trình CI tự động (\texttt{ALC-60}).}
+Hai job chạy song song khi push lên bất kỳ nhánh nào hoặc khi mở pull request vào \texttt{main}/\texttt{develop}. Backend chạy Maven \texttt{verify} với JDK 17 và Testcontainers. Frontend dùng Node.js 24 để chạy lint, test, build và kiểm thử định tuyến Worker.
+
+\noindent\begin{minipage}{\linewidth}
+Mốc kiểm chứng là commit \texttt{0ff5d9b} của nhánh \texttt{main}. Hình~\ref{fig:evidence-ci} trích nhật ký CI ngày 17/12/2026, lần chạy 49981993969. Kết quả JaCoCo và Newman tại mục~\ref{sec:local-evidence} được đo riêng trên \texttt{0955bc9}.
+
+\medskip
+{\centering
+\includegraphics[width=\textwidth]{Images/evidence/github-ci.png}\par
+\captionof{figure}{GitHub CLI xác nhận hai job CI trên \texttt{main} hoàn tất thành công.}
+\label{fig:evidence-ci}
+}
+\end{minipage}
+
 
 \begin{longtable}{|p{3.4cm}|p{4.4cm}|p{2.5cm}|p{4.3cm}|}
-\caption{Kết quả kiểm thử thực tế được xác minh trên nhánh \texttt{develop}}
+\caption{Kết quả kiểm thử thực tế được xác minh trên nhánh \texttt{main}}
 \label{tab:verified_test_runs} \\
 \hline
 \rowcolor{AllocaHeaderBg}
@@ -30,12 +44,12 @@ Tại thời điểm hoàn thiện báo cáo trên nhánh \texttt{develop}, nhó
 \textbf{Bộ kiểm thử / Lệnh} & \textbf{Công cụ / Phạm vi} & \textbf{Kết quả} & \textbf{Ghi chú thực tế} \\
 \hline
 \endhead
-Backend Unit \& WebMvc \newline (\texttt{./mvnw test}) & JUnit 5 + Mockito + \texttt{@WebMvcTest} trên 62 tệp test & \textbf{450 run}, 0 fail, 0 error, 1 skip & Tệp bị skip là \texttt{DevSeedRunnerTest} (tiện ích seed thủ công có \texttt{@Disabled}). Tổng thời gian 01:17 phút. \\ \hline
-Frontend API Logic \newline (\texttt{node --test tests/*.test.ts}) & Node native test runner trên 5 tệp API & \textbf{30/30 pass}, 0 fail & Kiểm tra auth memory/refresh/CSRF, booking UTC+7, analytics CSV/scope, floormap upload, notifications. \\ \hline
-Frontend UI Suite \newline (\texttt{vitest run --run}) & Vitest 5.1.0 + Testing Library trên 7 tệp UI & \textbf{34/34 pass}, 0 fail & Bao gồm sidebar role, dashboard, floormap, session, notification settings, notifications bell, bookings. \\ \hline
-Frontend Build \& Types \newline (\texttt{npm run build}) & TypeScript \texttt{tsc -b} + Vite 8.3.0 & \textbf{Thành công}, 0 error & Biên dịch 2.016 module; sinh bundle CSS (33.65 kB) và JS (535.60 kB) hoàn chỉnh. \\ \hline
-Frontend Static Lint \newline (\texttt{npm run lint}) & \texttt{oxlint} trên 54 tệp (116 luật) & \textbf{0 error}, 9 warning & Các cảnh báo nhẹ về hook \texttt{set-state-in-effect} và biến chưa dùng tại 4 tệp giao diện. \\ \hline
-Cloudflare Worker \newline (\texttt{worker.test.mjs}) & Node native test runner & \textbf{4/4 pass}, 0 fail & Kiểm tra proxy API/maps, chặn ghi maps, SPA routing và mã 502 không cache. \\ \hline
+Backend Unit và WebMvc & Maven Surefire, JUnit 5, Mockito & \textbf{488 ca}, 487 đạt, 1 bỏ qua & \texttt{DevSeedRunnerTest} được vô hiệu hóa để chỉ chạy khi cần seed. \\ \hline
+Backend Integration & Maven Failsafe, Testcontainers PostgreSQL 16 & \textbf{63/63 đạt} & GitHub Actions, 8 lớp tích hợp và di trú Flyway V1--V8. \\ \hline
+Frontend API Logic & Node test runner & \textbf{35/35 đạt} & GitHub Actions kiểm tra API client và phiên trình duyệt. \\ \hline
+Frontend UI Suite & Vitest và Testing Library & \textbf{49/49 đạt} & GitHub Actions, 8 tệp kiểm thử giao diện. \\ \hline
+Frontend Build và Lint & TypeScript, Vite, Oxlint & \textbf{Build đạt} & GitHub Actions ghi nhận 7 cảnh báo lint, 0 lỗi. \\ \hline
+Cloudflare Worker & \texttt{worker.test.mjs} & \textbf{4/4 đạt} & GitHub Actions kiểm tra proxy, SPA fallback và phản hồi 502. \\ \hline
 \end{longtable}
 
 Bảng~\ref{tab:backend_test_breakdown} liệt kê phân bổ chi tiết số ca kiểm thử đơn vị theo từng phân hệ trong lần chạy Maven Surefire nói trên.
@@ -53,18 +67,20 @@ Bảng~\ref{tab:backend_test_breakdown} liệt kê phân bổ chi tiết số ca
 \textbf{Phân hệ} & \textbf{Lớp kiểm thử} & \textbf{Số test} & \textbf{Trạng thái} \\
 \hline
 \endhead
-\texttt{analytics} & \texttt{AnalyticsControllerTest} (13), \texttt{AnalyticsServiceTest} (15), \texttt{AlertEvaluationJobTest} (2), \texttt{AlertThresholdTest} (1) & 31 & 100\% Pass \\ \hline
-\texttt{auth} & \texttt{AuthControllerTest}, \texttt{UserControllerTest}, \texttt{DepartmentControllerTest}, \texttt{RefreshCookieTest}, \texttt{AuthServiceTest}, \texttt{UserServiceTest}, \texttt{DepartmentServiceTest}, \texttt{JwtAuthenticationFilterTest}, \texttt{CookieAuthCsrfFilterTest} & 68 & 100\% Pass \\ \hline
-\texttt{booking} & \texttt{BookingControllerTest}, \texttt{BookingCancellationControllerTest}, \texttt{BookingQueryControllerTest}, \texttt{BookingServiceTest}, \texttt{BookingQueryServiceTest}, \texttt{BookingCancellationServiceTest}, \texttt{BookingTimeRulesTest}, \texttt{AvailabilityCalculatorTest}, \texttt{TimeSlotTest}, \texttt{BookingCompletionJobTest} & 162 & 100\% Pass \\ \hline
-\texttt{config} & \texttt{OpenApiConfigTest} (2), \texttt{OpenApiSecurityTest} (2) & 4 & 100\% Pass \\ \hline
-\texttt{floormap} & \texttt{FloorMapControllerTest} (6), \texttt{FloorMapImageValidatorTest} (6), \texttt{FloorMapServiceTest} (7), \texttt{AwsFloorMapStorageTest} (4), \texttt{AwsFloorMapProfileWiringTest} (4), \texttt{HybridFloorMapStorageTest} (2) & 29 & 100\% Pass \\ \hline
-\texttt{notification} & \texttt{NotificationControllerTest} (3), \texttt{NotificationQueryServiceTest} (3), \texttt{NotificationServiceTest} (9), \texttt{ReminderWorkerTest} (9) & 24 & 100\% Pass \\ \hline
-\texttt{resource} & \texttt{ResourceControllerTest} (18), \texttt{ResourceScheduleControllerTest} (7), \texttt{ZoneControllerTest} (10), \texttt{ResourceServiceTest} (24), \texttt{ResourceScheduleServiceTest} (11), \texttt{ZoneServiceTest} (10), \texttt{OperatingScheduleTest} (7), \texttt{ResourceTest} (6), \texttt{ScheduleInputValidatorTest} (7) & 100 & 100\% Pass \\ \hline
-\texttt{util} & \texttt{BcryptHashGeneratorTest} (1), \texttt{DevSeedRunnerTest} (1 skipped) & 2 & 1 Pass, 1 Skip \\ \hline
+\texttt{analytics} & \texttt{AnalyticsControllerTest}, \texttt{AnalyticsServiceTest}, \texttt{AlertEvaluationJobTest} & 36 & 36 đạt \\ \hline
+\texttt{auth} & \texttt{AuthControllerTest}, \texttt{AuthProfileServiceTest}, \texttt{JwtServiceTest}, \texttt{UserServiceTest} & 100 & 100 đạt \\ \hline
+\texttt{booking} & \texttt{BookingServiceTest}, \texttt{BookingCreationRulesTest}, \texttt{BookingCancellationServiceTest}, \texttt{BookingCompletionJobTest} & 166 & 166 đạt \\ \hline
+\texttt{idempotency} & \texttt{IdempotencyServiceTest}, \texttt{IdempotencyHasherTest}, \texttt{IdempotencyKeyCleanupJobTest} & 18 & 18 đạt \\ \hline
+\texttt{config} & \texttt{OpenApiConfigTest}, \texttt{OpenApiSecurityTest} & 4 & 4 đạt \\ \hline
+\texttt{floormap} & \texttt{FloorMapControllerTest}, \texttt{FloorMapImageValidatorTest}, \texttt{FloorMapServiceTest} & 30 & 30 đạt \\ \hline
+\texttt{notification} & \texttt{NotificationControllerTest}, \texttt{NotificationQueryServiceTest}, \texttt{ReminderWorkerTest} & 26 & 26 đạt \\ \hline
+\texttt{resource} & \texttt{ResourceControllerTest}, \texttt{ResourceServiceTest}, \texttt{ResourceScheduleServiceTest} & 106 & 106 đạt \\ \hline
+\texttt{util} & \texttt{BcryptHashGeneratorTest}, \texttt{DevSeedRunnerTest} & 2 & 1 đạt, 1 bỏ qua \\ \hline
+\textbf{Tổng} & Các ca Surefire trên \texttt{0ff5d9b} & \textbf{488} & 487 đạt, 1 bỏ qua \\ \hline
 \end{longtable}
 
 \subsection{Bộ kiểm thử tích hợp PostgreSQL 16 (Failsafe / Testcontainers)}
-Bên cạnh bộ unit test chạy tức thời, nhóm thiết kế \textbf{07 bộ kiểm thử tích hợp (\texttt{*IT.java})} chạy với \texttt{PostgreSQLContainer<>("postgres:16-alpine")} trong quy trình CI (\texttt{./mvnw verify}) nhằm xác minh các hành vi chỉ xuất hiện ở tầng CSDL thực tế:
+Bên cạnh bộ unit test chạy tức thời, nhóm thiết kế \textbf{08 bộ kiểm thử tích hợp (\texttt{*IT.java})} chạy với \texttt{PostgreSQLContainer<>("postgres:16-alpine")} trong quy trình CI (\texttt{./mvnw verify}) nhằm xác minh các hành vi chỉ xuất hiện ở tầng CSDL thực tế:
 \begin{itemize}[leftmargin=1.5em]
   \item \texttt{BookingConcurrencyIT}: Mô phỏng nhiều luồng đồng thời đặt cùng một khung giờ trên cùng một tài nguyên; xác minh khóa \texttt{SELECT ... FOR UPDATE} chỉ cho duy nhất 1 luồng tạo thành công (\texttt{201}) và các luồng còn lại nhận \texttt{409 Conflict}, đồng thời kiểm chứng xung đột khi sửa lịch hoạt động và xóa mềm tài nguyên song song.
   \item \texttt{BookingQueryIT}: Xác minh lọc truy vấn theo phòng ban của chủ đặt chỗ, đặt hộ và nhật ký trạng thái trong PostgreSQL.
@@ -74,8 +90,18 @@ Bên cạnh bộ unit test chạy tức thời, nhóm thiết kế \textbf{07 b�
   \item \texttt{AlertNotificationIT}: Kiểm chứng chỉ mục duy nhất từng phần V5 ngăn duplicate cảnh báo active, định tuyến đúng Admin (Shared) và Manager (Department) và tự động đóng cảnh báo khi tỷ lệ hạ nhiệt.
 \end{itemize}
 
+\noindent\begin{minipage}{\linewidth}
+\textbf{Gửi lại yêu cầu đặt chỗ (TC-CONC-06).} Cả 9 ca trong \texttt{BookingIdempotencyIT} đều đạt. Khi 10 yêu cầu giống nhau dùng chung một khóa, chỉ một yêu cầu tạo booking. Chín yêu cầu còn lại nhận lại cùng mã booking và phản hồi \texttt{201}. Bộ kiểm thử còn kiểm tra hủy lặp, nội dung khác, khóa hết hạn và khả năng thử lại sau khi giao dịch thất bại.
+\par\medskip
+{\centering
+\includegraphics[width=\linewidth]{Images/evidence/booking-idempotency.png}\par
+\captionof{figure}{Nhật ký CI lần chạy 49981993969 cho Surefire, BookingIdempotencyIT và Failsafe.}
+\label{fig:booking-idempotency}
+}
+\end{minipage}
+
 \subsection{Ma trận đối chiếu tiêu chí nghiệm thu (Acceptance Test Traceability)}
-Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), Bảng~\ref{tab:acceptance_matrix} đối chiếu các nhóm ca kiểm thử nghiệm thu trọng tâm với cơ chế cài đặt và kiểm chứng tương ứng.
+Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), Bảng~\ref{tab:acceptance_matrix} đối chiếu một số hành vi đã kiểm chứng trong từng nhóm ca nghiệm thu. Trạng thái đạt áp dụng cho các hành vi được nêu trong từng dòng.
 
 \begin{longtable}{|>{\raggedright\arraybackslash}p{3.2cm}|p{4.6cm}|>{\raggedright\arraybackslash}p{4.9cm}|p{1.9cm}|}
 \caption{Ma trận truy vết tiêu chí nghiệm thu hệ thống Alloca}
@@ -91,21 +117,58 @@ Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), 
 \hline
 \endhead
 \texttt{\seqsplit{TC-TIME-01..06}} & Lưới 30 phút, độ dài 30p--8h, trong ngày \texttt{Asia/Ho\_Chi\_Minh}, không quá khứ, hạn 30 ngày, khoảng tiếp giáp hợp lệ. & \texttt{\seqsplit{BookingTimeRulesTest}}, \texttt{\seqsplit{AvailabilityCalculatorTest}}, \texttt{\seqsplit{bookingTime.ts}} test & Đạt (Unit + UI) \\ \hline
-\texttt{\seqsplit{TC-CONC-01..05}} & 20 luồng đồng thời chỉ 1 thành công; hủy trễ trả \texttt{409}; không tự hủy khi sửa lịch hay khóa user. & \texttt{\seqsplit{BookingConcurrencyIT}}, \texttt{\seqsplit{BookingServiceTest}} & Đạt (CI + Unit) \\ \hline
-\texttt{\seqsplit{TC-SCOPE-01..04}} & Manager chỉ đặt/xem/hủy booking của user cùng phòng ban; đặt phòng ban khác vẫn được nếu tài nguyên rảnh. & \texttt{\seqsplit{BookingQueryServiceTest}}, \texttt{\seqsplit{BookingQueryIT}}, \texttt{\seqsplit{AnalyticsServiceTest}} & Đạt (Unit + IT) \\ \hline
-\texttt{\seqsplit{TC-RES-01..04}} & Không cho xóa trực tiếp khi \texttt{AVAILABLE}; chặn xóa nếu còn booking chưa xong; ẩn \texttt{DELETED}. & \texttt{\seqsplit{ResourceServiceTest}}, \texttt{\seqsplit{ResourceScheduleServiceTest}} & Đạt (Unit) \\ \hline
+\texttt{\seqsplit{TC-CONC-01..05}} & Đặt cùng giờ có đúng một yêu cầu thành công. Hai khung tiếp giáp đều thành công. Kiểm tra rollback và cập nhật lịch đồng thời. & \texttt{\seqsplit{BookingConcurrencyIT}}, \texttt{\seqsplit{BookingServiceTest}} & Đạt (CI + Unit) \\ \hline
+\texttt{\seqsplit{TC-CONC-06}} & Thử lại tạo và hủy với cùng khóa, đổi nội dung và thu hồi khóa hết hạn. & \texttt{\seqsplit{BookingIdempotencyIT}}, Hình~\ref{fig:booking-idempotency}. & 9/9 đạt \\ \hline
+\texttt{\seqsplit{TC-SCOPE-01..04}} & Kiểm tra truy vấn booking theo phòng ban hiện tại của chủ booking và giới hạn khi dùng bộ lọc hoặc truy cập trực tiếp bằng ID. & \texttt{\seqsplit{BookingQueryServiceTest}}, \texttt{\seqsplit{BookingQueryIT}}, \texttt{\seqsplit{AnalyticsServiceTest}} & Đạt (Unit + IT) \\ \hline
+\texttt{\seqsplit{TC-RESOURCE-01..02}} & Lịch mới xung đột trả \texttt{409} và giữ lịch cũ. Chặn xóa khi còn booking hoặc tài nguyên còn \texttt{AVAILABLE}. & \texttt{\seqsplit{ResourceServiceTest}}, \texttt{\seqsplit{ResourceScheduleServiceTest}}, Newman & Đạt (Unit + API) \\ \hline
 \texttt{\seqsplit{TC-NOTIF-01..08}} & Xác nhận đặt/hủy, khử trùng người nhận, loại trừ đặt phút chót, đánh dấu đọc \texttt{read\_at}, quyền đọc riêng tư. & \texttt{\seqsplit{NotificationServiceTest}}, \texttt{\seqsplit{ReminderWorkerTest}}, \texttt{\seqsplit{NotificationPersistenceIT}} & Đạt (Unit + IT) \\ \hline
 \texttt{\seqsplit{TC-JOB-01..04}} & Hoàn tất tự động \texttt{changed\_by=null}, bỏ qua nhắc trễ quá 5 phút, quét bù khi restart không trùng lặp. & \texttt{\seqsplit{BookingCompletionWorkerTest}}, \texttt{\seqsplit{BookingCompletionIT}}, \texttt{\seqsplit{ReminderConcurrencyIT}} & Đạt (Unit + IT) \\ \hline
 \texttt{\seqsplit{TC-STAT-01..06}} & Bỏ qua \texttt{CANCELLED}, cắt khoảng nửa mở, mẫu số 0 trả \texttt{null}, ngưỡng $> 85\%$ tuyệt đối, chống spam V5, xuất CSV. & \texttt{\seqsplit{AnalyticsServiceTest}}, \texttt{\seqsplit{AlertEvaluationJobTest}}, \texttt{\seqsplit{AlertNotificationIT}} & Đạt (Unit + IT) \\ \hline
 \texttt{\seqsplit{TC-MAP-01..04}} & Chặn SVG/giả mạo bằng magic bytes, vượt 10 MiB trả 413, quy trình 2 bước (4 màu $\to$ 2 màu), click-to-book. & \texttt{\seqsplit{FloorMapImageValidatorTest}}, \texttt{\seqsplit{FloorMapServiceTest}}, \texttt{\seqsplit{floormap.ui.test.tsx}} & Đạt (Unit + UI) \\ \hline
 \texttt{\seqsplit{TC-AUTH-01..04}} & Tài khoản khóa bị chặn ngay \texttt{401}, đổi mật khẩu vô hiệu refresh token, cookie HttpOnly + CSRF origin. & \texttt{\seqsplit{AuthServiceTest}}, \texttt{\seqsplit{RefreshCookieTest}}, \texttt{\seqsplit{CookieAuthCsrfFilterTest}}, \texttt{\seqsplit{AuthIT}} & Đạt (Unit + IT + JS) \\ \hline
-\texttt{\seqsplit{TC-DEPLOY-01..02}} & Định tuyến Worker, SPA deep reload, TLS RDS, khôi phục khi rollback container. & \texttt{\seqsplit{worker.test.mjs}}, \texttt{\seqsplit{deploy-aws.yml}} smoke test & Đạt (Demo env) \\ \hline
+\texttt{\seqsplit{TC-DEPLOY-01}} & Smoke test tuyến SPA và xác thực API trên bản demo. & Hình~\ref{fig:evidence-release}. Kiểm tra trang chủ, deep link và API chưa đăng nhập. & Đạt phạm vi smoke \\ \hline
+\texttt{\seqsplit{TC-DEPLOY-02}} & Đo API tạo booking và đọc danh mục hoặc lịch trống sau khi ứng dụng khởi động ổn định. & Kế hoạch yêu cầu tải dưới 50 request đang xử lý đồng thời và thống kê độ trễ trong môi trường nghiệm thu. & Chưa đo \\ \hline
 \end{longtable}
 
-\subsection{Đánh giá trung thực về giới hạn kiểm thử hiện tại}
-Bên cạnh kết quả kiểm thử tự động khả quan, nhóm ghi nhận trung thực ba hạn chế cần tiếp tục bổ sung ở giai đoạn nâng cao:
+\subsection{Minh chứng các ca nghiệm thu tiêu biểu}
 \begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Chưa thực hiện kiểm thử chịu tải (Load/Stress Test) diện rộng:} Các mục tiêu \texttt{NFR-PERF-01/02} ($< 300\text{ ms}$ đọc và $< 1\text{ s}$ đặt chỗ) được thiết kế tối ưu qua chỉ mục và không gọi HTTP ngoại tuyến trong lúc giữ lock, nhưng chưa được đo đạc bằng kịch bản k6/JMeter hàng trăm người dùng đồng thời trên cụm EC2/RDS thật.
+  \item \textbf{Đặt chỗ đồng thời (TC-CONC-01).} \texttt{BookingConcurrencyIT} gửi 20 yêu cầu cùng tài nguyên và khoảng giờ. Trên CI, kiểm thử xác nhận một phản hồi \texttt{201} và 19 phản hồi \texttt{409}. PostgreSQL chỉ có một booking, một dòng lịch sử và một thông báo xác nhận.
+  \item \textbf{Phạm vi của Manager (TC-SCOPE-04).} \texttt{BookingQueryIT} cho Manager xem booking của nhân viên cùng phòng ban. Khi nhân viên chuyển phòng ban, truy cập lại chi tiết và lịch sử bằng ID cũ nhận \texttt{403}. Admin vẫn xem được lịch sử. Ca kiểm thử đạt trên CI.
+  \item \textbf{Bảo vệ lịch hoạt động (TC-RESOURCE-01).} Newman tạo booking 09:00--10:00 khi lịch mở cửa là 08:00--12:00. Thay lịch bằng 13:00--17:00 trả \texttt{409} kèm ID booking. Đọc lại từ API cho kết quả 08:00--12:00. Ca chạy dùng dữ liệu mẫu cục bộ và được minh họa trong Hình~\ref{fig:evidence-newman}.
+\end{itemize}
+
+\subsection{Kiểm thử API và độ bao phủ mã nguồn}
+\label{sec:local-evidence}
+\noindent\begin{minipage}{\linewidth}
+\textbf{Kiểm tra API sửa lịch bằng Postman (\texttt{ALC-62}).}
+Bộ Postman chạy trên \texttt{0955bc9} với PostgreSQL 16. Khi lịch mới làm booking đã xác nhận rơi ngoài giờ mở cửa, API trả \texttt{409} kèm ID booking bị ảnh hưởng. Lần đọc tiếp theo xác nhận lịch cũ được giữ.
+
+\medskip
+{\centering
+\includegraphics[width=\textwidth]{Images/evidence/newman-schedule.png}\par
+\captionof{figure}{Trích kết quả Newman. Yêu cầu sửa lịch trả mã 409 và lần đọc sau xác nhận lịch cũ được giữ.}
+\label{fig:evidence-newman}
+}
+\end{minipage}
+
+\medskip
+
+\noindent\begin{minipage}{\linewidth}
+\textbf{Độ bao phủ \texttt{BookingService} (\texttt{ALC-63}).}
+JaCoCo 0.8.13 đo trên bộ Surefire của commit \texttt{0955bc9}. Lớp \texttt{BookingService} đạt \textbf{92,74\% số dòng} (166/179) và \textbf{80,56\% số nhánh} (87/108), đều vượt mốc 70\%.
+
+\medskip
+{\centering
+\includegraphics[width=\textwidth]{Images/evidence/jacoco-booking.png}\par
+\captionof{figure}{Số nhánh và dòng bỏ sót hoặc được bao phủ trong báo cáo JaCoCo của \texttt{BookingService}, đo trong lần chạy Surefire cục bộ.}
+\label{fig:evidence-jacoco}
+}
+\end{minipage}
+
+\subsection{Giới hạn kiểm thử hiện tại}
+Các kết quả trên có ba giới hạn:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Chưa thực hiện kiểm thử chịu tải (Load/Stress Test) diện rộng:} Các mục tiêu \texttt{NFR-PERF-01/02} ($< 1\text{ s}$ tạo booking và $< 500\text{ ms}$ đọc danh mục hoặc lịch trống) chưa được đo theo quy trình của TC-DEPLOY-02.
   \item \textbf{Phạm vi \texttt{mvnw verify} phụ thuộc Docker:} Trong môi trường cục bộ không khởi chạy Docker Engine, các tệp \texttt{*IT.java} chỉ được thực thi trọn vẹn trên runner Ubuntu của GitHub Actions (\texttt{ci.yml}).
   \item \textbf{Kênh Email P2 và Giám sát hạ tầng ngoài:} Cơ chế Outbox đã sẵn sàng cho adapter email nhưng Phase 1 chưa đấu nối nhà cung cấp gửi thư sản xuất (SES/SendGrid); đồng thời trên AWS demo, cảnh báo EC2 mới dừng ở mức CloudWatch Status Check qua SNS (chưa triển khai mã hóa ổ EBS gốc hay kiểm tra HTTP liên tục từ bên ngoài).
 \end{itemize}

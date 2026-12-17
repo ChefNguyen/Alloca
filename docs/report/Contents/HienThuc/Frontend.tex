@@ -1,0 +1,23 @@
+\subsection{Cài đặt Frontend}
+
+\subsubsection{Bố cục ứng dụng và quản lý phiên}
+Trên Frontend, bộ khung giao diện được dựng thống nhất theo bảng màu Alloca (\texttt{\#D97757} cam nhấn, \texttt{\#242424} than chì) với các thành phần bố cục dùng chung tại \texttt{src/\allowbreak components/\allowbreak layout/\allowbreak }:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{AppLayout.tsx}, \texttt{Sidebar.tsx} và \texttt{Header.tsx}: Tổ chức thanh điều hướng bên theo vai trò (\texttt{SidebarContext.tsx} nhớ trạng thái đóng/mở, ẩn các mục \textit{Analytics} đối với \texttt{EMPLOYEE} và \textit{Administration} đối với \texttt{EMPLOYEE}/\texttt{MANAGER}) kết hợp thanh tiêu đề hiển thị vai trò, chuông thông báo và hồ sơ người dùng.
+  \item \texttt{src/\allowbreak lib/\allowbreak api.ts} và \texttt{src/\allowbreak lib/\allowbreak bookingTime.ts}: Cài đặt trình bao bọc \texttt{fetch} hợp nhất xử lý đính kèm header \texttt{Authorization: Bearer <accessToken>}, tự động thử làm mới token một lần duy nhất khi gặp mã \texttt{401} (gom các request \texttt{401} đồng thời vào chung một lời gọi \texttt{/\allowbreak auth/\allowbreak refresh}), giải mã phản hồi lỗi \texttt{ErrorResponse} và quy đổi thời gian form sang múi giờ UTC+7 độc lập với múi giờ trình duyệt của người dùng.
+  \item \textbf{Quản lý phiên trong bộ nhớ (\texttt{authStorage.ts}, \texttt{AuthContext.tsx}, \texttt{Login.tsx}):}
+    Lưu Access Token thuần trong bộ nhớ JavaScript qua external store, chủ động xóa khóa cũ \texttt{alloca.session} nếu còn sót lại trong Web Storage, dùng biến đếm \texttt{sessionVersion} ngăn phản hồi \texttt{/\allowbreak refresh} đến muộn ghi đè trạng thái đã đăng xuất hoặc phiên tài khoản mới đăng nhập.
+\end{itemize}
+
+\subsubsection{Tìm kiếm tài nguyên và gửi yêu cầu đặt chỗ}
+    Danh mục \texttt{FindResource.tsx} có phân trang và ba bộ lọc theo loại, khu vực và trạng thái. API danh mục còn hỗ trợ từ khóa, phòng ban và sức chứa tối thiểu. Trang chi tiết hiển thị lịch mở cửa theo tuần. Người dùng bấm \textit{Book this Resource} để chọn ngày và xem các slot trống trong hộp thoại đặt chỗ. Trang \texttt{/\allowbreak administration} có các tab quản trị tài nguyên, khu vực, phòng ban và người dùng.
+
+Để tránh tạo hoặc hủy lặp khi gửi lại yêu cầu, hai thành phần \texttt{BookingModal} và \texttt{MyBookings} giữ nguyên khóa \texttt{Idempotency-Key} khi mất kết nối hoặc nhận lỗi \texttt{5xx}. Nếu người dùng thay đổi nội dung rồi gửi lại hoặc lần trước kết thúc bằng lỗi \texttt{4xx}, trình duyệt dùng khóa mới.
+
+\subsubsection{Sơ đồ tương tác và bảng phân tích}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Trình biên tập tọa độ và Bản đồ đặt chỗ trực quan (\texttt{FloorMapEditorModal.tsx}, \texttt{FloorMapViewer.tsx}):}
+    Admin sử dụng \texttt{FloorMapEditorModal} để kéo/vẽ hoặc click định vị từng tài nguyên trực tiếp lên ảnh nền, tự động quy đổi tọa độ chuột màn hình sang hệ tọa độ pixel gốc của ảnh trước khi gọi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{id\}}. Ở phía người dùng, \texttt{FloorMapViewer} dựng lớp phủ \texttt{<svg viewBox="0 0 width height">} khớp tuyệt đối lên ảnh nền kèm chú giải nhãn chữ cho cả người khiếm thị màu. Khi đang ở chế độ khung giờ cụ thể (Bước 2), người dùng nhấp vào một marker màu xanh lá (\texttt{\#4CAF7D}) sẽ kích hoạt thẳng \texttt{BookingModal} điền sẵn tài nguyên, ngày và khoảng giờ vừa chọn (\texttt{ALC-57}).
+  \item \textbf{Bảng điều khiển Analytics UI (\texttt{Analytics.tsx}):}
+    Hiển thị các thẻ chỉ số tổng quan (tỷ lệ sử dụng trung bình, số giờ đặt, số cảnh báo đang mở), biểu đồ phân bổ theo loại và xu hướng theo ngày, danh sách cảnh báo kèm nút \textit{Xác nhận đã xem (Acknowledge)} gọi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak alerts/\allowbreak \{alertId\}/\allowbreak acknowledge}, bộ chọn kỳ tuần/tháng, bộ lọc phòng ban (khóa đúng phòng ban đối với Manager) và nút tải xuống CSV.
+\end{itemize}

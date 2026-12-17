@@ -69,3 +69,22 @@ Cảnh báo hạ tầng & CloudWatch EC2 Status Check kết nối Amazon SNS g�
 \end{table}
 
 Bên cạnh cấu hình hạ tầng, bộ dữ liệu mẫu trình diễn (\texttt{docs/database/rds-demo.md}) được khởi tạo nhất quán trên RDS và S3 bao gồm: \textbf{02 phòng ban}, \textbf{05 tài khoản đại diện} đủ 3 vai trò Admin/Manager/Employee, \textbf{02 khu vực} (\textit{Lotus} và \textit{Bamboo} kèm hai ảnh sơ đồ \texttt{1440$\times$900 px}), \textbf{06 tài nguyên} vật lý, \textbf{42 khung giờ hoạt động tuần} và \textbf{21 bản ghi đặt chỗ} minh họa đầy đủ các kịch bản sử dụng, hủy lịch, cảnh báo vượt ngưỡng và hiển thị trực quan trên bản đồ 2D.
+
+\subsection{Chạy lại bản kiểm chứng và truy vết bản demo}
+\noindent\begin{minipage}{\linewidth}
+CI đã kiểm thử \texttt{Idempotency-Key} trên \texttt{main} tại \texttt{0ff5d9b}. Bản demo dưới đây được phát hành trước khi tính năng này được hợp nhất. Hình~\ref{fig:evidence-release} ghi kết quả workflow phát hành 49783347083, chạy từ \texttt{main} tại \texttt{2a574d4} ngày 16/12/2026. Bước smoke test kiểm tra trang chủ, tải trực tiếp \texttt{/my-bookings} và nhận \texttt{401} khi gọi \texttt{/api/v1/auth/me} mà chưa đăng nhập.
+
+\medskip
+{\centering
+\includegraphics[width=\textwidth]{Images/evidence/github-release.png}\par
+\captionof{figure}{Kết quả bước kiểm tra định tuyến trong workflow phát hành từ \texttt{main}.}
+\label{fig:evidence-release}
+}
+\end{minipage}
+
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item Chuẩn bị Java 17 trở lên, Node.js 24 và một cơ sở dữ liệu PostgreSQL 16 dành riêng cho kiểm thử. Sao chép \texttt{backend/.env.example} thành \texttt{backend/.env}, rồi điền kết nối PostgreSQL và khóa JWT của môi trường local.
+  \item Từ thư mục gốc, chạy \texttt{./backend/mvnw -f backend/pom.xml spring-boot:run}. Spring Boot áp dụng các di trú Flyway. Chạy \texttt{./backend/scripts/run-dev-seed.sh} trên cơ sở dữ liệu local nếu cần tài khoản và khu vực mẫu.
+  \item Trong thư mục \texttt{frontend}, chạy \texttt{npm ci} rồi \texttt{npm run dev}. Để kiểm tra lại, dùng \texttt{npm test} và \texttt{npm run build} cho Frontend, cùng \texttt{./backend/mvnw -f backend/pom.xml test} cho Backend. Dùng mục tiêu \texttt{verify} với Docker đang chạy để thực thi bộ Testcontainers.
+\end{enumerate}

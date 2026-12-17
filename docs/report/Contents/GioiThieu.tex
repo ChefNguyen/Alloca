@@ -65,7 +65,7 @@ Phân tích \& Sơ đồ & Tỷ lệ thời gian đã đặt theo tuần/tháng,
 \textbf{Phần chung của cả 3 thành viên} & Kiến trúc, Đặc tả, DB \& Kiểm thử tích hợp &
 \begin{itemize}[leftmargin=1.1em,nosep]
   \item Phân tích yêu cầu, biên soạn \texttt{SRS.md}, \texttt{business-rules.md}, \texttt{test-plan.md}.
-  \item Thiết kế ERD (12 bảng), baseline Flyway \texttt{V1\_\_initial\_schema.sql}, hợp đồng \texttt{openapi.yaml}.
+  \item Thiết kế ERD ban đầu (12 bảng), baseline Flyway \texttt{V1\_\_initial\_schema.sql}, hợp đồng \texttt{openapi.yaml}.
   \item Thiết kế bộ 15 sơ đồ PlantUML chuẩn hóa (gồm Chen ERD, Class Diagram, Use Case, Sequence, Activity, State, Architecture) và hệ thống Design System (\texttt{\#D97757}, \texttt{\#242424}).
   \item Đồng bộ hợp nhất các nhánh tính năng vào \texttt{develop}/\texttt{main} và hoàn thiện báo cáo.
 \end{itemize} & Nền tảng chung (100\% đồng thuận) \\ \hline
@@ -101,8 +101,8 @@ Phần nội dung chính của báo cáo được tổ chức thành 09 chương
   \item \textbf{Chương 2 -- Cơ sở lý thuyết và Các hệ thống liên quan:} Trình bày nền tảng công nghệ được lựa chọn cùng bảng đối chiếu các giải pháp đặt chỗ trên thị trường.
   \item \textbf{Chương 3 -- Đặc tả yêu cầu hệ thống:} Hệ thống hóa tác nhân, module, yêu cầu chức năng (\texttt{FR}), phi chức năng (\texttt{NFR}) và các quy tắc nghiệp vụ cốt lõi (\texttt{BR}).
   \item \textbf{Chương 4 -- Đặc tả chi tiết các Use Case:} Trình bày sơ đồ Use Case tổng quát, ma trận RBAC và bảng đặc tả chính thức cho toàn bộ 21 Use Case (\texttt{UC-01} đến \texttt{UC-21}).
-  \item \textbf{Chương 5 -- Phân tích và Thiết kế hệ thống:} Phân tích quy trình nghiệp vụ BPMN 2.0, các sơ đồ tuần tự và trạng thái, giải pháp kỹ thuật chuyên sâu, kiến trúc hệ thống, thiết kế giao diện và thiết kế cơ sở dữ liệu 12 bảng qua 06 phiên bản migration.
-  \item \textbf{Chương 6 -- Hiện thực hệ thống:} Trình bày chi tiết quá trình cài đặt phần nền tảng chung và phần hiện thực riêng biệt của từng thành viên trên Backend và Frontend.
+  \item \textbf{Chương 5 -- Phân tích và Thiết kế hệ thống:} Phân tích quy trình nghiệp vụ BPMN 2.0, các sơ đồ tuần tự và trạng thái, giải pháp kỹ thuật chuyên sâu, kiến trúc hệ thống, thiết kế giao diện và thiết kế cơ sở dữ liệu 13 bảng qua 08 phiên bản migration.
+  \item \textbf{Chương 6 -- Cài đặt và tích hợp hệ thống.} Trình bày Frontend, Backend, giao diện người dùng trên bản triển khai và tài liệu API theo phân hệ.
   \item \textbf{Chương 7 -- Kiểm thử và Đánh giá hệ thống:} Mô tả chiến lược kiểm thử, kết quả thực thi unit test, integration test với Testcontainers PostgreSQL 16, kiểm thử Frontend/Worker và ma trận đối chiếu tiêu chí nghiệm thu.
   \item \textbf{Chương 8 -- Triển khai hệ thống:} Trình bày kiến trúc vận hành thực tế trên AWS và Cloudflare Workers VPC, luồng CI/CD qua GitHub OIDC, cùng cơ chế sao lưu và rollback.
   \item \textbf{Chương 9 -- Tổng kết và Hướng phát triển:} Đánh giá mức độ hoàn thành của nhóm và từng cá nhân, chỉ ra các giới hạn của Phase 1 và đề xuất hướng mở rộng Phase 2.

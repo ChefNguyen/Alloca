@@ -1,0 +1,99 @@
+\clearpage
+\subsection{Tài liệu và tích hợp API}
+
+\subsubsection{Hợp đồng OpenAPI và Swagger UI}
+\noindent\begin{minipage}{\linewidth}
+\textbf{Hợp đồng API và Swagger UI (\texttt{ALC-61}).}
+Hệ thống dùng \texttt{springdoc-openapi-starter-webmvc-ui} 2.8.8 để sinh hợp đồng từ chú thích của controller. \texttt{OpenApiConfig} khai báo Bearer JWT và \texttt{SecurityConfig} cho phép đọc Swagger UI và \texttt{/v3/api-docs}. Hai địa chỉ trả \texttt{HTTP 200} khi chạy cục bộ. \texttt{OpenApiConfigTest} và \texttt{OpenApiSecurityTest} kiểm tra các khai báo tài liệu và bảo mật.
+
+\medskip
+{\centering
+\includegraphics[width=\textwidth]{Images/evidence/springdoc-schedule.png}\par
+\captionof{figure}{Hợp đồng SpringDoc của API lịch hoạt động, truy vấn bằng jq.}
+\label{fig:evidence-openapi}
+}
+\end{minipage}
+
+
+\subsubsection{Xác thực và xử lý phản hồi lỗi}
+Với các API yêu cầu xác thực, ứng dụng gửi access token trong trường \texttt{Authorization} theo cơ chế Bearer. Máy chủ kiểm tra quyền theo vai trò và phạm vi dữ liệu. Mã 401 cho biết yêu cầu chưa được xác thực hợp lệ, còn mã 403 cho biết tài khoản thiếu quyền thực hiện thao tác.
+
+Ở tầng biên giao tiếp HTTP, lớp \texttt{com.alloca.common.exception.GlobalExceptionHandler} (\texttt{@RestControllerAdvice}) chặn toàn bộ ngoại lệ nghiệp vụ (\texttt{ApiException}), lỗi xác thực đầu vào (\texttt{MethodArgumentNotValidException}, \texttt{HandlerMethodValidationException}), lỗi quá tải tệp (\texttt{MaxUploadSizeExceededException}) và lỗi xác thực để đóng gói đồng nhất về định dạng \texttt{application/\allowbreak problem+json} theo bản ghi \texttt{ErrorResponse}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{timestamp}: Thời điểm phát sinh lỗi chuẩn UTC ISO-8601.
+  \item \texttt{status} \& \texttt{code}: Mã HTTP và hằng số máy đọc thuộc enum \texttt{ErrorCode} (ví dụ \texttt{VALIDATION\_ERROR}, \texttt{ACCESS\_DENIED}, \texttt{BOOKING\_TIME\_CONFLICT}, \texttt{BOOKING\_CANNOT\_BE\_CANCELLED}, \texttt{OUTSIDE\_OPERATING\_HOURS}, \texttt{RESOURCE\_SCHEDULE\_CONFLICTS\_WITH\_BOOKINGS}, \texttt{ALERT\_CANNOT\_BE\_ACKNOWLEDGED}...).
+  \item \texttt{path}, \texttt{correlationId} \& \texttt{fieldErrors}: Đường dẫn gọi lỗi, mã truy vết yêu cầu và danh sách lỗi chi tiết từng trường đầu vào.
+\end{itemize}
+
+Khi cập nhật lịch tuần làm một lượt đặt đã xác nhận nằm ngoài giờ hoạt động, máy chủ trả về mã 409. Ứng dụng cần hiển thị xung đột để quản trị viên điều chỉnh lịch. Kết quả kiểm tra trường hợp này nằm ở mục~\ref{sec:local-evidence}.
+
+\subsubsection{Danh mục API theo phân hệ}
+Các bảng sau nhóm các thao tác theo chức năng. Với thao tác tạo và hủy đặt chỗ, ứng dụng có thể gửi thêm \texttt{Idempotency-Key} để máy chủ nhận diện lần gửi lại cùng yêu cầu.
+\begin{longtable}{|p{1.5cm}|p{5.8cm}|p{2.7cm}|p{4.6cm}|}
+\caption{Xác thực, đặt chỗ, thông báo và cài đặt}
+\label{tab:api_tan} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn (\texttt{/\allowbreak api/\allowbreak v1})} & \textbf{Quyền truy cập} & \textbf{Chức năng chính} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn} & \textbf{Quyền} & \textbf{Chức năng} \\
+\hline
+\endhead
+\texttt{POST} & \texttt{/\allowbreak auth/\allowbreak login}, \texttt{/\allowbreak refresh}, \texttt{/\allowbreak logout} & Public + CSRF guard & Đăng nhập, cấp access token từ HttpOnly cookie, đăng xuất xóa cookie. \\ \hline
+\texttt{POST} & \texttt{/\allowbreak auth/\allowbreak change-password} & Authenticated & Đổi mật khẩu và tăng \texttt{credentials\_version}. \\ \hline
+\texttt{POST} & \texttt{/\allowbreak bookings} & Authenticated (Scope) & Tạo đặt chỗ dưới khóa \texttt{FOR UPDATE}, hỗ trợ đặt hộ và \texttt{Idempotency-Key}. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak bookings}, \texttt{/\allowbreak bookings/\allowbreak \{id\}}, \texttt{/\allowbreak history} & Authenticated (Scope) & Tra cứu danh sách/chi tiết/lịch sử theo phòng ban của chủ đặt chỗ. \\ \hline
+\texttt{POST} & \texttt{/\allowbreak bookings/\allowbreak \{id\}/\allowbreak cancel} & Owner / Manager / Admin & Hủy booking trước \texttt{start\_time}, hỗ trợ \texttt{Idempotency-Key}. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak notifications} & Authenticated (Own) & Liệt kê thông báo cá nhân, hỗ trợ lọc \texttt{read=false}. \\ \hline
+\texttt{PATCH} & \texttt{/\allowbreak notifications/\allowbreak \{id\}/\allowbreak read}, \texttt{/\allowbreak read-all} & Authenticated (Own) & Đánh dấu đã đọc một hoặc toàn bộ thông báo cá nhân. \\ \hline
+\texttt{GET/\allowbreak PATCH} & \texttt{/\allowbreak system/\allowbreak settings} & \texttt{ADMIN} & Đọc và cập nhật \texttt{reminderMinutesBefore} (1--1440 phút). \\ \hline
+\end{longtable}
+\clearpage
+\begin{longtable}{|p{1.5cm}|p{5.8cm}|p{2.7cm}|p{4.6cm}|}
+\caption{Người dùng, phòng ban, khu vực và tài nguyên}
+\label{tab:api_huy} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn (\texttt{/\allowbreak api/\allowbreak v1})} & \textbf{Quyền truy cập} & \textbf{Chức năng chính} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn} & \textbf{Quyền} & \textbf{Chức năng} \\
+\hline
+\endhead
+\texttt{GET, PATCH} & \texttt{/\allowbreak auth/\allowbreak me} & Authenticated & Xem và cập nhật hồ sơ cá nhân. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak users}, \texttt{/\allowbreak users/\allowbreak \{id\}} & Authenticated (Scope) & Liệt kê và xem người dùng trong phạm vi quyền. \\ \hline
+\texttt{POST, PATCH, DELETE} & \texttt{/\allowbreak users}, \texttt{/\allowbreak users/\allowbreak \{id\}}, \texttt{/\allowbreak access} & \texttt{ADMIN} & Tạo/sửa tài khoản, gán vai trò/phòng ban, vô hiệu hóa tài khoản. \\ \hline
+\texttt{GET, POST, PATCH, DELETE} & \texttt{/\allowbreak departments}, \texttt{/\allowbreak departments/\allowbreak \{id\}} & View All / \texttt{ADMIN} write & Quản lý danh mục phòng ban kèm chặn xóa khi còn tham chiếu. \\ \hline
+\texttt{GET, POST, PATCH, DELETE} & \texttt{/\allowbreak zones}, \texttt{/\allowbreak zones/\allowbreak \{id\}} & View All / \texttt{ADMIN} write & Quản lý khu vực kèm xóa mềm (V3) khi không còn tài nguyên sống. \\ \hline
+\texttt{GET, POST, PATCH, DELETE} & \texttt{/\allowbreak resources}, \texttt{/\allowbreak resources/\allowbreak \{id\}}, \texttt{/\allowbreak status} & View All / \texttt{ADMIN} write & Tìm kiếm, lọc, CRUD, đổi trạng thái và xóa mềm an toàn tài nguyên. \\ \hline
+\texttt{GET, PUT} & \texttt{/\allowbreak resources/\allowbreak \{id\}/\allowbreak schedules}, \texttt{/\allowbreak availability} & View All / \texttt{ADMIN} write & Xem/thay thế lịch hoạt động tuần (bảo vệ booking) và xem slot trống. \\ \hline
+\end{longtable}
+\clearpage
+\begin{longtable}{|p{1.5cm}|p{5.8cm}|p{2.7cm}|p{4.6cm}|}
+\caption{Phân tích, cảnh báo và sơ đồ mặt bằng}
+\label{tab:api_nghia} \\
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn (\texttt{/\allowbreak api/\allowbreak v1})} & \textbf{Quyền truy cập} & \textbf{Chức năng chính} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Method} & \textbf{Đường dẫn} & \textbf{Quyền} & \textbf{Chức năng} \\
+\hline
+\endhead
+\texttt{GET} & \texttt{/\allowbreak analytics/\allowbreak utilization} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Tính tỷ lệ thời gian đã đặt theo tuần/tháng với phép cắt nửa mở. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak analytics/\allowbreak trends} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Thống kê xu hướng đặt chỗ theo ngày bắt đầu địa phương và trạng thái. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak reports/\allowbreak utilization} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Trả về báo cáo utilization chuẩn hóa theo kỳ. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak reports/\allowbreak utilization/\allowbreak export} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Xuất tệp báo cáo \texttt{.csv} trong phạm vi phân quyền (\texttt{ALC-53}). \\ \hline
+\texttt{GET} & \texttt{/\allowbreak alerts/\allowbreak utilization} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Liệt kê cảnh báo vượt ngưỡng theo trạng thái/phòng ban. \\ \hline
+\texttt{POST} & \texttt{/\allowbreak alerts/\allowbreak \{alertId\}/\allowbreak acknowledge} & \texttt{MANAGER} (Dept) / \texttt{ADMIN} & Xác nhận đã tiếp nhận cảnh báo (\texttt{OPEN} $\to$ \texttt{ACKNOWLEDGED}). \\ \hline
+\texttt{PUT} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak floor-map} & \texttt{ADMIN} & Tải lên ảnh PNG/JPEG ($\le 10$ MiB) kiểm định magic bytes. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability} & Authenticated & Trả về trạng thái ngày (4 màu + ẩn) cho toàn bộ marker của khu vực. \\ \hline
+\texttt{GET} & \texttt{/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability/\allowbreak check} & Authenticated & Kiểm tra khả dụng nhị phân (Xanh/Đỏ) theo khung giờ được chọn. \\ \hline
+\end{longtable}

@@ -53,13 +53,13 @@
 \ucrow{Luồng tương tác chính}{
 1. Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak me} để nạp hồ sơ, vai trò và phòng ban.\newline
 2. Để sửa họ tên/email, Frontend gửi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak me}; Backend kiểm tra tính duy nhất email và lưu thay đổi.\newline
-3. Để đổi mật khẩu, người dùng nhập mật khẩu cũ và mật khẩu mới, gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak change-password}.\newline
+3. Người dùng nhập mật khẩu hiện tại, mật khẩu mới và xác nhận mật khẩu mới. Frontend gửi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak change-password}.\newline
 4. Backend xác minh mật khẩu cũ bằng BCrypt, cập nhật hash mật khẩu mới và tăng \texttt{credentials\_version = credentials\_version + 1} trong cùng transaction.\newline
-5. Trả về \texttt{204 No Content}; giao diện xóa phiên cục bộ và yêu cầu đăng nhập lại.
+5. Khi nhận \texttt{204 No Content}, giao diện giữ người dùng tại trang Hồ sơ, xóa nội dung các ô mật khẩu và hiển thị \textit{Password changed.} Refresh Token cũ đã mất hiệu lực nên người dùng cần đăng nhập lại khi phiên cần được làm mới.
 }
 \ucrow{Luồng thay thế}{Không có.}
 \ucrow{Luồng ngoại lệ}{
--- \textbf{Mật khẩu hiện tại sai:} Trả về \texttt{401 Unauthorized} hoặc \texttt{400 Bad Request}.\newline
+-- \textbf{Mật khẩu hiện tại sai:} Trả về \texttt{400 Bad Request}.\newline
 -- \textbf{Email mới trùng tài khoản khác:} Trả về \texttt{409 Conflict}.\newline
 -- \textbf{Mật khẩu mới không đạt độ dài/điều kiện:} Trả về \texttt{400 Bad Request}.
 }

@@ -55,9 +55,9 @@ Giao diện người dùng của Alloca được xây dựng với phong cách t
     \begin{itemize}[leftmargin=1.2em,nosep]
       \item \texttt{/login}: Đăng nhập hệ thống.
       \item \texttt{/}: Trang tổng quan \texttt{Dashboard} hiển thị danh sách tài nguyên nhanh và các thao tác cơ bản.
-      \item \texttt{/find-resource}: Trung tâm tìm kiếm tài nguyên kết hợp bộ lọc đa chiều và bản đồ tầng tương tác 2D (\texttt{FloorMapViewer}).
-      \item \texttt{/resources/:id}: Chi tiết tài nguyên, lịch hoạt động theo tuần và tra cứu khung giờ trống theo ngày.
-      \item \texttt{/my-bookings}: Quản lý lịch sử đặt chỗ (bao gồm lọc đặt chỗ phòng ban cho Manager/Admin) và hủy đặt chỗ.
+      \item \texttt{/find-resource}: Danh mục tài nguyên với bộ lọc theo loại, khu vực và trạng thái, kết hợp bản đồ tầng tương tác 2D (\texttt{FloorMapViewer}).
+      \item \texttt{/resources/:id}: Xem chi tiết tài nguyên và lịch hoạt động theo tuần. Nút \textit{Book this Resource} mở hộp thoại để chọn ngày và xem khung giờ trống.
+      \item \texttt{/my-bookings}: Xem lịch sử, lọc theo trạng thái và khoảng ngày, sắp xếp, phân trang và hủy đặt chỗ. Manager có phòng ban và Admin có thể chọn phạm vi xem theo quyền.
       \item \texttt{/profile}: Hồ sơ cá nhân và đổi mật khẩu.
       \item \texttt{/analytics} (chỉ \texttt{MANAGER} và \texttt{ADMIN}): Biểu đồ tỷ lệ sử dụng, xu hướng đặt chỗ, danh sách cảnh báo quá tải và xuất CSV.
       \item \texttt{/administration} (chỉ \texttt{ADMIN}): Bảng điều khiển quản trị tài nguyên, lịch hoạt động, khu vực, tải sơ đồ tầng \& gán tọa độ marker (\texttt{FloorMapEditorModal}), phòng ban, người dùng và cấu hình nhắc lịch.

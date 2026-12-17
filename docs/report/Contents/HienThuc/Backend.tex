@@ -1,0 +1,109 @@
+\subsection{Cài đặt Backend}
+
+\subsubsection{Định danh và chuẩn hóa thời gian}
+Mọi thực thể trong hệ thống thống nhất dùng định danh \texttt{UUIDv7} thông qua thư viện \texttt{com.github.f4b6a3:uuid-creator} (\texttt{6.1.1}). Lớp \texttt{com.alloca.config.TimeConfig} cung cấp bean \texttt{Clock} mặc định cấu hình theo múi giờ chuẩn \texttt{Asia/\allowbreak Ho\_Chi\_Minh} giúp toàn bộ dịch vụ nghiệp vụ và bộ lập lịch dễ dàng tiêm phụ thuộc (\textit{dependency injection}) để kiểm thử thời gian xác định trong unit test và integration test bằng đồng hồ giả lập (\texttt{MutableClock}).
+
+
+\subsubsection{Xác thực và bảo mật phiên}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Chuỗi bộ lọc bảo mật (\texttt{SecurityConfig}, \texttt{JwtAuthenticationFilter}, \texttt{CookieAuthCsrfFilter}):}
+    \begin{itemize}[leftmargin=1.2em,nosep]
+      \item Cấu hình phiên phi trạng thái (\texttt{SessionCreationPolicy.STATELESS}), chỉ mở công khai \texttt{/\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak login}, \texttt{/\allowbreak refresh}, \texttt{/\allowbreak logout}, tài liệu Swagger/OpenAPI (\texttt{/\allowbreak swagger-ui/\allowbreak **}, \texttt{/\allowbreak v3/\allowbreak api-docs/\allowbreak **}) và \texttt{/\allowbreak actuator/\allowbreak health}.
+      \item \texttt{JwtAuthenticationFilter} xác thực chữ ký Access JWT thông qua \texttt{JwtService} (Nimbus JWT / Spring OAuth2 Resource Server), đồng thời truy vấn lại DB qua \texttt{UserRepository} để kiểm tra trạng thái \texttt{is\_active} và nạp vai trò/phòng ban hiện hành vào \texttt{UserPrincipal}. Nếu tài khoản vừa bị vô hiệu hóa, request lập tức nhận \texttt{401 Unauthorized} thông qua \texttt{JwtAuthenticationEntryPoint}.
+      \item \texttt{CookieAuthCsrfFilter} bảo vệ ba endpoint dùng cookie (\texttt{login}, \texttt{refresh}, \texttt{logout}): từ chối với mã \texttt{403} nếu thiếu hoặc sai header \texttt{X-Requested-With: Alloca}, hoặc \texttt{Origin} không nằm trong danh sách \texttt{CORS\_ALLOWED\_ORIGINS}.
+    \end{itemize}
+  \item \textbf{Cookie \texttt{HttpOnly} và \texttt{credentials\_version} (\texttt{AuthController}, \texttt{AuthService}, \texttt{RefreshCookie}):}
+    Khi đăng nhập thành công, Refresh Token (7 ngày) chứa claim \texttt{credentials\_version} được gửi qua header \texttt{Set-Cookie: alloca\_refresh=...; Path=/\allowbreak api/\allowbreak v1/\allowbreak auth; HttpOnly; SameSite=Lax} (bật \texttt{Secure=true} trên môi trường HTTPS). Khi người dùng gọi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak change-password}, \texttt{AuthService} cập nhật mật khẩu BCrypt và tăng nguyên tử \texttt{credentials\_version = credentials\_version + 1} trong cùng transaction, làm toàn bộ refresh token cũ mất hiệu lực ngay lập tức.
+\end{itemize}
+
+
+\subsubsection{Hồ sơ, người dùng, phòng ban và khu vực}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Hồ sơ cá nhân (\texttt{AuthController}, \texttt{AuthService}, \texttt{Profile.tsx}):}
+    Cài đặt cặp endpoint \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak me} và \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak auth/\allowbreak me} cho phép mọi người dùng xem thông tin phòng ban, vai trò và cập nhật họ tên/email cá nhân kèm kiểm tra xung đột email duy nhất trong cơ sở dữ liệu. Giao diện \texttt{Profile.tsx} có hai biểu mẫu riêng trên cùng một trang để cập nhật thông tin và đổi mật khẩu.
+  \item \textbf{Tìm kiếm người dùng theo phạm vi và quản trị tài khoản (\texttt{UserController}, \texttt{UserService}, \texttt{UserFormModal.tsx}):}
+    Endpoint \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak users} phục vụ cả hai nhu cầu: Admin lọc toàn bộ người dùng để quản trị (\texttt{POST}, \texttt{PATCH}, \texttt{PATCH .../\allowbreak access}, \texttt{DELETE}), trong khi Manager và Employee truy vấn danh sách nhân viên hợp lệ theo phạm vi quyền (\texttt{Manager} chỉ thấy nhân viên active cùng phòng ban) để phục vụ chọn người được đặt hộ (\textit{delegate picker}). Thao tác xóa người dùng thực hiện vô hiệu hóa mềm (\texttt{is\_active = false}) kèm tăng \texttt{credentials\_version} nhằm thu hồi ngay phiên làm mới.
+  \item \textbf{Quản trị Phòng ban và Khu vực (\texttt{DepartmentController}, \texttt{DepartmentService}, \texttt{ZoneController}, \texttt{ZoneService}):}
+    Cung cấp đầy đủ CRUD cho \texttt{departments} và \texttt{zones}. Khi xóa phòng ban, \texttt{DepartmentService} kiểm tra còn tài khoản hoặc tài nguyên tham chiếu để trả về \texttt{409 DEPARTMENT\_IN\_USE}. Đối với khu vực (\texttt{ALC-31}), vì tài nguyên đã xóa mềm vẫn giữ khóa ngoại \texttt{zone\_id} (\texttt{ON DELETE RESTRICT}), \texttt{ZoneService} cài đặt xóa mềm thông qua cột \texttt{deleted\_at} (V3): chỉ cho phép xóa zone khi không còn tài nguyên nào có \texttt{status <> 'DELETED'} bên trong, ẩn zone đã xóa khỏi danh sách và từ chối gán cho tài nguyên mới.
+\end{itemize}
+
+
+\subsubsection{Vòng đời tài nguyên và lịch hoạt động}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Quản trị vòng đời tài nguyên (\texttt{ResourceController}, \texttt{ResourceService}, \texttt{Resource.java}):}
+    Thực thi chặt chẽ máy trạng thái tài nguyên: tạo mới mặc định \texttt{AVAILABLE}; tạm ngưng/kích hoạt lại qua \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{id\}/\allowbreak status} có khóa hàng \texttt{SELECT FOR UPDATE}. Khi Admin yêu cầu xóa mềm (\texttt{DELETE /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{id\}}), hệ thống bắt buộc kiểm tra hai điều kiện trước khi gán \texttt{DELETED} và \texttt{deleted\_at}: (1) trạng thái hiện tại phải là \texttt{SUSPENDED} (nếu đang \texttt{AVAILABLE} trả về \texttt{400 INVALID\_RESOURCE\_STATUS\_TRANSITION}), và (2) không tồn tại booking \texttt{CONFIRMED} nào có $\text{end\_time} > now$ (nếu còn trả về \texttt{409 RESOURCE\_HAS\_ONGOING\_OR\_FUTURE\_BOOKINGS} kèm danh sách booking cản trở).
+  \item \textbf{Động cơ Lịch hoạt động tuần và Bảo vệ đặt chỗ hiện hành (\texttt{ResourceScheduleController}, \texttt{ResourceScheduleService}, \texttt{ScheduleInputValidator}, \texttt{OperatingSchedule}):}
+    Cho phép thay thế toàn bộ lịch tuần (\texttt{PUT /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{id\}/\allowbreak schedules}) theo 7 thứ trong tuần. \texttt{ScheduleInputValidator} kiểm tra $\text{start\_time} < \text{end\_time}$ và không chồng lấn trong cùng ngày; \texttt{OperatingSchedule} hỗ trợ hợp nhất các cửa sổ tiếp giáp (ví dụ \texttt{08:00--12:00} và \texttt{12:00--17:00}). Quan trọng nhất, dưới khóa hàng tài nguyên \texttt{FOR UPDATE}, \texttt{ResourceScheduleService} duyệt mọi booking \texttt{CONFIRMED} đang diễn ra hoặc trong tương lai ($\text{end\_time} > now$); nếu bất kỳ booking nào rơi ra ngoài khung giờ mới theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh}, hệ thống hủy cập nhật và trả \texttt{409 RESOURCE\_SCHEDULE\_CONFLICTS\_WITH\_BOOKINGS}.
+\end{itemize}
+
+
+\subsubsection{Kiểm soát đặt chỗ đồng thời và tự động hoàn tất}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Tầng miền kiểm định thời gian (\texttt{BookingTimeRules}, \texttt{AvailabilityCalculator}, \texttt{TimeSlot}):}
+    Cài đặt độc lập mọi quy tắc của \texttt{BR-TIME-01/\allowbreak 02}: xác minh giờ phút chia hết cho 30 phút (giây và nano giây bằng 0), độ dài từ 30 đến 480 phút, cùng một ngày địa phương \texttt{Asia/\allowbreak Ho\_Chi\_Minh}, $start > now_{server}$, không vượt quá 30 ngày, và tính tập khoảng trống còn lại sau khi trừ hợp của các booking \texttt{CONFIRMED}.
+  \item \textbf{Tuần tự hóa tương tranh (\texttt{BookingService}, \texttt{BookingRepository}):}
+    Phương thức \texttt{createBooking} chạy trong \texttt{@Transactional}, gọi truy vấn \texttt{findByIdForUpdate} (sử dụng \texttt{@Lock(LockModeType.PESSIMISTIC\_WRITE)} dịch thành \texttt{SELECT ... FROM resources WHERE id = ? FOR UPDATE}) để khóa độc quyền bản ghi tài nguyên trước khi kiểm tra trạng thái \texttt{AVAILABLE}, kiểm tra lịch mở cửa tuần và truy vấn xung đột nửa mở ($\text{start} < \text{existing.end} \land \text{end} > \text{existing.start}$). Toàn bộ thao tác tạo booking, ghi \texttt{BookingStatusHistory} (\texttt{old\_status=null, new\_status=CONFIRMED}) và ghi thông báo bền vững diễn ra nguyên tử trước khi nhả khóa.
+  \item \textbf{Đặt hộ, Hủy và Lịch sử phân quyền (\texttt{BookingQueryController}, \texttt{BookingQueryService}, \texttt{MyBookings.tsx}, \texttt{BookingModal.tsx}):}
+    Kiểm tra phạm vi đặt hộ và hủy dựa hoàn toàn trên phòng ban hiện tại của \texttt{booking.getUser()} (chủ đặt chỗ). Hủy đặt chỗ chỉ hợp lệ khi trạng thái còn \texttt{CONFIRMED} và $now < \text{start\_time}$; mọi cố gắng hủy trễ ném \texttt{BOOKING\_CANNOT\_BE\_CANCELLED} (\texttt{409}). Giao diện \texttt{MyBookings.tsx} cho phép lọc lịch sử đặt chỗ theo trạng thái, xem nhật ký chuyển trạng thái và hủy kèm lý do.
+  \item \textbf{Tiến trình tự động hoàn tất (\texttt{BookingCompletionJob}, \texttt{BookingCompletionWorker}):}
+    Chạy định kỳ mỗi 60 giây (\texttt{@Scheduled(fixedDelayString = "\$\{alloca.completion.interval-ms:60000\}")}) và quét bù ngay khi ứng dụng sẵn sàng (\texttt{ApplicationReadyEvent}). Với mỗi booking \texttt{CONFIRMED} có $\text{end\_time} \le now$, worker tuần tự hóa khóa và chuyển sang \texttt{COMPLETED} kèm đúng một bản ghi \texttt{booking\_status\_history} có \texttt{changed\_by = null}.
+\end{itemize}
+
+\subsubsection{Gửi lại yêu cầu tạo và hủy đặt chỗ với Idempotency-Key}
+Khi máy chủ đã lưu booking nhưng kết nối bị ngắt trước khi trình duyệt nhận phản hồi, người dùng có thể thử lại. Từ commit \texttt{0ff5d9b} trên \texttt{main}, hai thao tác \texttt{POST /api/v1/bookings} và \texttt{POST} tới \path{/api/v1/bookings/{id}/cancel} hỗ trợ header tùy chọn \texttt{Idempotency-Key}. Nếu thiếu header, hệ thống xử lý theo luồng thông thường. Khóa hợp lệ dài 1--128 ký tự, gồm chữ cái ASCII, chữ số, dấu chấm, gạch dưới, hai chấm hoặc gạch nối.
+
+\textbf{Phía máy chủ.} \texttt{IdempotencyService} xác định khóa theo tài khoản thực hiện và loại thao tác. Khi tạo, hệ thống băm SHA-256 trên mã tài nguyên, người được đặt chỗ, thời gian UTC và mục đích đã chuẩn hóa. Khi hủy, dữ liệu gồm mã booking và lý do. Các chuỗi tùy chọn được cắt khoảng trắng hai đầu và quy về \texttt{null} nếu rỗng.
+
+Trong giao dịch \texttt{READ\_COMMITTED}, yêu cầu đầu tiên đăng ký khóa, thực hiện nghiệp vụ và lưu phản hồi. Nếu giao dịch thất bại, cả bản ghi khóa và thay đổi nghiệp vụ đều được hoàn tác. Yêu cầu trùng khóa chờ giao dịch đầu tiên kết thúc. Trong 24 giờ, nếu dấu băm khớp, máy chủ trả lại phản hồi gốc kèm \texttt{Idempotency-Replayed: true}. Nếu nội dung khác, máy chủ trả \texttt{422} với mã \texttt{IDEMPOTENCY\_KEY\_REUSED}.
+
+Ví dụ, sau khi một booking đã bị hủy, gửi lại yêu cầu tạo với khóa cũ còn hạn vẫn trả \texttt{201} và trạng thái \texttt{CONFIRMED} tại thời điểm tạo. Người dùng tra cứu chi tiết để xem trạng thái hiện tại. Các yêu cầu độc lập đặt cùng khung giờ vẫn phải qua khóa hàng tài nguyên và kiểm tra trùng lịch.
+
+
+\subsubsection{Thông báo, cài đặt và nhắc lịch}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Định tuyến và khử trùng thông báo (\texttt{NotificationService}, \texttt{NotificationRepository}):}
+    Hỗ trợ đầy đủ 04 loại sự kiện (\texttt{BOOKING\_CONFIRMED}, \texttt{BOOKING\_REMINDER}, \texttt{BOOKING\_CANCELLED}, \texttt{UTILIZATION\_ALERT}). Khi đặt hộ tạo bởi Manager, hệ thống phát thông báo xác nhận tới cả chủ đặt chỗ và người tạo; khi hủy đặt chỗ, loại bỏ người tự bấm hủy và khử trùng trường hợp người tạo trùng với chủ đặt chỗ. Mỗi bản ghi có \texttt{dedup\_key} duy nhất và cột \texttt{read\_at} (V4) chỉ gán ở lần đọc đầu tiên.
+  \item \textbf{Tiến trình nhắc lịch tự phục hồi (\texttt{NotificationDeliveryJob}, \texttt{ReminderWorker}):}
+    Quét mỗi 60 giây và khi khởi động theo chỉ mục từng phần \texttt{V6} (\texttt{idx\_bookings\_pending\_reminders}). Áp dụng trọn vẹn bộ lọc 5 điều kiện (\texttt{created\_at <= due}, \texttt{due <= now < start\_time}, $now - \text{due} \le 5\text{ phút}$, \texttt{CONFIRMED}, \texttt{reminder\_sent\_at IS NULL}) kết hợp cập nhật nguyên tử \texttt{reminder\_sent\_at} để bảo đảm không gửi nhắc lặp lại hoặc làm phiền khi đặt phút chót.
+  \item \textbf{Giao diện và Cài đặt (\texttt{NotificationBell.tsx}, \texttt{NotificationController}, \texttt{NotificationSettingsController}):}
+    Cung cấp API lấy danh sách có lọc \texttt{read=false}, đánh dấu đã đọc từng mục hoặc toàn bộ, quản trị viên chỉnh thời gian nhắc trước \texttt{reminderMinutesBefore} (1--1440 phút) trong bảng đơn dòng \texttt{app\_settings}. Trên giao diện, chuông thông báo thăm dò tổng số chưa đọc mỗi 60 giây khi tab đang mở.
+\end{itemize}
+
+
+\subsubsection{Tỷ lệ sử dụng, xu hướng đặt chỗ và xuất CSV}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Chuẩn hóa kỳ báo cáo và phép cắt khoảng nửa mở (\texttt{AnalyticsService}, \texttt{AnalyticsController}):}
+    Dựa trên \texttt{BR-STAT-01/\allowbreak 02}, \texttt{AnalyticsService} quy đổi tham số kỳ (\texttt{WEEK} hoặc \texttt{MONTH}) và mốc ngày địa phương sang ranh giới nửa mở $[P_{start}, P_{end})$ theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh} (Tuần bắt đầu từ Thứ Hai 00:00:00 đến Thứ Hai tuần sau; Tháng từ ngày 01 00:00:00 đến ngày 01 tháng sau).
+    \begin{itemize}[leftmargin=1.2em,nosep]
+      \item \textit{Tử số (\texttt{bookedMinutes}):} Chỉ tổng hợp các booking trạng thái \texttt{CONFIRMED} và \texttt{COMPLETED} (loại hoàn toàn \texttt{CANCELLED}) có giao với $[P_{start}, P_{end})$, cắt chính xác số phút nằm trong kỳ.
+      \item \textit{Mẫu số (\texttt{availableMinutes}):} Duyệt từng ngày địa phương trong kỳ, cộng tổng độ dài các khung giờ hoạt động hiện hành trong \texttt{resource\_schedules}. Nếu mẫu số bằng 0, hệ thống trả về \texttt{utilizationRate = null} (hiển thị \texttt{N/\allowbreak A}) nhằm tránh ngoại lệ chia cho 0.
+    \end{itemize}
+  \item \textbf{Thống kê xu hướng (\texttt{ALC-49}) và Xuất CSV có bảo vệ phạm vi (\texttt{ALC-52}, \texttt{ALC-53}):}
+    Endpoint \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak analytics/\allowbreak trends} gom nhóm số lượng đặt chỗ và thời lượng theo ngày bắt đầu địa phương của booking và trạng thái. Đối với \texttt{MANAGER}, mọi endpoint phân tích (\texttt{/\allowbreak analytics/\allowbreak utilization}, \texttt{/\allowbreak analytics/\allowbreak trends}, \texttt{/\allowbreak reports/\allowbreak utilization}, \texttt{/\allowbreak reports/\allowbreak utilization/\allowbreak export}) tự động áp phạm vi phòng ban hiện tại của Manager; nếu Manager cố tình truyền \texttt{departmentId} khác với phòng ban mình hoặc Manager chưa gắn phòng ban cố gắng truy vấn trái phạm vi, hệ thống ném ngoại lệ \texttt{ACCESS\_DENIED} (\texttt{403}). Endpoint \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak reports/\allowbreak utilization/\allowbreak export} trả tệp \texttt{text/\allowbreak csv} với header \texttt{Content-Disposition: attachment} chứa đầy đủ bảng phân rã theo tài nguyên.
+\end{itemize}
+
+
+\subsubsection{Cảnh báo vượt ngưỡng trong bảy ngày}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Tác vụ đánh giá hàng ngày và tự phục hồi (\texttt{AlertEvaluationJob}, \texttt{AlertEvaluationWorker}):}
+    Được kích hoạt hàng ngày lúc 00:05 theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh} (\texttt{@Scheduled(cron = "\$\{alloca.alerts.cron:0 5 0 * * ?\allowbreak \}", zone = "Asia/\allowbreak Ho\_Chi\_Minh")}) và khi khởi động lại ứng dụng (\texttt{ApplicationReadyEvent}). Hệ thống chỉ đánh giá đúng chu kỳ 7 ngày địa phương đã hoàn tất gần nhất $[today - 7d, today)$, không phát lại cảnh báo cho các ngày cũ đã trôi qua.
+  \item \textbf{Máy trạng thái một phiên hoạt động (\texttt{Alert}, \texttt{AlertStatus}, \texttt{AlertRepository}):}
+    Mỗi tài nguyên sử dụng ngưỡng cấu hình riêng \texttt{utilization\_threshold} nếu có, ngược lại dùng mặc định \texttt{85.00\%}.
+    \begin{itemize}[leftmargin=1.2em,nosep]
+      \item Khi tài nguyên bị chuyển sang \texttt{SUSPENDED} hoặc \texttt{DELETED}: tự động chuyển mọi cảnh báo đang active sang \texttt{RESOLVED} với lý do \texttt{RESOURCE\_UNAVAILABLE}.
+      \item Khi $\text{rate} > \text{threshold}$ (so sánh lớn hơn tuyệt đối, đúng 85.0\% không báo): nếu chưa có cảnh báo \texttt{OPEN}/\texttt{ACKNOWLEDGED}, tạo mới bản ghi \texttt{OPEN} (bảo vệ đồng thời bởi chỉ mục từng phần duy nhất V5 \texttt{uq\_alerts\_active\_resource\_type}) và gửi thông báo tới Manager của phòng ban sở hữu tài nguyên (hoặc toàn bộ Admin active nếu tài nguyên \texttt{department\_id = null}). Nếu đã có cảnh báo active, cập nhật số liệu mới nhất mà không spam thêm thông báo.
+      \item Khi $\text{rate} \le \text{threshold}$: tự động đóng cảnh báo active sang \texttt{RESOLVED}.
+    \end{itemize}
+\end{itemize}
+
+
+\subsubsection{Lưu trữ sơ đồ và kiểm tra khả dụng theo vị trí}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Kiểm định Magic Bytes và Lưu trữ lai (\texttt{FloorMapImageValidator}, \texttt{FloorMapStorage}, \texttt{HybridFloorMapStorage}, \texttt{AwsFloorMapStorage}):}
+    Khi Admin tải lên tệp tại \texttt{PUT /\allowbreak api/\allowbreak v1/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak floor-map}, \texttt{FloorMapImageValidator} kiểm tra kích thước $\le 10$ MiB (trả \texttt{413 Payload Too Large} nếu vượt), đối chiếu chuỗi byte định danh PNG (\texttt{89 50 4E 47 0D 0A 1A 0A}) hoặc JPEG (\texttt{FF D8 FF}) và giải mã bằng \texttt{ImageIO} để đo chính xác \texttt{floor\_map\_width} $\times$ \texttt{floor\_map\_height}. Hệ thống trừu tượng hóa tầng lưu trữ qua giao diện \texttt{FloorMapStorage}: dùng \texttt{AwsFloorMapStorage} (AWS SDK v2 \texttt{S3Client}) đẩy object vào bucket riêng tư tại khóa \texttt{maps/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak ...} trên môi trường sản xuất AWS và tự động dùng \texttt{HybridFloorMapStorage} (ghi ra thư mục cục bộ) khi chạy dev/test mà không có cấu hình S3.
+  \item \textbf{Tính toán khả dụng hai bước (\texttt{FloorMapService}, \texttt{FloorMapController}):}
+    \begin{itemize}[leftmargin=1.2em,nosep]
+      \item \textit{Bước 1 -- Tổng quan ngày (\texttt{GET /\allowbreak zones/\allowbreak \{id\}/\allowbreak map-availability?\allowbreak date=...}):} Với mỗi tài nguyên đã gán tọa độ (ẩn \texttt{DELETED}), trả về màu \texttt{GRAY} nếu \texttt{SUSPENDED}, hoặc tính toàn bộ slot hợp lệ trong phần còn lại của ngày địa phương ($> now$): trả về \texttt{GREEN} (tất cả slot hợp lệ đều trống), \texttt{YELLOW} (đã đặt một phần nhưng còn ít nhất một slot $\ge 30$ phút), hoặc \texttt{RED} (hết chỗ hoặc đóng cửa).
+      \item \textit{Bước 2 -- Khung giờ cụ thể (\texttt{GET /\allowbreak zones/\allowbreak \{id\}/\allowbreak map-availability/\allowbreak check?\allowbreak startTime=...\&endTime=...}):} Đánh giá trực tiếp khoảng $[start, end)$ theo quy tắc lưới 30 phút và trả về trạng thái nhị phân: \texttt{GREEN} (khả dụng toàn khoảng) hoặc \texttt{RED} (trùng lịch/ngoài giờ/tạm ngưng).
+    \end{itemize}
+\end{itemize}

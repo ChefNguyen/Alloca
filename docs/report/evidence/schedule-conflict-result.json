@@ -1,0 +1,130 @@
+{
+  "commit": "0955bc9a98df066047ee742479b618d52958da62",
+  "runner": "Newman 6.2.1",
+  "environment": "Spring Boot TCP loopback, dedicated local PostgreSQL 16",
+  "requests": [
+    {
+      "request": "Public SpringDoc contract",
+      "status": 200,
+      "assertions": [
+        "HTTP 200",
+        "Contract exposes schedule replacement"
+      ]
+    },
+    {
+      "request": "Sign in as local demo Admin",
+      "status": 200,
+      "assertions": [
+        "HTTP 200",
+        "Access token issued"
+      ]
+    },
+    {
+      "request": "Create isolated test resource",
+      "status": 201,
+      "assertions": [
+        "HTTP 201",
+        "Resource is available"
+      ]
+    },
+    {
+      "request": "Set a valid weekly schedule",
+      "status": 200,
+      "assertions": [
+        "HTTP 200",
+        "Original schedule starts at 08:00"
+      ]
+    },
+    {
+      "request": "Create a booking within that schedule",
+      "status": 201,
+      "assertions": [
+        "HTTP 201",
+        "Booking is confirmed"
+      ]
+    },
+    {
+      "request": "Read the schedule before attempting replacement",
+      "status": 200,
+      "assertions": [
+        "HTTP 200",
+        "Original weekly window exists"
+      ]
+    },
+    {
+      "request": "Reject a schedule that excludes the confirmed booking",
+      "status": 409,
+      "assertions": [
+        "HTTP 409",
+        "Exact conflict code",
+        "Conflict identifies the confirmed booking"
+      ],
+      "response": {
+        "status": 409,
+        "code": "RESOURCE_SCHEDULE_CONFLICTS_WITH_BOOKINGS",
+        "message": "The new operating hours would leave existing CONFIRMED bookings outside them",
+        "details": {
+          "conflictingBookingIds": [
+            "01a28271-ce35-745e-9f00-838a73459169"
+          ]
+        }
+      }
+    },
+    {
+      "request": "Verify the original schedule was preserved",
+      "status": 200,
+      "assertions": [
+        "HTTP 200",
+        "Schedule unchanged after HTTP 409"
+      ]
+    }
+  ],
+  "openapi": {
+    "version": "3.1.0",
+    "security": [
+      {
+        "bearerAuth": []
+      }
+    ],
+    "paths": {
+      "/api/v1/resources/{id}/schedules": {
+        "get": {
+          "summary": "Get resource operating schedules",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "*/*": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Schedule"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "put": {
+          "summary": "Replace resource operating schedules",
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "*/*": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Schedule"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

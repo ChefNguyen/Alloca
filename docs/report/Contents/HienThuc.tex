@@ -1,14 +1,8 @@
-\section{Hiện thực hệ thống}
+\section{Cài đặt và tích hợp hệ thống}
 
-Chương này trình bày chi tiết quá trình hiện thực mã nguồn Backend (Spring Boot 3.5.7 / Java 17) và Frontend (React 19 / TypeScript / Vite) của hệ thống Alloca. Để đáp ứng yêu cầu phân định minh bạch giữa công sức chung của nhóm và phần đóng góp độc lập của từng thành viên trong đề tài có 03 sinh viên thực hiện, nội dung được chia thành bốn phần rõ rệt:
-\begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{Phần nền tảng chung của nhóm:} Cấu hình dùng chung, quy chuẩn đóng gói lỗi, múi giờ chuẩn hóa, khung API client và giao diện bố cục ứng dụng.
-  \item \textbf{Phần hiện thực của sinh viên Nguyễn Thanh Tân (2353079):} Phân hệ Xác thực \& Bảo mật phiên trình duyệt, Động cơ Đặt chỗ \& Hoàn tất tự động, Phân hệ Thông báo \& Cài đặt hệ thống.
-  \item \textbf{Phần hiện thực của sinh viên Nguyễn Hồng Huy (2352392):} Quản trị Hồ sơ, Người dùng \& Phòng ban, Quản trị Tài nguyên, Khu vực \& Lịch hoạt động tuần, Giao diện Danh mục, SpringDoc OpenAPI và GitHub Actions CI.
-  \item \textbf{Phần hiện thực của sinh viên Hồ Trọng Nghĩa (2252526):} Phân hệ Thống kê tỷ lệ sử dụng, Xu hướng, Xuất CSV, Cảnh báo 7 ngày và Phân hệ Sơ đồ mặt bằng tương tác 2D.
-\end{enumerate}
+Alloca sử dụng React 19, TypeScript và Vite cho ứng dụng web, Spring Boot 3.5.7 và Java 17 cho dịch vụ phía máy chủ. Chương này trình bày cách hai tầng xử lý yêu cầu, minh họa các luồng sử dụng trên bản triển khai và mô tả hợp đồng API. Phân công của từng thành viên được trình bày ở Chương 1.
 
-\input{Contents/HienThuc/PhanChungVaCauTruc}
-\input{Contents/HienThuc/NguyenThanhTan_AuthBookingNotif}
-\input{Contents/HienThuc/NguyenHongHuy_ResourceCatalogCI}
-\input{Contents/HienThuc/HoTrongNghia_AnalyticsFloorMap}
+\input{Contents/HienThuc/Frontend}
+\input{Contents/HienThuc/Backend}
+\input{Contents/HienThuc/GiaoDien}
+\input{Contents/HienThuc/TaiLieuAPI}

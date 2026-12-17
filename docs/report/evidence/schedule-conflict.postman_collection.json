@@ -1,0 +1,331 @@
+{
+  "info": {
+    "name": "Alloca - Schedule conflict evidence",
+    "description": "Run in a dedicated local seeded PostgreSQL database. Creates a new test resource and booking. Requires the seed in backend/scripts/dev-seed.sql. Credentials are supplied through the environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Public SpringDoc contract",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/v3/api-docs"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Contract exposes schedule replacement', () => {",
+              "    pm.expect(pm.response.json().paths['/api/v1/resources/{id}/schedules']).to.have.property('put');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in as local demo Admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}"
+          },
+          {
+            "key": "X-Requested-With",
+            "value": "Alloca"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const day = new Date(Date.now() + 31 * 3600 * 1000).toISOString().slice(0, 10);",
+              "const weekday = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'][new Date(day+'T00:00:00Z').getUTCDay()];",
+              "pm.collectionVariables.set('dayOfWeek', weekday);",
+              "pm.collectionVariables.set('bookingStart', day+'T09:00:00+07:00');",
+              "pm.collectionVariables.set('bookingEnd', day+'T10:00:00+07:00');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Access token issued', () => pm.expect(pm.response.json().accessToken).to.be.a('string'));",
+              "pm.collectionVariables.set('accessToken', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create isolated test resource",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/resources",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Report evidence {{$timestamp}}\",\n  \"type\": \"ROOM\",\n  \"capacity\": 4,\n  \"zoneId\": \"{{zoneId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('Resource is available', () => pm.expect(pm.response.json().status).to.eql('AVAILABLE'));",
+              "pm.collectionVariables.set('resourceId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Set a valid weekly schedule",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/resources/{{resourceId}}/schedules",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"schedules\": [\n    {\n      \"dayOfWeek\": \"{{dayOfWeek}}\",\n      \"startTime\": \"08:00\",\n      \"endTime\": \"12:00\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Original schedule starts at 08:00', () => pm.expect(pm.response.json()[0].startTime.substring(0,5)).to.eql('08:00'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create a booking within that schedule",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/bookings",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"resourceId\": \"{{resourceId}}\",\n  \"startTime\": \"{{bookingStart}}\",\n  \"endTime\": \"{{bookingEnd}}\",\n  \"purpose\": \"Schedule conflict evidence\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('Booking is confirmed', () => pm.expect(pm.response.json().status).to.eql('CONFIRMED'));",
+              "pm.collectionVariables.set('bookingId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read the schedule before attempting replacement",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/resources/{{resourceId}}/schedules",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('originalSchedule', JSON.stringify(pm.response.json()));",
+              "pm.test('Original weekly window exists', () => pm.expect(pm.response.json()).to.have.lengthOf(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject a schedule that excludes the confirmed booking",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/resources/{{resourceId}}/schedules",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"schedules\": [\n    {\n      \"dayOfWeek\": \"{{dayOfWeek}}\",\n      \"startTime\": \"13:00\",\n      \"endTime\": \"17:00\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "const err = pm.response.json();",
+              "pm.test('Exact conflict code', () => pm.expect(err.code).to.eql('RESOURCE_SCHEDULE_CONFLICTS_WITH_BOOKINGS'));",
+              "pm.test('Conflict identifies the confirmed booking', () => pm.expect(err.details.conflictingBookingIds).to.include(pm.collectionVariables.get('bookingId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify the original schedule was preserved",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/resources/{{resourceId}}/schedules",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{accessToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Schedule unchanged after HTTP 409', () => {",
+              "    pm.expect(pm.response.json()).to.eql(JSON.parse(pm.collectionVariables.get('originalSchedule')));",
+              "});",
+              "pm.collectionVariables.unset('accessToken');"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
