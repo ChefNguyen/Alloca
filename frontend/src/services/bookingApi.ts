@@ -36,11 +36,21 @@ export const getBookingHistory = (id: string) =>
   apiRequest<BookingStatusHistory[]>(`/api/v1/bookings/${encodeURIComponent(id)}/history`);
 export const getAvailability = (resourceId: string, date: string) =>
   apiRequest<Availability>(`/api/v1/resources/${encodeURIComponent(resourceId)}/availability?${query({ date, slotMinutes: 30 })}`);
-export const createBooking = (input: CreateBookingInput) =>
-  apiRequest<BookingRecord>('/api/v1/bookings', { method: 'POST', body: JSON.stringify(input) });
-export const cancelBooking = (id: string, reason?: string) =>
+export const generateIdempotencyKey = (): string =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `key-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+export const createBooking = (input: CreateBookingInput, idempotencyKey?: string) =>
+  apiRequest<BookingRecord>('/api/v1/bookings', {
+    method: 'POST',
+    ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+    body: JSON.stringify(input),
+  });
+export const cancelBooking = (id: string, reason?: string, idempotencyKey?: string) =>
   apiRequest<void>(`/api/v1/bookings/${encodeURIComponent(id)}/cancel`, {
-    method: 'POST', ...(reason ? { body: JSON.stringify({ reason }) } : {}),
+    method: 'POST',
+    ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+    ...(reason ? { body: JSON.stringify({ reason }) } : {}),
   });
 
 // The global booking picker pages real resources rather than using the dashboard's demo catalog.

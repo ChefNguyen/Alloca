@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { apiRequest, ApiError } from '../src/lib/api.ts';
+import { apiRequest, apiRequestRaw, ApiError } from '../src/lib/api.ts';
 import { analyticsApi } from '../src/services/analyticsApi.ts';
 import {
   checkZoneMapIntervalAvailability, createDepartment, createResource, createZone, deleteResource,
@@ -11,7 +11,7 @@ import type { DayOfWeek } from '../src/types/api.ts';
 import { login } from '../src/services/authApi.ts';
 import { loadSession } from '../src/lib/authStorage.ts';
 import { businessDate, dateAfter } from '../src/lib/bookingTime.ts';
-import { createBooking, listBookings, getBooking, getBookingHistory, getAvailability, cancelBooking, searchBookingResources } from '../src/services/bookingApi.ts';
+import { createBooking, generateIdempotencyKey, listBookings, getBooking, getBookingHistory, getAvailability, cancelBooking, searchBookingResources } from '../src/services/bookingApi.ts';
 import { notificationApi } from '../src/services/notificationApi.ts';
 
 // Run only through scripts/test-booking-live.ps1, which owns the isolated database/server.
@@ -31,10 +31,27 @@ const resourceId = resources.items[0].id;
 const free = await getAvailability(resourceId, dateAfter(businessDate(), 1));
 assert.ok(free.availableSlots.length > 0);
 const slot = free.availableSlots[0];
-const saved = await createBooking({ resourceId, startTime: slot.startTime, endTime: slot.endTime, purpose: 'Live frontend API smoke' });
+const createKey = generateIdempotencyKey();
+const saved = await createBooking({ resourceId, startTime: slot.startTime, endTime: slot.endTime, purpose: 'Live frontend API smoke' }, createKey);
 assert.equal(saved.status, 'CONFIRMED');
 assert.equal(saved.user.id, ownerId);
 assert.equal(saved.createdBy.id, ownerId);
+// Live HTTP Idempotency-Key replay + mismatch (422) verification
+const replayRes = await apiRequestRaw('/api/v1/bookings', {
+  method: 'POST',
+  headers: { 'Idempotency-Key': createKey },
+  body: JSON.stringify({ resourceId, userId: ownerId, startTime: slot.startTime, endTime: slot.endTime, purpose: '  Live frontend API smoke  ' }),
+});
+assert.equal(replayRes.status, 201);
+assert.equal(replayRes.headers.get('Idempotency-Replayed'), 'true');
+assert.equal(replayRes.headers.get('Location'), `/api/v1/bookings/${saved.id}`);
+const replayedBody = (await replayRes.json()) as { id: string; status: string };
+assert.equal(replayedBody.id, saved.id);
+assert.equal(replayedBody.status, 'CONFIRMED');
+await assert.rejects(
+  createBooking({ resourceId, startTime: slot.startTime, endTime: slot.endTime, purpose: 'Different payload' }, createKey),
+  (error: unknown) => error instanceof ApiError && error.status === 422 && error.code === 'IDEMPOTENCY_KEY_REUSED',
+);
 const confirmation = await notificationApi.list(0, false);
 assert.equal(confirmation.page.totalElements, 1);
 assert.equal(confirmation.items[0].type, 'BOOKING_CONFIRMED');
@@ -47,7 +64,15 @@ assert.equal(listed.items[0].id, saved.id);
 const details = await getBooking(saved.id);
 assert.equal(details.statusHistory.length, 1);
 assert.equal(details.statusHistory[0].newStatus, 'CONFIRMED');
-await cancelBooking(saved.id, 'Live smoke finished');
+const cancelKey = generateIdempotencyKey();
+await cancelBooking(saved.id, 'Live smoke finished', cancelKey);
+const cancelReplayRes = await apiRequestRaw(`/api/v1/bookings/${saved.id}/cancel`, {
+  method: 'POST',
+  headers: { 'Idempotency-Key': cancelKey },
+  body: JSON.stringify({ reason: '  Live smoke finished  ' }),
+});
+assert.equal(cancelReplayRes.status, 204);
+assert.equal(cancelReplayRes.headers.get('Idempotency-Replayed'), 'true');
 assert.equal((await getBooking(saved.id)).status, 'CANCELLED');
 const history = await getBookingHistory(saved.id);
 assert.equal(history.length, 2);

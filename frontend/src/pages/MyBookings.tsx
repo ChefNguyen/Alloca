@@ -3,7 +3,7 @@ import { useOutletContext, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/lib/api';
 import { businessTime, dateAfter, formatBookingDate } from '@/lib/bookingTime';
-import { cancelBooking, getBooking, listBookings } from '@/services/bookingApi';
+import { cancelBooking, generateIdempotencyKey, getBooking, listBookings } from '@/services/bookingApi';
 import type { BookingDetails, BookingPage, BookingRecord } from '@/services/bookingApi';
 import type { BookingStatus } from '@/types/api';
 
@@ -67,16 +67,28 @@ export const MyBookings: React.FC = () => {
   const current = result?.key === key ? result : null;
   const records = current?.data?.items ?? [];
   const metadata = current?.data?.page;
+  const cancelIdempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const handleCancelBooking = async () => {
     if (!cancelling || busyRef.current) return;
     busyRef.current = true; setBusy(true); setCancelError(null);
+    const trimmedReason = reason.trim() || undefined;
+    const signature = JSON.stringify({ id: cancelling.id, reason: trimmedReason ?? null });
+    if (cancelIdempotencyRef.current?.signature !== signature) {
+      cancelIdempotencyRef.current = { signature, key: generateIdempotencyKey() };
+    }
+    const idempotencyKey = cancelIdempotencyRef.current.key;
     try {
-      await cancelBooking(cancelling.id, reason.trim() || undefined);
+      await cancelBooking(cancelling.id, trimmedReason, idempotencyKey);
+      cancelIdempotencyRef.current = null;
       setFeedback(`Reservation for ${cancelling.resource.name} was cancelled.`);
       setCancelling(null); setReload(r => r + 1);
     } catch (error) {
       setCancelError(describeError(error));
-      setReload(r => r + 1); // A 409 may mean another actor changed this booking.
+      const retryable = !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
+      if (!retryable) {
+        cancelIdempotencyRef.current = null;
+        setReload(r => r + 1); // A 409 may mean another actor changed this booking.
+      }
     } finally { busyRef.current = false; setBusy(false); }
   };
   const refreshPage = () => { setReload(r => r + 1); setNow(Date.now()); };
@@ -120,7 +132,7 @@ export const MyBookings: React.FC = () => {
             <button className={buttonClass} onClick={() => setDetailsId(booking.id)}>Details & history</button>
             {booking.resource.status !== 'DELETED' && <button className={buttonClass} onClick={() => navigate(`/resources/${booking.resource.id}`)}>Resource</button>}
             {booking.status === 'CONFIRMED' && Date.parse(booking.startTime) > now && <button className="px-3 py-2 rounded-md text-xs text-[#C62828] bg-[#FFEBEE]" onClick={() => {
-              setCancelling(booking); setReason(''); setCancelError(null); setFeedback(null);
+              cancelIdempotencyRef.current = null; setCancelling(booking); setReason(''); setCancelError(null); setFeedback(null);
             }}>Cancel reservation</button>}
           </div>
         </article>)}
@@ -137,7 +149,7 @@ export const MyBookings: React.FC = () => {
         <p className="text-xs">Cancellation is allowed only before the booking starts.</p>
         {cancelError && <p role="alert" className="text-sm text-[#C62828]">{cancelError}</p>}
         <label className="text-xs block">Reason (optional)<textarea aria-label="Cancellation reason" className={`${inputClass} w-full block`} maxLength={500} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} /></label>
-        <div className="flex justify-end gap-3"><button disabled={busy} className={buttonClass} onClick={() => setCancelling(null)}>Keep reservation</button>
+        <div className="flex justify-end gap-3"><button disabled={busy} className={buttonClass} onClick={() => { cancelIdempotencyRef.current = null; setCancelling(null); }}>Keep reservation</button>
           <button disabled={busy} className="px-4 py-2 rounded-md text-sm bg-[#242424] text-white disabled:opacity-50" onClick={handleCancelBooking}>{busy ? 'Cancelling…' : 'Confirm cancellation'}</button></div>
       </section>
     </div>}

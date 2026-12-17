@@ -15,7 +15,8 @@ vi.mock('react-router-dom', async original => ({ ...await original<typeof import
   useOutletContext: () => ({ bookingRevision: state.revision, onOpenBookingModal: state.open }),
 }));
 vi.mock('../src/services/bookingApi', () => ({ listBookings: vi.fn(), getBooking: vi.fn(), cancelBooking: vi.fn(),
-  getAvailability: vi.fn(), createBooking: vi.fn(), searchBookingResources: vi.fn(), searchBookingOwners: vi.fn() }));
+  getAvailability: vi.fn(), createBooking: vi.fn(), searchBookingResources: vi.fn(), searchBookingOwners: vi.fn(),
+  generateIdempotencyKey: vi.fn() }));
 
 const owner = { id: 'owner', username: 'owner', fullName: 'Owner', role: 'EMPLOYEE', department: null };
 const resource = { id: 'room', name: 'Real room', type: 'ROOM', capacity: 8, status: 'AVAILABLE', zone: null, department: null, description: null, utilizationThreshold: 85, mapPosition: null } as any;
@@ -29,6 +30,8 @@ const availability = { resourceId: 'room', date: tomorrow, timezone: 'Asia/Ho_Ch
 
 beforeEach(() => {
   vi.resetAllMocks(); state.user = owner; state.revision = 0;
+  let seq = 0;
+  vi.mocked(api.generateIdempotencyKey).mockImplementation(() => `idem-key-${++seq}`);
   vi.mocked(api.listBookings).mockResolvedValue(page() as any);
   vi.mocked(api.getAvailability).mockResolvedValue(availability);
   vi.mocked(api.getBooking).mockResolvedValue({ ...booking, statusHistory: [{ id: 'h1', oldStatus: null, newStatus: 'CONFIRMED', changedBy: owner, reason: 'Initial booking', changedAt: slot('08:00') }] });
@@ -89,8 +92,23 @@ describe('My Bookings with real asynchronous API commands', () => {
     fireEvent.change(screen.getByLabelText('Cancellation reason'), { target: { value: 'Changed plans' } });
     await userEvent.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
     await screen.findByText('Cancellation reason: Changed plans');
-    expect(api.cancelBooking).toHaveBeenCalledWith(booking.id, 'Changed plans');
+    expect(api.cancelBooking).toHaveBeenCalledWith(booking.id, 'Changed plans', 'idem-key-1');
     expect(api.listBookings).toHaveBeenCalledTimes(2);
+  });
+
+  it('reuses Idempotency-Key when retrying cancellation after a network error and rotates on reason change', async () => {
+    vi.mocked(api.cancelBooking)
+      .mockRejectedValueOnce(new ApiError(0, { code: 'NETWORK_ERROR', message: 'Network down' }))
+      .mockResolvedValueOnce(undefined);
+    renderList(); await screen.findByText('Real reservation');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel reservation' }));
+    fireEvent.change(screen.getByLabelText('Cancellation reason'), { target: { value: 'Flight delayed' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Network down');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
+    await waitFor(() => expect(api.cancelBooking).toHaveBeenCalledTimes(2));
+    expect(api.cancelBooking).toHaveBeenNthCalledWith(1, booking.id, 'Flight delayed', 'idem-key-1');
+    expect(api.cancelBooking).toHaveBeenNthCalledWith(2, booking.id, 'Flight delayed', 'idem-key-1');
   });
 
   it('does not announce success on a 409 cancellation and shows the error for retry', async () => {
@@ -155,7 +173,7 @@ describe('Booking form API integration', () => {
     expect((screen.getByLabelText('End time') as HTMLSelectElement).selectedOptions[0].textContent).toBe('10:00');
     await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
-    expect(api.createBooking).toHaveBeenCalledWith(expect.objectContaining({ startTime: slot('09:00'), endTime: slot('10:00') }));
+    expect(api.createBooking).toHaveBeenCalledWith(expect.objectContaining({ startTime: slot('09:00'), endTime: slot('10:00') }), 'idem-key-1');
   });
 
   it('creates a persisted reservation with UTC timestamps and no fabricated owner/creator', async () => {
@@ -163,8 +181,36 @@ describe('Booking form API integration', () => {
     fireEvent.change(screen.getByLabelText('Purpose'), { target: { value: 'Planning' } });
     await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(booking));
-    expect(api.createBooking).toHaveBeenCalledWith({ resourceId: 'room', startTime: slot('09:00'), endTime: slot('10:00'), purpose: 'Planning' });
+    expect(api.createBooking).toHaveBeenCalledWith({ resourceId: 'room', startTime: slot('09:00'), endTime: slot('10:00'), purpose: 'Planning' }, 'idem-key-1');
     expect(screen.queryByLabelText('Book for')).toBeNull();
+  });
+
+  it('keeps form selection and reuses Idempotency-Key on network/5xx retry, then rotates key when input changes', async () => {
+    vi.mocked(api.createBooking)
+      .mockRejectedValueOnce(new ApiError(0, { code: 'NETWORK_ERROR', message: 'Connection lost' }))
+      .mockRejectedValueOnce(new ApiError(503, { message: 'Temporary outage' }))
+      .mockResolvedValueOnce(booking);
+    const { onSuccess } = renderForm(); await chooseTime();
+    fireEvent.change(screen.getByLabelText('Purpose'), { target: { value: 'Planning' } });
+    const availabilityCalls = vi.mocked(api.getAvailability).mock.calls.length;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Connection lost');
+    // Slot selection and availability stay intact so the user can retry directly.
+    expect((screen.getByLabelText('Start time') as HTMLSelectElement).value).toBe(slot('09:00'));
+    expect((screen.getByLabelText('End time') as HTMLSelectElement).value).toBe(slot('10:00'));
+    expect(api.getAvailability).toHaveBeenCalledTimes(availabilityCalls);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Temporary outage');
+    expect(api.createBooking).toHaveBeenNthCalledWith(1, expect.objectContaining({ purpose: 'Planning' }), 'idem-key-1');
+    expect(api.createBooking).toHaveBeenNthCalledWith(2, expect.objectContaining({ purpose: 'Planning' }), 'idem-key-1');
+
+    // Changing any field rotates to a fresh Idempotency-Key.
+    fireEvent.change(screen.getByLabelText('Purpose'), { target: { value: 'Updated planning' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(booking));
+    expect(api.createBooking).toHaveBeenNthCalledWith(3, expect.objectContaining({ purpose: 'Updated planning' }), 'idem-key-2');
   });
 
   it('refreshes after conflict and never calls the success callback', async () => {
@@ -184,7 +230,7 @@ describe('Booking form API integration', () => {
     expect(colleague).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Book for'), { target: { value: 'delegate' } });
     await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
-    await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith(expect.objectContaining({ userId: 'delegate' })));
+    await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith(expect.objectContaining({ userId: 'delegate' }), 'idem-key-1'));
   });
 
   it('shows availability loading without adding a row to the form', async () => {
