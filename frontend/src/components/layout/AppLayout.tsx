@@ -1,44 +1,68 @@
-import React, { useState } from 'react';
-import { Outlet } from 'react-router-dom';
-import { Sidebar } from './Sidebar';
-import { Header } from './Header';
+import { useState, type CSSProperties } from 'react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
+import { useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { BookingModal } from '@/components/booking/BookingModal';
-import { useSidebar } from '@/context/SidebarContext';
+import { workspaceMotion } from '@/lib/workspaceMotion';
+import { useWorkspaceReducedMotion } from '@/lib/workspaceMotionPreference';
+import type { Resource } from '@/types/api';
+import { Header } from './Header';
+import { Sidebar } from './Sidebar';
+import { WorkspaceRoute } from './WorkspaceMotion';
+import './workspace.css';
 
-export const AppLayout: React.FC = () => {
-  const [isBookingOpen, setIsBookingOpen] = useState<boolean>(false);
+export interface ReservationSelection {
+  resourceId: string;
+  resource?: Resource;
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface WorkspaceContext {
+  bookingRevision: number;
+  onOpenBookingModal: (selection?: ReservationSelection) => void;
+}
+
+export function AppLayout() {
+  const [reservation, setReservation] = useState<ReservationSelection | true | null>(null);
   const [bookingRevision, setBookingRevision] = useState(0);
-  const { sidebarWidth } = useSidebar();
-
-  const handleBookingSuccess = () => {
-    setBookingRevision(previous => previous + 1);
+  const reduced = useWorkspaceReducedMotion();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const openReservation: WorkspaceContext['onOpenBookingModal'] = (selection) => {
+    setReservation(selection?.resourceId ? selection : true);
   };
+  const selected = reservation === true ? null : reservation;
+  const outlet = useOutlet({ bookingRevision, onOpenBookingModal: openReservation } satisfies WorkspaceContext);
 
   return (
-    <div className="min-h-screen bg-[#F0EDE8] text-[#1A1A1A] flex flex-col font-sans selection:bg-[#E8622A] selection:text-white">
-      {/* Supabase-style Sidebar */}
-      <Sidebar />
-
-      {/* Main Content Area with Dynamic Padding */}
-      <div
-        style={{ paddingLeft: `${sidebarWidth}px` }}
-        className="min-h-screen flex flex-col transition-all duration-200"
-      >
-        {/* Top Header */}
-        <Header onOpenBookingModal={() => setIsBookingOpen(true)} />
-
-        {/* Working Canvas */}
-        <main className="flex-1 w-full pt-16 bg-[#F0EDE8]">
-          <Outlet context={{ bookingRevision, onOpenBookingModal: () => setIsBookingOpen(true) }} />
-        </main>
+    <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
+      <div className="workspace" data-fixed-rail data-reduced-motion={reduced}
+        style={{
+          '--ws-motion-micro': `${workspaceMotion.micro}s`,
+          '--ws-motion-reduced': `${workspaceMotion.reduced}s`,
+          '--ws-motion-ease': workspaceMotion.cssEase,
+        } as CSSProperties}>
+        <Sidebar />
+        <div className="workspace-body">
+          <Header pathname={pathname} onNavigate={navigate} />
+          <main className="workspace-main">
+            <AnimatePresence mode="wait">
+              <WorkspaceRoute key={pathname}>{outlet}</WorkspaceRoute>
+            </AnimatePresence>
+          </main>
+        </div>
+        {reservation && <BookingModal
+          isOpen
+          resources={selected?.resource ? [selected.resource] : undefined}
+          initialResourceId={selected?.resourceId}
+          initialDate={selected?.date}
+          initialStartTime={selected?.startTime}
+          initialEndTime={selected?.endTime}
+          onClose={() => setReservation(null)}
+          onBookingSuccess={() => setBookingRevision(previous => previous + 1)}
+        />}
       </div>
-
-      {/* Global Booking Modal */}
-      <BookingModal
-        isOpen={isBookingOpen}
-        onClose={() => setIsBookingOpen(false)}
-        onBookingSuccess={handleBookingSuccess}
-      />
-    </div>
+    </MotionConfig>
   );
-};
+}

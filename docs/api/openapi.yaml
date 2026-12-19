@@ -736,6 +736,7 @@ paths:
     get:
       tags: [Resources]
       operationId: getResourceAvailability
+      description: Returns operating windows, free slots and confirmed reservation time ranges for the requested business date. Reservation ranges contain timestamps only.
       summary: Lấy slot trống của tài nguyên theo ngày
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
       parameters:
@@ -1037,8 +1038,10 @@ paths:
       tags: [Bookings]
       operationId: createBooking
       summary: Tạo booking
-      description: userId bỏ trống nghĩa là đặt cho bản thân. Manager chỉ đặt hộ cho tài khoản active trong department hiện tại; Admin đặt hộ toàn hệ thống. createdBy luôn lấy từ principal. Department của resource không giới hạn người đặt. startTime/endTime phải theo biên 30 phút tại Asia/Ho_Chi_Minh, kéo dài 30 phút đến 8 giờ, cùng một ngày địa phương, startTime lớn hơn serverNow và không vượt quá serverNow + 30 ngày.
+      description: userId bỏ trống nghĩa là đặt cho bản thân. Manager chỉ đặt hộ cho tài khoản active trong department hiện tại; Admin đặt hộ toàn hệ thống. createdBy luôn lấy từ principal. Department của resource không giới hạn người đặt. startTime/endTime phải theo biên 30 phút tại Asia/Ho_Chi_Minh, kéo dài 30 phút đến 8 giờ, cùng một ngày địa phương, startTime lớn hơn serverNow và không vượt quá serverNow + 30 ngày. Hỗ trợ header tùy chọn Idempotency-Key (TTL 24h, phạm vi theo user và operation); gửi lại cùng key và payload chuẩn hóa sẽ replay nguyên snapshot 201 kèm header Idempotency-Replayed=true; dùng lại key với payload khác trả 422 IDEMPOTENCY_KEY_REUSED.
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -1046,10 +1049,13 @@ paths:
             schema: { $ref: '#/components/schemas/BookingCreateRequest' }
       responses:
         '201':
-          description: Booking đã được xác nhận
+          description: Booking đã được xác nhận (hoặc replay từ snapshot idempotency)
           headers:
             Location:
               schema: { type: string, format: uri-reference }
+            Idempotency-Replayed:
+              description: Có giá trị "true" khi phản hồi được replay từ bảng idempotency_keys.
+              schema: { type: string, enum: ['true'] }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Booking' }
@@ -1058,6 +1064,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
 
   /bookings/{bookingId}:
     parameters:
@@ -1084,20 +1091,28 @@ paths:
       tags: [Bookings]
       operationId: cancelBooking
       summary: Hủy booking trước giờ bắt đầu
-      description: Chỉ owner, Manager có department hiện tại trùng department của owner, hoặc Admin được hủy; tất cả chỉ khi booking CONFIRMED và trước start. Creator khác owner chỉ nhận thông báo bổ sung, không có quyền hủy riêng; không gửi trùng cho owner. Hủy lại booking CANCELLED hoặc COMPLETED trả 409 BOOKING_CANNOT_BE_CANCELLED và không ghi thêm history hoặc notification.
+      description: Chỉ owner, Manager có department hiện tại trùng department của owner, hoặc Admin được hủy; tất cả chỉ khi booking CONFIRMED và trước start. Creator khác owner chỉ nhận thông báo bổ sung, không có quyền hủy riêng; không gửi trùng cho owner. Hủy lại booking CANCELLED hoặc COMPLETED (không cùng Idempotency-Key) trả 409 BOOKING_CANNOT_BE_CANCELLED và không ghi thêm history hoặc notification. Hỗ trợ header tùy chọn Idempotency-Key (TTL 24h); retry cùng key, cùng bookingId và cùng reason chuẩn hóa sẽ replay 204 kèm header Idempotency-Replayed=true; dùng lại key cho bookingId hoặc reason khác trả 422 IDEMPOTENCY_KEY_REUSED.
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: false
         content:
           application/json:
             schema: { $ref: '#/components/schemas/BookingCancelRequest' }
       responses:
-        '204': { description: Booking đã chuyển sang CANCELLED }
+        '204':
+          description: Booking đã chuyển sang CANCELLED (hoặc replay từ snapshot idempotency)
+          headers:
+            Idempotency-Replayed:
+              description: Có giá trị "true" khi phản hồi được replay từ bảng idempotency_keys.
+              schema: { type: string, enum: ['true'] }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
 
   /bookings/{bookingId}/history:
     parameters:
@@ -1144,6 +1159,16 @@ components:
       required: true
       description: Required together with the trusted Origin to protect cookie-auth endpoints against CSRF.
       schema: { type: string, const: Alloca }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Khóa idempotency tùy chọn (1–128 ký tự khớp ^[A-Za-z0-9._:-]{1,128}$, khuyến nghị UUIDv4/v7) để retry an toàn trong 24 giờ.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: '^[A-Za-z0-9._:-]{1,128}$'
     Page:
       name: page
       in: query
@@ -1228,6 +1253,11 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
     Conflict:
       description: Xung đột trạng thái, dữ liệu duy nhất hoặc thời gian booking
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    UnprocessableEntity:
+      description: Tái sử dụng Idempotency-Key với payload khác
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -1570,7 +1600,7 @@ components:
         endTime: { type: string, format: date-time }
     ResourceAvailability:
       type: object
-      required: [resourceId, date, timezone, resourceStatus, operatingWindows, availableSlots]
+      required: [resourceId, date, timezone, resourceStatus, operatingWindows, availableSlots, reservedSlots]
       properties:
         resourceId: { type: string, format: uuid }
         date: { type: string, format: date }
@@ -1581,6 +1611,10 @@ components:
           items: { $ref: '#/components/schemas/TimeSlot' }
         availableSlots:
           type: array
+          items: { $ref: '#/components/schemas/TimeSlot' }
+        reservedSlots:
+          type: array
+          description: Confirmed reservation ranges clipped to the requested business day. Empty for suspended resources, dates outside the booking window, and days without operating hours.
           items: { $ref: '#/components/schemas/TimeSlot' }
     PagedResources:
       type: object
@@ -1848,6 +1882,7 @@ components:
             - BOOKING_NOT_FOUND
             - BOOKING_TIME_CONFLICT
             - BOOKING_CANNOT_BE_CANCELLED
+            - IDEMPOTENCY_KEY_REUSED
             - NOTIFICATION_NOT_FOUND
             - ALERT_NOT_FOUND
             - ALERT_CANNOT_BE_ACKNOWLEDGED

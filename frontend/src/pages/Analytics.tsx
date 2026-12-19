@@ -1,4 +1,8 @@
+import { AnalyticsRanking, BookingStatusFigure, BookingTrendFigure, WeekdayFigure } from '@/components/analytics/AnalyticsFigures';
+import { WorkspaceSelection } from '@/components/layout/WorkspaceSelection';
+import { WorkspaceSelect } from '@/components/layout/WorkspaceFields';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatedMetric, Reveal } from '@/components/layout/WorkspaceMotion';
 import { useAuth } from '@/context/AuthContext';
 import { collectPages } from '@/lib/collectPages';
 import { businessDate, dateAfter } from '@/lib/bookingTime';
@@ -12,12 +16,14 @@ import {
   UtilizationMetric,
 } from '@/types/api';
 
+const reportDays = { '7d': 7, '30d': 30, '90d': 90 } as const;
+
 export const Analytics: React.FC = () => {
   const { user, role } = useAuth();
   const isAdmin = role === 'ADMIN';
   const isManager = role === 'MANAGER';
 
-  const [reportPeriod, setReportPeriod] = useState<'7d' | '30d'>('7d');
+  const [reportPeriod, setReportPeriod] = useState<keyof typeof reportDays>('7d');
   const [departments, setDepartments] = useState<Department[]>([]);
   const [resources, setResources] = useState<Resource[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState<string>(
@@ -29,6 +35,8 @@ export const Analytics: React.FC = () => {
   const [trendPoints, setTrendPoints] = useState<BookingTrendPoint[]>([]);
   const [alerts, setAlerts] = useState<UtilizationAlert[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [alertsLoading, setAlertsLoading] = useState(true);
+  const [alertsUnavailable, setAlertsUnavailable] = useState(false);
   const [exporting, setExporting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -70,52 +78,56 @@ export const Analytics: React.FC = () => {
   // Fetch live telemetry, trends, and alerts
   const loadData = useCallback(async () => {
     const request = ++reportRequest.current;
+    const isCurrent = () => request === reportRequest.current;
     if (isManager && !user?.department) {
       setLoading(false);
+      setAlertsLoading(false);
+      setAlerts([]);
+      setAlertsUnavailable(false);
       return;
     }
 
     setLoading(true);
+    setAlertsLoading(true);
+    setAlerts([]);
+    setAlertsUnavailable(false);
     setError(null);
     setActionError(null);
 
     const todayStr = businessDate();
-    const fromStr = dateAfter(todayStr, reportPeriod === '7d' ? -7 : -30);
+    const fromStr = dateAfter(todayStr, -reportDays[reportPeriod]);
+    const scope = { departmentId: effectiveDeptId, resourceId: selectedResourceId || undefined };
+    const reportScope = { ...scope, from: fromStr, to: todayStr };
+
+    // Alerts paginate separately so slow or unavailable alerts cannot block the charts.
+    void collectPages(page => analyticsApi.getAlerts({ ...scope, page, size: 100 }), isCurrent)
+      .then(scopedAlerts => {
+        if (isCurrent()) setAlerts(scopedAlerts);
+      })
+      .catch(() => {
+        if (isCurrent()) setAlertsUnavailable(true);
+      })
+      .finally(() => {
+        if (isCurrent()) setAlertsLoading(false);
+      });
 
     try {
-      const [utilRes, trendRes, scopedAlerts] = await Promise.all([
-        analyticsApi.getUtilization({
-          from: fromStr,
-          to: todayStr,
-          departmentId: effectiveDeptId,
-          resourceId: selectedResourceId || undefined,
-        }),
-        analyticsApi.getBookingTrends({
-          from: fromStr,
-          to: todayStr,
-          departmentId: effectiveDeptId,
-          resourceId: selectedResourceId || undefined,
-        }),
-        collectPages(page => analyticsApi.getAlerts({
-          departmentId: effectiveDeptId,
-          resourceId: selectedResourceId || undefined,
-          page, size: 100,
-        }), () => request === reportRequest.current),
+      const [utilRes, trendRes] = await Promise.all([
+        analyticsApi.getUtilization(reportScope),
+        analyticsApi.getBookingTrends(reportScope),
       ]);
 
-      if (request !== reportRequest.current) return;
+      if (!isCurrent()) return;
       setMetrics(utilRes.metrics || []);
       setTrendPoints(trendRes.points || []);
-      setAlerts(scopedAlerts);
     } catch (err: unknown) {
-      if (request !== reportRequest.current) return;
+      if (!isCurrent()) return;
       setMetrics([]);
       setTrendPoints([]);
-      setAlerts([]);
       const msg = err instanceof Error ? err.message : 'Failed to load analytics telemetry';
       setError(msg);
     } finally {
-      if (request === reportRequest.current) setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [effectiveDeptId, isManager, user?.department, reportPeriod, selectedResourceId]);
 
@@ -144,7 +156,7 @@ export const Analytics: React.FC = () => {
     setExporting(true);
     try {
       const todayStr = businessDate();
-      const fromStr = dateAfter(todayStr, reportPeriod === '7d' ? -7 : -30);
+      const fromStr = dateAfter(todayStr, -reportDays[reportPeriod]);
       const { blob, filename } = await analyticsApi.exportUtilizationCsv({
         from: fromStr,
         to: todayStr,
@@ -198,99 +210,63 @@ export const Analytics: React.FC = () => {
   }, [metrics]);
 
   return (
-    <div className="w-full min-h-screen bg-[#F0EDE8] p-6 lg:p-8 space-y-6">
-      {/* Top Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#E5E0D8]/60">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070]">
-              Telemetry & Capacity Utilization
-            </span>
-            {isAdmin && (
-              <span className="px-2 py-0.5 rounded-[4px] bg-[#242424] text-white text-[9px] font-bold tracking-wider uppercase">
-                Admin · Cross-System
-              </span>
-            )}
-            {isManager && user?.department && (
-              <span className="px-2 py-0.5 rounded-[4px] bg-[#D97757]/15 text-[#D97757] border border-[#D97757]/30 text-[9px] font-bold tracking-wider uppercase">
-                {user.department.name} · Scoped
-              </span>
-            )}
-          </div>
-          <h1 className="text-[48px] font-[300] text-[#242424] tracking-[0.06em] leading-none font-editorial">
-            Space analytics
-          </h1>
-        </div>
-
-        {/* Period Selector Buttons */}
-        <div className="inline-flex p-1 bg-[#FAFAF8] shadow-card rounded-[6px] gap-1 self-start md:self-auto">
-          <button
-            onClick={() => setReportPeriod('7d')}
-            className={`px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-all cursor-pointer ${
-              reportPeriod === '7d'
-                ? 'bg-[#242424] text-white shadow-xs'
-                : 'text-[#8A8070] hover:text-[#242424]'
-            }`}
-          >
-            Rolling 7 Days
-          </button>
-          <button
-            onClick={() => setReportPeriod('30d')}
-            className={`px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-all cursor-pointer ${
-              reportPeriod === '30d'
-                ? 'bg-[#242424] text-white shadow-xs'
-                : 'text-[#8A8070] hover:text-[#242424]'
-            }`}
-          >
-            Monthly Period
-          </button>
-        </div>
-      </div>
+    <div className="workspace-page-stack workspace-analytics">
+      <div className="analytics-toolbar">
+        <WorkspaceSelection label="Report period" value={reportPeriod} onChange={period => {
+          if (period === reportPeriod) return;
+          setLoading(true);
+          setReportPeriod(period);
+        }}
+          options={[
+            { key: '7d', label: 'Last 7 days' },
+            { key: '30d', label: 'Last 30 days' },
+            { key: '90d', label: 'Last 90 days' },
+          ]} />
 
       {/* Scope and Filter Controls (ALC-51, ALC-52) */}
-      <div className="p-4 rounded-[8px] bg-[#FAFAF8] shadow-card flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-4">
+      <div className="analytics-toolbar-fields">
+        <div className="analytics-filter-fields">
           {/* Department Filter */}
           <div className="flex items-center gap-2">
-            <label className="text-[11px] font-semibold text-[#8A8070] uppercase tracking-wider">
+            <label className="text-xs font-semibold text-[var(--ws-muted)]">
               Department:
             </label>
             {isAdmin ? (
-              <select
+              <WorkspaceSelect aria-label="Department"
                 value={selectedDeptId}
                 onChange={(e) => {
                   setSelectedDeptId(e.target.value);
                   setSelectedResourceId('');
                   setResources([]);
                 }}
-                className="px-3 py-1.5 bg-white border border-[#E5E0D8] rounded-[6px] text-xs font-medium text-[#242424] focus:outline-none focus:border-[#D97757]"
+                className="px-3 py-1.5 bg-[var(--theme-input)] border border-[var(--theme-border)] rounded-[6px] text-xs font-medium text-[color:var(--theme-ink)] focus:outline-none focus:border-[#D97757]"
               >
-                <option value="">All Departments (Company-wide)</option>
+                <option value="">All departments</option>
                 {departments.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
                   </option>
                 ))}
-              </select>
+              </WorkspaceSelect>
             ) : isManager && user?.department ? (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F0EDE8]/60 border border-[#E5E0D8] rounded-[6px] text-xs font-semibold text-[#242424]">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] border border-[var(--theme-border)] rounded-[6px] text-xs font-semibold text-[color:var(--theme-ink)]">
                 <span>🔒 {user.department.name}</span>
-                <span className="text-[10px] text-[#8A8070] font-normal">(Department scoped)</span>
+                <span className="text-[10px] text-[color:var(--theme-secondary)] font-normal">(Department scoped)</span>
               </div>
             ) : (
-              <span className="text-xs text-[#C62828] font-medium">No department assigned</span>
+              <span className="text-xs text-[color:var(--theme-danger)] font-medium">No department assigned</span>
             )}
           </div>
 
           {/* Resource Filter */}
           <div className="flex items-center gap-2">
-            <label className="text-[11px] font-semibold text-[#8A8070] uppercase tracking-wider">
+            <label className="text-xs font-semibold text-[var(--ws-muted)]">
               Space:
             </label>
-            <select
+            <WorkspaceSelect aria-label="Resource"
               value={selectedResourceId}
               onChange={(e) => setSelectedResourceId(e.target.value)}
-              className="px-3 py-1.5 bg-white border border-[#E5E0D8] rounded-[6px] text-xs font-medium text-[#242424] focus:outline-none focus:border-[#D97757]"
+              className="px-3 py-1.5 bg-[var(--theme-input)] border border-[var(--theme-border)] rounded-[6px] text-xs font-medium text-[color:var(--theme-ink)] focus:outline-none focus:border-[#D97757]"
             >
               <option value="">All Spaces</option>
               {resources.map((r) => (
@@ -298,7 +274,7 @@ export const Analytics: React.FC = () => {
                   {r.name}
                 </option>
               ))}
-            </select>
+            </WorkspaceSelect>
           </div>
         </div>
 
@@ -307,7 +283,7 @@ export const Analytics: React.FC = () => {
             type="button"
             onClick={handleExportCsv}
             disabled={loading || exporting || (isManager && !user?.department)}
-            className="px-3.5 py-1.5 rounded-[6px] bg-white border border-[#D5D0C8] text-[#242424] text-xs font-semibold hover:bg-[#F0EDE8] transition-colors disabled:opacity-50 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-[6px] bg-[var(--theme-input)] border border-[var(--theme-border)] text-[color:var(--theme-ink)] text-xs font-semibold hover:bg-[var(--theme-page)] transition-colors disabled:opacity-50 cursor-pointer"
           >
             {exporting ? 'Exporting CSV...' : 'Export CSV'}
           </button>
@@ -315,18 +291,19 @@ export const Analytics: React.FC = () => {
             type="button"
             onClick={loadData}
             disabled={loading}
-            className="px-3.5 py-1.5 rounded-[6px] bg-[#242424] text-white text-xs font-semibold hover:bg-black transition-colors disabled:opacity-50 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-[6px] bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)] text-xs font-semibold hover:bg-black transition-colors disabled:opacity-50 cursor-pointer"
           >
-            {loading ? 'Refreshing...' : 'Refresh Telemetry'}
+            {loading ? 'Refreshing...' : 'Refresh'}
           </button>
         </div>
+      </div>
       </div>
 
       {/* Error Banners */}
       {error && (
         <div
           role="alert"
-          className="p-4 rounded-[6px] bg-[#FFEBEE] border border-[#E05252]/30 text-[#C62828] text-xs font-semibold flex items-center justify-between"
+          className="p-4 rounded-[6px] bg-[var(--theme-danger-wash)] border border-[#E05252]/30 text-[color:var(--theme-danger)] text-xs font-semibold flex items-center justify-between"
         >
           <span>{error}</span>
           <button onClick={loadData} className="underline text-[11px] cursor-pointer">
@@ -337,7 +314,7 @@ export const Analytics: React.FC = () => {
       {actionError && (
         <div
           role="alert"
-          className="p-3 rounded-[6px] bg-[#FFEBEE] border border-[#E05252]/30 text-[#C62828] text-xs font-semibold"
+          className="p-3 rounded-[6px] bg-[var(--theme-danger-wash)] border border-[#E05252]/30 text-[color:var(--theme-danger)] text-xs font-semibold"
         >
           {actionError}
         </div>
@@ -347,7 +324,7 @@ export const Analytics: React.FC = () => {
       {isManager && !user?.department && (
         <div
           role="alert"
-          className="p-6 rounded-[8px] bg-[#FFF3E0] border border-[#E8A020]/40 text-[#E65100] text-sm font-medium"
+          className="p-6 rounded-[8px] bg-[var(--theme-warning-wash)] border border-[#E8A020]/40 text-[color:var(--theme-warning)] text-sm font-medium"
         >
           Your account is not assigned to a department. In accordance with department-scoping rules (ALC-52),
           managers can only view telemetry and alerts for spaces owned by their department. Please contact an administrator.
@@ -355,306 +332,233 @@ export const Analytics: React.FC = () => {
       )}
 
       {/* KPI Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="p-6 rounded-[8px] bg-[#FAFAF8] shadow-card space-y-2 border-0">
-          <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-            Overall Booked Ratio
+      {loading && <p role="status" className="sr-only">Loading analytics</p>}
+      <div className="analytics-kpis grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" aria-busy={loading}>
+        {loading ? Array.from({ length: 4 }, (_, index) => (
+          <div key={index} aria-hidden="true" className="analytics-kpi bg-[var(--theme-card)] shadow-card">
+            <span className="motion-placeholder" />
+            <span className="motion-placeholder !h-[28px]" />
+            <span className="motion-placeholder" />
+          </div>
+        )) : <>
+        <Reveal index={0} className="analytics-kpi bg-[var(--theme-card)] shadow-card">
+          <span className="analytics-kpi-label">
+            Overall booked ratio
           </span>
           <div className="flex items-baseline gap-2">
-            <span className="text-[52px] font-bold text-[#242424] leading-none tracking-tight">
-              {overallBookedRatio !== null ? `${overallBookedRatio}%` : 'N/A'}
+            <span className="analytics-kpi-value text-[color:var(--theme-ink)]">
+              {overallBookedRatio === null ? 'N/A' : <AnimatedMetric value={overallBookedRatio} index={0} digits={Number.isInteger(overallBookedRatio) ? 0 : 1} suffix="%" />}
             </span>
           </div>
-          <div className="w-full h-1.5 bg-[#F0EDE8] rounded-[4px] overflow-hidden mt-2">
+          <div className="analytics-kpi-track" aria-hidden="true">
             <div
-              className="h-full bg-[#D4CFC9] rounded-[4px]"
               style={{ width: `${Math.min(overallBookedRatio || 0, 100)}%` }}
             />
           </div>
-          <p className="text-[11px] text-[#8A8070] pt-1">Across configured operating windows</p>
-        </div>
+          <p className="analytics-kpi-note">Across operating windows</p>
+        </Reveal>
 
-        <div className="p-6 rounded-[8px] bg-[#FAFAF8] shadow-card space-y-2 border-0">
-          <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-            Total Booked Hours
+        <Reveal index={1} className="analytics-kpi bg-[var(--theme-card)] shadow-card">
+          <span className="analytics-kpi-label">
+            Total booked hours
           </span>
           <div className="flex items-baseline gap-2">
-            <span className="text-[52px] font-bold text-[#242424] leading-none tracking-tight">
-              {totalBookedHours}h
+            <span className="analytics-kpi-value text-[color:var(--theme-ink)]">
+              <AnimatedMetric value={Number(totalBookedHours)} index={1} digits={1} suffix="h" />
             </span>
-            <span className="text-xs text-[#8A8070] font-medium">{metrics.length} spaces</span>
+            <span className="analytics-kpi-unit">{metrics.length} {metrics.length === 1 ? 'space' : 'spaces'}</span>
           </div>
-          <div className="w-full h-1.5 bg-[#F0EDE8] rounded-[4px] overflow-hidden mt-2">
-            <div
-              className="h-full bg-[#D4CFC9] rounded-[4px]"
-              style={{ width: `${Math.min(Number(totalBookedHours) * 2, 100)}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-[#8A8070] pt-1">Confirmed & completed intervals</p>
-        </div>
+          <p className="analytics-kpi-note">Confirmed & completed intervals</p>
+        </Reveal>
 
-        {/* ALERTS CARD: uses #E8622A (allowed for alerts only) */}
-        <div className="p-6 rounded-[8px] bg-[#FAFAF8] shadow-card space-y-2 border-0">
-          <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-            Active Exceeded Alerts
+        <Reveal index={2} className="analytics-kpi bg-[var(--theme-card)] shadow-card">
+          <span className="analytics-kpi-label">
+            Active capacity alerts
           </span>
           <div className="flex items-baseline gap-2">
-            <span className={`text-[52px] font-bold leading-none tracking-tight ${activeAlertsCount > 0 ? 'text-[#E8622A]' : 'text-[#242424]'}`}>
-              {activeAlertsCount}
+            <span className={`analytics-kpi-value ${activeAlertsCount > 0 ? 'text-[var(--ws-accent-ink)]' : 'text-[color:var(--theme-ink)]'}`}>
+              {alertsUnavailable ? 'N/A' : alertsLoading ? '…' : <AnimatedMetric value={activeAlertsCount} index={2} />}
             </span>
-            <span className="text-xs text-[#8A8070] font-medium">units &gt; threshold</span>
           </div>
-          <div className="w-full h-1.5 bg-[#F0EDE8] rounded-[4px] overflow-hidden mt-2">
-            <div
-              className={`h-full rounded-[4px] ${activeAlertsCount > 0 ? 'bg-[#E8622A]' : 'bg-[#4CAF7D]'}`}
-              style={{ width: `${Math.min(activeAlertsCount * 25, 100)}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-[#8A8070] pt-1">Daily evaluation at 00:05 local time</p>
-        </div>
+          <p className="analytics-kpi-note">Daily evaluation at 00:05 local time</p>
+        </Reveal>
 
-        <div className="p-6 rounded-[8px] bg-[#FAFAF8] shadow-card space-y-2 border-0">
-          <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-            Peak Demand Space
+        <Reveal index={3} className="analytics-kpi bg-[var(--theme-card)] shadow-card">
+          <span className="analytics-kpi-label">
+            Peak demand space
           </span>
           <div className="flex items-baseline gap-2">
-            <span className="text-[32px] font-bold text-[#242424] leading-tight tracking-tight truncate max-w-[200px]" title={peakDemandSpace?.resource.name}>
+            <span className="analytics-kpi-resource">
               {peakDemandSpace ? peakDemandSpace.resource.name : '—'}
             </span>
           </div>
-          <p className="text-[11px] text-[#8A8070] pt-1">
+          <p className="analytics-kpi-note">
             {peakDemandSpace && peakDemandSpace.utilizationPercent !== null
               ? `Utilization rate: ${peakDemandSpace.utilizationPercent}% (${peakDemandSpace.scheduledMinutes} min)`
               : 'No booking demand recorded in period'}
           </p>
-        </div>
+        </Reveal>
+        </>}
       </div>
 
       {/* Main Analysis Grid */}
-      <div className="grid grid-cols-12 gap-6 items-start">
-        {/* Left Column (8 cols): Rolling Chart & Metrics Breakdown */}
-        <div className="col-span-12 lg:col-span-8 space-y-6">
-          {/* Visual Rolling Chart */}
-          <div className="p-6 rounded-[8px] bg-[#FAFAF8] shadow-card space-y-4 border-0">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-                  Daily Utilization & Booking Trends
-                </span>
-                <h2 className="text-lg font-light text-[#242424] font-editorial mt-0.5">
-                  Start Date Distribution ({reportPeriod === '7d' ? '7 Days' : '30 Days'})
-                </h2>
-              </div>
-              <div className="flex items-center gap-4 text-xs">
-                <span className="flex items-center gap-1.5 text-[#242424] font-medium">
-                  <span className="w-2.5 h-2.5 rounded-[2px] bg-[#D97757]" /> Confirmed / Completed
-                </span>
-                <span className="flex items-center gap-1.5 text-[#8A8070] font-medium">
-                  <span className="w-2.5 h-2.5 rounded-[2px] bg-[#D4CFC9]" /> Cancelled
-                </span>
-              </div>
-            </div>
+      <div className="analytics-report-grid grid grid-cols-12">
+        <Reveal index={4} className="analytics-chart analytics-figure-card col-span-12 lg:col-span-8">
+          <div>
+            <h2 className="analytics-chart-title">Booking trends</h2>
+            <p className="analytics-chart-note">Daily bookings over {reportDays[reportPeriod]} days through yesterday</p>
+          </div>
+          {!loading && trendPoints.length > 0 &&
+            trendPoints.every(point => point.confirmedCount === 0 && point.completedCount === 0 && point.cancelledCount === 0) && (
+              <p className="analytics-chart-note">No bookings started in this period.</p>
+            )}
+          <BookingTrendFigure points={trendPoints} loading={loading} />
+        </Reveal>
 
-            {/* Daily Bars */}
-            <div className="h-64 w-full flex items-end justify-between gap-2 pt-6 pb-2 px-4 bg-[#F0EDE8]/40 rounded-[6px] relative overflow-x-auto">
-              {trendPoints.length === 0 ? (
-                <div className="w-full h-full flex items-center justify-center text-xs text-[#8A8070]">
-                  No trend data available for the selected period
-                </div>
-              ) : (
-                trendPoints.map((item) => {
-                  const activeTotal = item.confirmedCount + item.completedCount;
-                  const grandTotal = activeTotal + item.cancelledCount;
-                  const heightPct = grandTotal > 0 ? Math.min((grandTotal / 10) * 100, 100) : 4;
-                  return (
-                    <div key={item.date} className="flex-1 min-w-[28px] flex flex-col items-center h-full justify-end z-10 group">
-                      <span className="text-[10px] font-bold text-[#242424] mb-1">
-                        {activeTotal}
-                      </span>
-                      <div
-                        style={{ height: `${Math.max(heightPct, 8)}%` }}
-                        className="w-full max-w-[36px] rounded-t-[4px] bg-[#D97757] shadow-xs flex flex-col justify-end overflow-hidden"
-                      >
-                        {item.cancelledCount > 0 && (
-                          <div
-                            style={{ height: `${(item.cancelledCount / grandTotal) * 100}%` }}
-                            className="w-full bg-[#D4CFC9]"
-                            title={`Cancelled: ${item.cancelledCount}`}
-                          />
-                        )}
-                      </div>
-                      <span className="text-[9px] text-[#8A8070] mt-2 font-medium tracking-wide truncate max-w-full">
-                        {item.date.slice(5)}
-                      </span>
-                    </div>
-                  );
-                })
-              )}
+        <Reveal index={5} className="analytics-chart analytics-figure-card col-span-12 lg:col-span-4">
+          <div>
+            <h2 className="analytics-chart-title">Booking status</h2>
+            <p className="analytics-chart-note">Reservations by current status</p>
+          </div>
+          <BookingStatusFigure points={trendPoints} loading={loading} />
+        </Reveal>
+
+        <Reveal index={6} className="analytics-chart analytics-figure-card col-span-12 md:col-span-7">
+          <div>
+            <h2 className="analytics-chart-title">Most booked spaces</h2>
+            <p className="analytics-chart-note">Top 6 by share of operating time booked</p>
+          </div>
+          <AnalyticsRanking metrics={metrics} loading={loading} />
+        </Reveal>
+
+        <Reveal index={7} className="analytics-chart analytics-figure-card analytics-weekday col-span-12 md:col-span-5">
+          <div>
+            <h2 className="analytics-chart-title">Bookings by weekday</h2>
+            <p className="analytics-chart-note">Confirmed and completed bookings by start day</p>
+          </div>
+          <WeekdayFigure points={trendPoints} loading={loading} />
+        </Reveal>
+
+        <div className="analytics-chart bg-[var(--theme-card)] shadow-card space-y-4 col-span-12 lg:col-span-8 lg:col-start-1 lg:row-start-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="analytics-chart-title text-[color:var(--theme-ink)]">
+                Utilization by resource
+              </h2>
             </div>
           </div>
 
-          {/* Resource Telemetry Breakdown Table */}
-          <div className="p-6 rounded-[8px] bg-[#FAFAF8] shadow-card space-y-4 border-0">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-                  Detailed Telemetry Breakdown
-                </span>
-                <h2 className="text-lg font-light text-[#242424] font-editorial mt-0.5">
-                  Operating Window Ratios
-                </h2>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5E0D8]/60 bg-[#F0EDE8]/50 text-[#8A8070] uppercase font-bold text-[10px] tracking-wider">
-                    <th className="py-3 px-3.5 rounded-l-[4px]">Resource</th>
-                    <th className="py-3 px-3.5">Department</th>
-                    <th className="py-3 px-3.5">Operating Windows</th>
-                    <th className="py-3 px-3.5">Booked Minutes</th>
-                    <th className="py-3 px-3.5">Utilization Rate</th>
-                    <th className="py-3 px-3.5 rounded-r-[4px]">Threshold</th>
+          <div className="overflow-x-auto">
+            <table className="analytics-utilization-table w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)] bg-[color-mix(in_srgb,var(--theme-page)_50%,transparent)]">
+                  <th className="py-3 px-3.5 rounded-l-[4px]">Resource</th>
+                  <th className="py-3 px-3.5">Department</th>
+                  <th className="py-3 px-3.5">Operating time</th>
+                  <th className="py-3 px-3.5">Booked minutes</th>
+                  <th className="py-3 px-3.5">Utilization rate</th>
+                  <th className="py-3 px-3.5 rounded-r-[4px]">Threshold</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[color-mix(in_srgb,var(--theme-border)_40%,transparent)]">
+                {metrics.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center">
+                      No resources matching the current scope
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E0D8]/40">
-                  {metrics.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-center text-xs text-[#8A8070]">
-                        No resources matching the current scope
-                      </td>
-                    </tr>
-                  ) : (
-                    metrics.map((m) => {
-                      const threshold = m.resource.utilizationThreshold ?? 85;
-                      // Match the server's strict comparison before rounding the displayed percentage.
-                      const isExceeded = m.operatingMinutes > 0 &&
-                        m.scheduledMinutes * 10000 > Math.round(threshold * 100) * m.operatingMinutes;
-                      return (
-                        <tr key={m.resource.id} className="hover:bg-[#F0EDE8]/30 transition-colors">
-                          <td className="py-3.5 px-3.5 font-semibold text-[#242424]">{m.resource.name}</td>
-                          <td className="py-3.5 px-3.5 text-[#8A8070]">
-                            {m.resource.department ? m.resource.department.name : 'Shared'}
-                          </td>
-                          <td className="py-3.5 px-3.5 text-[#8A8070]">{m.operatingMinutes} min</td>
-                          <td className="py-3.5 px-3.5 text-[#8A8070]">{m.scheduledMinutes} min</td>
-                          <td className="py-3.5 px-3.5">
-                            {m.utilizationPercent === null ? (
-                              <span className="text-[#8A8070] italic">N/A (0 min op)</span>
-                            ) : (
-                              <div className="flex items-center gap-2.5">
-                                <span
-                                  className={`font-bold ${
-                                    isExceeded ? 'text-[#E8622A]' : 'text-[#242424]'
+                ) : (
+                  metrics.map((m) => {
+                    const threshold = m.resource.utilizationThreshold ?? 85;
+                    // Match the server's strict comparison before rounding the displayed percentage.
+                    const isExceeded = m.operatingMinutes > 0 &&
+                      m.scheduledMinutes * 10000 > Math.round(threshold * 100) * m.operatingMinutes;
+                    return (
+                      <tr key={m.resource.id} className="hover:bg-[color-mix(in_srgb,var(--theme-page)_30%,transparent)] transition-colors">
+                        <td className="py-3.5 px-3.5 font-semibold text-[color:var(--theme-ink)]">{m.resource.name}</td>
+                        <td className="py-3.5 px-3.5">
+                          {m.resource.department ? m.resource.department.name : 'Shared'}
+                        </td>
+                        <td className="py-3.5 px-3.5">{m.operatingMinutes} min</td>
+                        <td className="py-3.5 px-3.5 text-[color:var(--theme-secondary)]">{m.scheduledMinutes} min</td>
+                        <td className="py-3.5 px-3.5">
+                          {m.utilizationPercent === null ? (
+                            <span className="text-[color:var(--theme-secondary)] italic">N/A (0 min op)</span>
+                          ) : (
+                            <div className="flex items-center gap-2.5">
+                              <span
+                                className={`font-bold ${
+                                  isExceeded ? 'text-[#E8622A]' : 'text-[color:var(--theme-ink)]'
+                                }`}
+                              >
+                                {m.utilizationPercent}%
+                              </span>
+                              <div className="w-24 h-2 bg-[var(--theme-page)] rounded-[4px] overflow-hidden">
+                                <div
+                                  style={{ width: `${Math.min(m.utilizationPercent, 100)}%` }}
+                                  className={`h-full rounded-[4px] ${
+                                    isExceeded ? 'bg-[#E8622A]' : 'bg-[var(--chart-confirmed)]'
                                   }`}
-                                >
-                                  {m.utilizationPercent}%
-                                </span>
-                                <div className="w-24 h-2 bg-[#F0EDE8] rounded-[4px] overflow-hidden">
-                                  <div
-                                    style={{ width: `${Math.min(m.utilizationPercent, 100)}%` }}
-                                    className={`h-full rounded-[4px] ${
-                                      isExceeded ? 'bg-[#E8622A]' : 'bg-[#D4CFC9]'
-                                    }`}
-                                  />
-                                </div>
+                                />
                               </div>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-3.5 text-[#8A8070] font-medium">
-                            {threshold}%
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-3.5 font-medium">
+                          {threshold}%
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
+        <div className="analytics-chart bg-[var(--theme-card)] shadow-card col-span-12 lg:col-span-4 lg:col-start-9 lg:row-start-3">
+          <h2 className="analytics-chart-title">Capacity alerts</h2>
+          <p className="analytics-chart-note">
+            Booking thresholds over the last 7 complete days
+          </p>
 
-        {/* Right Column (4 cols): Active Alerts Management */}
-        <div className="col-span-12 lg:col-span-4 space-y-6">
-          <div className="p-6 rounded-[8px] bg-[#FAFAF8] shadow-card space-y-4 border-0">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E5E0D8]/60">
-              <div>
-                <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-                  Capacity Alerts
-                </span>
-                <h2 className="text-base font-bold text-[#242424]">Threshold Exceeded</h2>
-              </div>
-              <span className="text-[11px] text-[#8A8070]">Anti-spam enabled</span>
-            </div>
-
-            <p className="text-xs text-[#8A8070] leading-relaxed">
-              Alerts evaluate rolling 7 completed days and trigger strictly when booked ratio &gt; threshold.
-            </p>
-
-            <div className="space-y-3">
-              {alerts.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#8A8070] bg-[#F0EDE8]/40 rounded-[6px]">
-                  No capacity alerts recorded for this scope.
-                </div>
-              ) : (
-                alerts.map((a) => (
-                  <div
-                    key={a.id}
-                    className={`p-4 rounded-[6px] border flex flex-col gap-2 transition-all ${
-                      a.status === 'OPEN'
-                        ? 'border-[#E8622A]/40 bg-[#E8622A]/5'
-                        : a.status === 'ACKNOWLEDGED'
-                        ? 'border-[#E8A020]/40 bg-[#FFF3E0]'
-                        : 'border-[#E5E0D8] bg-[#F0EDE8]/40'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#242424]">{a.resource.name}</span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-[4px] ${
-                          a.status === 'OPEN'
-                            ? 'bg-[#E8622A] text-white'
-                            : a.status === 'ACKNOWLEDGED'
-                            ? 'bg-[#E8A020] text-white'
-                            : 'bg-[#4CAF7D] text-white'
-                        }`}
-                      >
-                        {a.status}
-                      </span>
+          <div className="analytics-alert-list" aria-busy={alertsLoading}>
+            {alertsLoading ? (
+              <p className="analytics-figure-empty">Loading capacity alerts…</p>
+            ) : alertsUnavailable ? (
+              <p className="analytics-figure-empty" role="alert">Could not load capacity alerts. Use Refresh to retry.</p>
+            ) : alerts.length === 0 ? (
+              <p className="analytics-alert-copy">No capacity alerts recorded for this scope.</p>
+            ) : (
+              <ul>
+                {alerts.map((a) => (
+                  <li key={a.id} className="analytics-alert-row transition-all" data-status={a.status}>
+                    <div className="analytics-alert-summary">
+                      <span className="analytics-alert-resource">{a.resource.name}</span>
+                      <strong className="analytics-alert-rate">{a.utilizationPercent}%</strong>
                     </div>
-
-                    <div className="text-xs text-[#242424]">
-                      Rate:{' '}
-                      <span className="font-bold text-[#E8622A]">{a.utilizationPercent}%</span> (Threshold:{' '}
-                      {a.threshold}%)
+                    <div className="analytics-alert-summary">
+                      <span className="analytics-alert-status">{a.status}</span>
+                      <span className="analytics-alert-copy">{a.threshold}% threshold</span>
                     </div>
-
-                    <div className="text-[11px] text-[#8A8070]">
+                    <div className="analytics-alert-copy">
                       Window: {a.windowStart} – {a.windowEnd}
                     </div>
-
                     {a.status === 'RESOLVED' && a.resolutionReason && (
-                      <div className="text-[10px] text-[#2E7D32] bg-[#E8F5EE] px-2 py-1 rounded-[4px]">
-                        Resolved: {a.resolutionReason}
-                      </div>
+                      <div className="analytics-alert-copy">Resolved: {a.resolutionReason}</div>
                     )}
-
-                    {/* Actions */}
                     {a.status === 'OPEN' && (
-                      <div className="flex items-center gap-2 pt-2.5 border-t border-[#E5E0D8]/60 mt-1">
-                        <button
-                          onClick={() => handleAcknowledge(a.id)}
-                          className="px-3 py-1 rounded-[6px] bg-[#FAFAF8] text-[#242424] shadow-card hover:bg-white text-[11px] font-semibold cursor-pointer border border-[#E5E0D8]"
-                        >
-                          Acknowledge Alert
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleAcknowledge(a.id)}
+                        className="analytics-alert-action"
+                      >
+                        Acknowledge Alert
+                      </button>
                     )}
-                  </div>
-                ))
-              )}
-            </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       </div>

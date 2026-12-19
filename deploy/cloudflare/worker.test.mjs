@@ -6,7 +6,7 @@ import worker from "./worker.mjs";
 test("API reaches the fixed private origin with method, query, body and credentials", async () => {
     const request = new Request("https://alloca.example.workers.dev/api/v1/bookings?q=test", {
         method: "POST",
-        headers: { Authorization: "Bearer test", Cookie: "refresh=test" },
+        headers: { Authorization: "Bearer test", Cookie: "refresh=test", "Idempotency-Key": "idem-edge-1" },
         body: "{}",
     });
     const response = await worker.fetch(request, {
@@ -16,14 +16,24 @@ test("API reaches the fixed private origin with method, query, body and credenti
                 assert.equal(forwarded.method, "POST");
                 assert.equal(forwarded.headers.get("Authorization"), "Bearer test");
                 assert.equal(forwarded.headers.get("Cookie"), "refresh=test");
+                assert.equal(forwarded.headers.get("Idempotency-Key"), "idem-edge-1");
                 assert.equal(await forwarded.text(), "{}");
                 assert.equal(options.redirect, "manual");
-                return new Response(null, { status: 401, headers: { "Cache-Control": "no-store" } });
+                return new Response(null, {
+                    status: 201,
+                    headers: {
+                        "Cache-Control": "no-store",
+                        Location: "/api/v1/bookings/1",
+                        "Idempotency-Replayed": "true",
+                    },
+                });
             },
         },
     });
-    assert.equal(response.status, 401);
+    assert.equal(response.status, 201);
     assert.equal(response.headers.get("Cache-Control"), "no-store");
+    assert.equal(response.headers.get("Location"), "/api/v1/bookings/1");
+    assert.equal(response.headers.get("Idempotency-Replayed"), "true");
 });
 
 test("image requests stay on the private origin and image writes are rejected", async () => {

@@ -55,6 +55,17 @@ test('create sends only command fields and cancellation accepts the real 204 res
   assert.equal(await cancelBooking('saved', 'Changed plans'), undefined);
 });
 
+test('create and cancel attach Idempotency-Key header when provided', async () => {
+  const seenKeys: Array<string | null> = [];
+  globalThis.fetch = async (path, init) => {
+    seenKeys.push(new Headers(init?.headers).get('Idempotency-Key'));
+    return path === '/api/v1/bookings' ? json({ id: 'saved' }, 201) : new Response(null, { status: 204 });
+  };
+  await createBooking({ resourceId: 'r', startTime: 's', endTime: 'e' }, 'idem-create-1');
+  await cancelBooking('saved', 'Changed plans', 'idem-cancel-1');
+  assert.deepEqual(seenKeys, ['idem-create-1', 'idem-cancel-1']);
+});
+
 test('conflict/permission errors propagate without synthesizing a successful booking', async () => {
   for (const status of [403, 409]) {
     globalThis.fetch = async () => json({ code: status === 409 ? 'BOOKING_TIME_CONFLICT' : 'ACCESS_DENIED', message: 'Rejected' }, status);

@@ -30,6 +30,7 @@ Version1.1 — 2026-10-11. Đây là kế hoạch kiểm thử, **chưa phải k
 | TC-CONC-03 | Fault injection trước commit sau insert booking/notification | Không có booking/history/notification orphan; rollback toàn bộ; outbox nếu dùng cũng rollback |
 | TC-CONC-04 | Race create với suspend, schedule replacement hoặc delete | Serializable theo resource lock: kết quả cuối không tạo booking từ resource state/schedule cũ đã bị đổi; có thể một thao tác bị409 |
 | TC-CONC-05 | Hai consumer/job chạy cùng event; crash sau commit trước dispatch | Durable recovery tạo đúng một in-app event/recipient; không mất confirmation; không cam kết email exactly-once |
+| TC-CONC-06 | Retry `POST /bookings` & `POST /bookings/{id}/cancel` (tuần tự và 10 luồng đồng thời) với cùng `Idempotency-Key` + cùng payload chuẩn hóa; lệch payload; hết TTL; lỗi `409` rồi retry | Cùng payload: tạo/hủy đúng 1 lần, replay byte-for-byte `201`/`204` + `Idempotency-Replayed: true`; lệch payload trả `422 IDEMPOTENCY_KEY_REUSED`; khác user dùng cùng key độc lập; lỗi rollback sạch không làm kẹt key; hết TTL 24h thu hồi và chạy mới |
 
 ## 3. Scope — FR-AUTH-03/05, FR-BOOK-04/05/07; ALC-25/27/39/40/41
 

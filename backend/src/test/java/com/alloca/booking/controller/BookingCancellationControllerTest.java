@@ -15,6 +15,9 @@ import com.alloca.booking.service.BookingService;
 import com.alloca.common.exception.ApiException;
 import com.alloca.common.exception.ErrorCode;
 import com.alloca.config.SecurityConfig;
+import com.alloca.idempotency.dto.IdempotentResult;
+import com.alloca.idempotency.service.IdempotencyHasher;
+import com.alloca.idempotency.service.IdempotencyService;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +37,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class BookingCancellationControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean BookingService service;
+    @MockitoBean IdempotencyService idempotencyService;
     @MockitoBean JwtAuthenticationFilter jwtFilter;
     private final UUID id = UUID.randomUUID();
 
@@ -105,5 +109,36 @@ class BookingCancellationControllerTest {
         doThrow(new ApiException(status, code, "Rejected")).when(service).cancelBooking(eq(id), isNull(), any());
         mvc.perform(post("/api/v1/bookings/{id}/cancel", id).with(employee()).param("departmentId", UUID.randomUUID().toString()))
                 .andExpect(status().is(status.value())).andExpect(jsonPath("$.code").value(code.name()));
+    }
+
+    @Test
+    void cancelWithIdempotencyKeyFreshAndReplayedSetsHeaderOnlyOnReplay() throws Exception {
+        when(idempotencyService.execute(any(), eq(IdempotencyHasher.OP_CANCEL_BOOKING), eq("cancel-k1"), any(), eq(Void.class), any()))
+                .thenReturn(new IdempotentResult<>(204, null, null, false))
+                .thenReturn(new IdempotentResult<>(204, null, null, true));
+
+        mvc.perform(post("/api/v1/bookings/{id}/cancel", id)
+                        .header(IdempotencyService.HEADER_NAME, "cancel-k1")
+                        .with(employee()))
+                .andExpect(status().isNoContent())
+                .andExpect(header().doesNotExist(IdempotencyService.REPLAYED_HEADER_NAME));
+
+        mvc.perform(post("/api/v1/bookings/{id}/cancel", id)
+                        .header(IdempotencyService.HEADER_NAME, "cancel-k1")
+                        .with(employee()))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string(IdempotencyService.REPLAYED_HEADER_NAME, "true"));
+    }
+
+    @Test
+    void cancelReturns422WhenIdempotencyKeyReusedWithDifferentPayload() throws Exception {
+        when(idempotencyService.execute(any(), eq(IdempotencyHasher.OP_CANCEL_BOOKING), eq("cancel-k1"), any(), eq(Void.class), any()))
+                .thenThrow(new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCode.IDEMPOTENCY_KEY_REUSED, "Key reused"));
+
+        mvc.perform(post("/api/v1/bookings/{id}/cancel", id)
+                        .header(IdempotencyService.HEADER_NAME, "cancel-k1")
+                        .with(employee()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
     }
 }

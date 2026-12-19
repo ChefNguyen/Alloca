@@ -1,9 +1,9 @@
 # Agent Rules & Behavioral Guidelines
 
 ## 1. Browser Automation Policy
-- **DO NOT** automatically launch or control browsers (`browser_subagent` tool) to test or preview web pages.
-- Only run non-interactive terminal validation (e.g. `npm run build`, `tsc -b`) to verify correctness.
-- The user will test and inspect UI changes in their own browser window.
+- **DO NOT** automatically launch or control browsers (`browser` / `browser_subagent` tool) to test or preview web pages without explicit user approval.
+- By default, rely on non-interactive terminal validation (e.g. `npm run build`, `tsc -b`, unit/UI tests) and let the user test and inspect UI changes in their own browser window.
+- **Exception**: When the user **explicitly permits or requests** browser usage (for example, to run a browser demo, inspect a live page, or capture browser flows), you may use browser automation for that requested task.
 
 ## 2. Design System Guidelines
 - Primary orange accent: `#D97757`
@@ -12,6 +12,15 @@
   - AVAILABLE: `#4CAF7D` (badge: bg `#E8F5EE`, text `#2E7D32`)
   - PARTIAL: `#E8A020` (badge: bg `#FFF3E0`, text `#E65100`)
   - BOOKED: `#E05252` (badge: bg `#FFEBEE`, text `#C62828`)
+
+### Motion and animation
+
+- Read the official `/motion` skill and search the current documentation via the `motion` MCP server before writing or changing any animation, including CSS transitions. If the server is unavailable, report the blocker and how to enable it before proceeding with animation changes. Leave MCP configuration changes to the user.
+- Keep movement subtle and responsive. Animate only `transform`, `opacity`, `filter`, and `pathLength`. Avoid animating layout properties such as `width`, `height`, `top`, and `left`.
+- Keep durations, easing, and stagger values in one shared frontend motion token file. Use 150–250 ms for micro-interactions, at most 500 ms for transitions, and at most 1.5 s for the full page sequence. Use ease-out for entry, ease-in for exit, and springs for drag and touch interactions.
+- For pages with asynchronously loaded content, reserve the final layout with a matching skeleton. Reveal cards with about 70 ms stagger, a fade, a 12 px vertical offset, and a light blur. Start metric count-up with tabular numerals, then draw charts after their cards appear.
+- Use `AnimatePresence` with `mode="wait"` for route transitions. Use a shared `layoutId` for the sidebar active indicator. Anchor popovers and dropdowns to their triggers and open with opacity and a 0.96-to-1 scale over about 160 ms.
+- Define hover, focus-visible, active, and disabled states for interactive controls. Honor `prefers-reduced-motion` by skipping stagger, count-up, blur and spatial motion. Use only a brief fade in that mode.
 
 ## 3. Learning & Concept Verification Policy (Wise Teacher Mode)
 - Guide the user step-by-step through technical implementation, explaining the architectural *Why, What, and How*.
@@ -39,7 +48,7 @@
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **Alloca** (2179 symbols, 5527 relationships, 179 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **Alloca** (3357 symbols, 9064 relationships, 281 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 
