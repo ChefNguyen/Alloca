@@ -106,7 +106,7 @@ class BookingConcurrencyIT {
         clock.set(NOW);
         tx = new TransactionTemplate(transactionManager);
         // This database belongs exclusively to this Testcontainer.
-        jdbc.execute("truncate notifications, notification_outbox, booking_status_history, bookings, resource_schedules, resources, zones, users, departments cascade");
+        jdbc.execute("truncate idempotency_keys, notifications, notification_outbox, booking_status_history, bookings, resource_schedules, resources, zones, users, departments cascade");
         Department a = departments.save(new Department(UUID.randomUUID(), "A"));
         Department b = departments.save(new Department(UUID.randomUUID(), "B"));
         owner = users.save(user("owner", Role.EMPLOYEE, a));

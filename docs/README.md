@@ -23,7 +23,7 @@ docs/
 │   └── floor-map.md                    <-- Sơ đồ mặt bằng tương tác, Màu sắc trạng thái, Tọa độ pixel
 │
 ├── architecture/                       <-- Kiến trúc kỹ thuật & Mô hình triển khai
-│   ├── README.md                       <-- Tổng quan N-Tier, Hexagonal Package, Deployment Free Tier
+│   ├── README.md                       <-- Tổng quan N-Tier, Hexagonal Package, Deployment AWS
 │   └── ... (.mmd diagrams)
 │
 ├── database/                           <-- Thiết kế Cơ sở dữ liệu & Mô hình dữ liệu

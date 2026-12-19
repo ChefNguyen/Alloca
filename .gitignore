@@ -23,12 +23,17 @@ backend/.env.*
 !backend/.env.example
 
 # Frontend build/cache output
+/node_modules/
 frontend/node_modules/
 frontend/dist/
 frontend/dist-ssr/
 frontend/.env
 frontend/.env.*
 !frontend/.env.example
+
+# Generated diagram image artifacts
+docs/diagrams/generated/
+__pycache__/
 
 # Tooling and editor state
 *.log

@@ -30,6 +30,7 @@ Version1.1 — 2026-10-11. Đây là kế hoạch kiểm thử, **chưa phải k
 | TC-CONC-03 | Fault injection trước commit sau insert booking/notification | Không có booking/history/notification orphan; rollback toàn bộ; outbox nếu dùng cũng rollback |
 | TC-CONC-04 | Race create với suspend, schedule replacement hoặc delete | Serializable theo resource lock: kết quả cuối không tạo booking từ resource state/schedule cũ đã bị đổi; có thể một thao tác bị409 |
 | TC-CONC-05 | Hai consumer/job chạy cùng event; crash sau commit trước dispatch | Durable recovery tạo đúng một in-app event/recipient; không mất confirmation; không cam kết email exactly-once |
+| TC-CONC-06 | Retry `POST /bookings` & `POST /bookings/{id}/cancel` (tuần tự và 10 luồng đồng thời) với cùng `Idempotency-Key` + cùng payload chuẩn hóa; lệch payload; hết TTL; lỗi `409` rồi retry | Cùng payload: tạo/hủy đúng 1 lần, replay byte-for-byte `201`/`204` + `Idempotency-Replayed: true`; lệch payload trả `422 IDEMPOTENCY_KEY_REUSED`; khác user dùng cùng key độc lập; lỗi rollback sạch không làm kẹt key; hết TTL 24h thu hồi và chạy mới |
 
 ## 3. Scope — FR-AUTH-03/05, FR-BOOK-04/05/07; ALC-25/27/39/40/41
 
@@ -88,7 +89,7 @@ Các ID trong bảng này khác checklist lịch sử tại `specs/notifications
 
 | ID | Input/tình huống | Kết quả kỳ vọng |
 | --- | --- | --- |
-| TC-MAP-01 | PNG/JPEG thật<=10MiB; fake extension; SVG; oversized | Chỉ ảnh hợp lệ;415/400 cho nội dung sai theo contract,413 quá giới hạn; resource URL không dựa disk Render |
+| TC-MAP-01 | PNG/JPEG thật ≤10 MiB, đuôi giả, SVG và ảnh quá kích thước | Ảnh hợp lệ đọc được từ S3 qua Worker. Nội dung sai trả 415 hoặc 400 theo contract. Ảnh quá giới hạn trả 413. |
 | TC-MAP-02 | Tọa độ trong/ngoài ảnh, width<=0; tablet resize; thay ảnh nhỏ hơn | Valid render đúng tỉ lệ; invalid bị400/409 theo contract; không giữ mapping ngoài ảnh âm thầm |
 | TC-MAP-03 | Ngày toàn trống/một phần/đầy/đóng; SUSPENDED/DELETED; ngày hiện tại đã qua slot | Xanh/vàng/đỏ phù hợp; suspended xám, deleted ẩn; không slot quá khứ xanh; kèm label |
 | TC-MAP-04 | Chọn range xung đột một phần; người khác đặt sau khi map xanh | Range đỏ không vàng; create revalidate trả409 nếu vừa mất slot, không tạo overlap |
@@ -104,7 +105,7 @@ Các ID trong bảng này khác checklist lịch sử tại `specs/notifications
 
 ## 10. Deployment và NFR — ALC-58/60/61/62/63
 
-- TC-DEPLOY-01: staging/demo Vercel->Render HTTPS, JDBC TLS->Supabase, ảnhR2; redeploy Render không mất DB/ảnh; CORS allowlist; secrets không trong code/log; restore thử dữ liệu giả. Sleep/wake đúng catch-up và thông báo giới hạn demo.
+- TC-DEPLOY-01 kiểm tra HTTPS trên workers.dev, Tunnel tới EC2, JDBC TLS tới RDS private và upload/đọc ảnh S3. Xác nhận deep link, đăng nhập, refresh cookie, Bearer token, CORS allowlist, redeploy giữ DB/ảnh, restore snapshot và catch-up sau restart. Chạy workflow phát hành từ main và lưu kết quả smoke theo Git SHA.
 - TC-DEPLOY-02: benchmark warmed-up always-on bằng workload<50 in-flight, ghi machine/provider/database version/dataset/run durations, từng latency và p50/p95/p99/max. NFR gốc yêu cầu dưới1s create và500ms list/availability: báo cả vi phạm từng request, không lặng lẽ thay bằng p95. Cold-start đo riêng không gộp. Concurrency testTC-CONC-01 bắt buộc độc lập benchmark.
 - Coverage unit service>=70%, integration/PostgreSQL trong pipeline cùng Booking Engine. Lint OpenAPI + validate examples; parse/render Mermaid; regenerate SRS PDF và kiểm tra text/Unicode. CI build/test trên push khi có app source.
 

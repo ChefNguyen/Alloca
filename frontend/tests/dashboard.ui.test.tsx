@@ -7,10 +7,11 @@ import * as resourceApi from '../src/services/resourceApi';
 import * as bookingApi from '../src/services/bookingApi';
 import { analyticsApi } from '../src/services/analyticsApi';
 
-const state = vi.hoisted(() => ({ revision: 0, openModal: vi.fn() }));
+const state = vi.hoisted(() => ({ revision: 0, openModal: vi.fn(), role: 'EMPLOYEE' }));
 vi.mock('../src/context/AuthContext', () => ({
   useAuth: () => ({
-    user: { id: 'u1', username: 'testuser', fullName: 'Test User', role: 'EMPLOYEE', department: null },
+    user: { id: 'u1', username: 'testuser', fullName: 'Test User', role: state.role, department: null },
+    role: state.role,
     isAuthenticated: true,
   }),
 }));
@@ -30,6 +31,7 @@ vi.mock('../src/services/bookingApi', () => ({
   searchBookingOwners: vi.fn(),
   getAvailability: vi.fn(),
   createBooking: vi.fn(),
+  generateIdempotencyKey: vi.fn(() => 'dash-idem-1'),
 }));
 
 vi.mock('../src/services/analyticsApi', () => ({
@@ -80,6 +82,8 @@ const mockBooking1 = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  state.role = 'EMPLOYEE';
+  vi.mocked(bookingApi.generateIdempotencyKey).mockReturnValue('dash-idem-1');
   vi.mocked(resourceApi.listResources).mockResolvedValue({
     items: [mockResource1, mockResource2],
     page: { number: 0, size: 100, totalElements: 2, totalPages: 1, first: true, last: true },
@@ -123,6 +127,33 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Dashboard component with live API integration', () => {
+  it('includes later pages in the directory and today’s bookings', async () => {
+    const first = { number: 0, size: 1, totalElements: 2, totalPages: 2, first: true, last: false };
+    const last = { ...first, number: 1, first: false, last: true };
+    vi.mocked(resourceApi.listResources)
+      .mockResolvedValueOnce({ items: [mockResource1], page: first })
+      .mockResolvedValueOnce({ items: [mockResource2], page: last });
+    vi.mocked(bookingApi.listBookings)
+      .mockResolvedValueOnce({ items: [{ ...mockBooking1, id: 'other', resource: mockResource2 } as any], page: first })
+      .mockResolvedValueOnce({ items: [mockBooking1 as any], page: last });
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    await screen.findByTitle('Boardroom West 301');
+    expect(screen.queryByTitle('Focus Desk 12')).toBeTruthy();
+    expect(screen.getByText('100% ready')).toBeTruthy();
+    expect(await screen.findByText(/Sarah Chen/)).toBeTruthy();
+  });
+
+  it('shows a zero total for an empty directory', async () => {
+    vi.mocked(resourceApi.listResources).mockResolvedValue({
+      items: [], page: { number: 0, size: 100, totalElements: 0, totalPages: 0, first: true, last: true },
+    });
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    const spacePicker = await screen.findByRole('button', { name: 'Selected space' });
+    await waitFor(() => expect(spacePicker.textContent).toBe('No spaces available'));
+    expect(screen.getByText('/ 0 workspaces')).toBeTruthy();
+    expect(screen.getByText('0% ready')).toBeTruthy();
+  });
+
   it('loads real workspaces and displays available spaces metric', async () => {
     render(
       <MemoryRouter>
@@ -160,7 +191,41 @@ describe('Dashboard component with live API integration', () => {
     expect(screen.getByTitle('Focus Desk 12')).toBeTruthy();
   });
 
+  it.each(['EMPLOYEE', 'MANAGER'])('skips restricted reports for %s without a department', async role => {
+    state.role = role;
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    await screen.findByTitle('Boardroom West 301');
+    expect(analyticsApi.getUtilization).not.toHaveBeenCalled();
+    expect(analyticsApi.getBookingTrends).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Utilization Rate/)).toBeNull();
+    expect(screen.queryByText('Weekly Frequency')).toBeNull();
+  });
+
+  it('preserves quick booking selections and refreshes bookings on success', async () => {
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    await screen.findByTitle('Boardroom West 301');
+    const tomorrow = screen.getByText(/Tomorrow/, { selector: 'option' }) as HTMLOptionElement;
+    const date = tomorrow.value;
+    const startTime = date + 'T02:00:00.000Z';
+    const endTime = date + 'T02:30:00.000Z';
+    vi.mocked(bookingApi.getAvailability).mockResolvedValue({
+      resourceId: 'res-1', date, timezone: 'Asia/Ho_Chi_Minh', resourceStatus: 'AVAILABLE',
+      operatingWindows: [], availableSlots: [{ startTime, endTime }],
+    });
+    vi.mocked(bookingApi.createBooking).mockResolvedValue(mockBooking1 as any);
+    fireEvent.change(tomorrow.parentElement!, { target: { value: date } });
+    fireEvent.change(screen.getByText('09:00 AM', { selector: 'option' }).parentElement!, { target: { value: '09:00' } });
+    fireEvent.click(screen.getByRole('button', { name: '30m' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Allocation' }));
+    expect(bookingApi.getAvailability).toHaveBeenCalledWith('res-1', date);
+    await waitFor(() => expect((screen.getByLabelText('End time', { selector: 'select' }) as HTMLSelectElement).value).toBe(endTime));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
+    await waitFor(() => expect(bookingApi.listBookings).toHaveBeenCalledTimes(2));
+    expect(bookingApi.createBooking).toHaveBeenCalledWith({ resourceId: 'res-1', startTime, endTime }, 'dash-idem-1');
+  });
+
   it('requests analytics using local dates accepted by the backend', async () => {
+    state.role = 'ADMIN';
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
 
     await waitFor(() => {
@@ -175,6 +240,7 @@ describe('Dashboard component with live API integration', () => {
   });
 
   it('displays real analytics utilization and telemetry', async () => {
+    state.role = 'ADMIN';
     render(
       <MemoryRouter>
         <Dashboard />

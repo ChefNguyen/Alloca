@@ -26,7 +26,7 @@ Tài liệu này là **Single Source of Truth** cho việc thiết kế Notifica
   - Đặt chỗ phút chót: Nếu người dùng đặt chỗ sau mốc thời gian nhắc (`createdAt > due`), hệ thống **không gửi thông báo nhắc lịch bù/hồi tố**.
 - **Tính lũy thừa & Cơ chế Catch-up (Idempotent & Catch-up Jobs)**:
   - Các job chạy nền (hoàn tất booking, nhắc lịch, đánh giá alert) phải an toàn khi chạy lại nhiều lần (idempotent).
-  - Môi trường cloud miễn phí (Render Free Tier) có thể "ngủ" (spin-down). Khi service thức dậy (wake-up) hoặc restart, scheduler phải tự động **quét bù (catch-up)** các tác vụ hợp lệ.
+  - Khi EC2 bật lại hoặc backend restart, scheduler tự động **quét bù (catch-up)** các tác vụ hợp lệ.
 
 ### BR-JOB-01 — Mặc định triển khai (Implementation Defaults)
 - **Công thức tính mốc nhắc lịch**:

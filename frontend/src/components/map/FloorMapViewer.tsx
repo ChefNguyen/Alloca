@@ -93,12 +93,12 @@ export const FloorMapViewer: React.FC<FloorMapViewerProps> = ({
 }) => {
   if (!zone) {
     return (
-      <div className="p-10 rounded-[8px] bg-[#F0EDE8]/60 text-center space-y-3">
-        <p className="text-sm font-semibold text-[#242424]">No zones available yet.</p>
+      <div className="p-10 rounded-[8px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] text-center space-y-3">
+        <p className="text-sm font-semibold text-[color:var(--theme-ink)]">No zones available yet.</p>
         <button
           type="button"
           onClick={onSwitchToList}
-          className="px-4 py-2 rounded-[6px] bg-[#242424] text-white text-xs font-semibold cursor-pointer"
+          className="px-4 py-2 rounded-[6px] bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)] text-xs font-semibold cursor-pointer"
         >
           Switch to List View
         </button>
@@ -108,17 +108,17 @@ export const FloorMapViewer: React.FC<FloorMapViewerProps> = ({
 
   if (!zone.floorMapUrl || !zone.floorMapWidth || !zone.floorMapHeight) {
     return (
-      <div className="p-10 rounded-[8px] bg-[#F0EDE8]/60 text-center space-y-3">
-        <p className="text-sm font-semibold text-[#242424]">
+      <div className="p-10 rounded-[8px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] text-center space-y-3">
+        <p className="text-sm font-semibold text-[color:var(--theme-ink)]">
           No floor map image has been uploaded for {zone.building} · {zone.floor} · {zone.name}.
         </p>
-        <p className="text-xs text-[#8A8070]">
+        <p className="text-xs text-[color:var(--theme-secondary)]">
           An administrator can upload a PNG/JPEG blueprint in Administration → Zones & Floor Maps.
         </p>
         <button
           type="button"
           onClick={onSwitchToList}
-          className="px-4 py-2 rounded-[6px] bg-[#242424] text-white text-xs font-semibold cursor-pointer"
+          className="px-4 py-2 rounded-[6px] bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)] text-xs font-semibold cursor-pointer"
         >
           Browse in List View
         </button>
@@ -169,18 +169,18 @@ export const FloorMapViewer: React.FC<FloorMapViewerProps> = ({
   return (
     <div className="space-y-3">
       {error && (
-        <div role="alert" className="p-3 rounded-[6px] bg-[#FFEBEE] text-[#C62828] text-xs font-semibold">
+        <div role="alert" className="p-3 rounded-[6px] bg-[var(--theme-danger-wash)] text-[color:var(--theme-danger)] text-xs font-semibold">
           {error}
         </div>
       )}
 
       {loading && (
-        <div role="status" className="text-xs text-[#8A8070] font-medium">
+        <div role="status" className="text-xs text-[color:var(--theme-secondary)] font-medium">
           Updating map availability…
         </div>
       )}
 
-      <div className="w-full overflow-auto rounded-[8px] border border-[#E5E0D8] bg-[#F0EDE8]/60 p-2">
+      <div className="w-full overflow-auto rounded-[8px] border border-[var(--theme-border)] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] p-2">
         <div
           style={{ width: `${Math.round(zoomLevel * 100)}%`, minWidth: '100%' }}
           className="transition-all duration-150"
@@ -277,7 +277,7 @@ export const FloorMapViewer: React.FC<FloorMapViewerProps> = ({
       </div>
 
       {!loading && markers.length === 0 && (
-        <p role="status" className="text-xs text-[#8A8070] text-center py-2">
+        <p role="status" className="text-xs text-[color:var(--theme-secondary)] text-center py-2">
           No resources are positioned on this floor map yet. Switch to List View or ask an Admin to map resources.
         </p>
       )}

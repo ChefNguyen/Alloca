@@ -34,7 +34,7 @@ Tài liệu này là **Single Source of Truth** cho việc thiết kế Floor Ma
   - Bảng `zones` lưu thêm `floor_map_width` và `floor_map_height` của ảnh để frontend dễ dàng tính tỷ lệ co giãn (responsive scale) trên các kích thước màn hình.
   - Tọa độ và kích thước phải là số nguyên dương và nằm trọn trong giới hạn kích thước của ảnh.
 - **Lưu trữ & Bảo mật Upload**:
-  - File ảnh được lưu trữ trên Cloudflare R2 (S3-compatible API). Backend chỉ lưu URL công khai và kích thước ảnh vào bảng `zones`.
+  - File ảnh được lưu trữ trên Amazon S3 qua IAM instance role. Backend lưu URL cùng origin `/maps/zones/*` và kích thước ảnh vào bảng `zones`.
   - Kiểm tra file upload thông qua cả Magic Bytes / Content-Type thực tế, không chỉ tin đuôi file mở rộng.
 
 ---
@@ -51,7 +51,7 @@ sequenceDiagram
     participant MapAPI as FloorMapController
     participant MapService as FloorMapService
     participant BookingService as BookingService
-    participant R2 as Cloudflare R2 Storage
+    participant S3 as Amazon S3
     participant DB as PostgreSQL
 
     rect rgb(248, 250, 252)
@@ -59,8 +59,8 @@ sequenceDiagram
         Admin->>Web: Chọn ảnh mặt bằng PNG/JPEG
         Web->>MapAPI: PUT /api/v1/zones/{zoneId}/floor-map (multipart/form-data)
         MapAPI->>MapAPI: Validate dung lượng <= 10MiB & Magic bytes PNG/JPEG
-        MapAPI->>R2: Upload ảnh qua S3 API
-        R2-->>MapAPI: Trả về Public Image URL
+        MapAPI->>S3: Upload ảnh qua S3 API
+        S3-->>MapAPI: Xác nhận ghi object
         MapAPI->>DB: UPDATE zones SET floor_map_url, width, height WHERE id = :zoneId
         MapAPI-->>Web: 200 OK (Ảnh mặt bằng đã cập nhật)
 
@@ -106,7 +106,7 @@ sequenceDiagram
 ### Bảng `zones`:
 - `id`: UUID (PK).
 - `name`: String (Tên khu vực, ví dụ "Tầng 3 - Tòa nhà A").
-- `floor_map_url`: String (URL ảnh trên R2, nullable).
+- `floor_map_url`: String (URL ảnh cùng origin, nullable).
 - `floor_map_width`: Integer (Chiều rộng ảnh gốc tính bằng pixel).
 - `floor_map_height`: Integer (Chiều cao ảnh gốc tính bằng pixel).
 

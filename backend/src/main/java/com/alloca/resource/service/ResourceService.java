@@ -226,8 +226,8 @@ public class ResourceService {
         if (!zone.hasFloorMap()) {
             throw ApiException.invalidField("mapPosition", "The zone has no floor map");
         }
-        boolean inside = resource.getMapX() + resource.getMapWidth() <= zone.getFloorMapWidth()
-                && resource.getMapY() + resource.getMapHeight() <= zone.getFloorMapHeight();
+        boolean inside = (long) resource.getMapX() + resource.getMapWidth() <= zone.getFloorMapWidth()
+                && (long) resource.getMapY() + resource.getMapHeight() <= zone.getFloorMapHeight();
         if (!inside) {
             throw ApiException.invalidField("mapPosition", "Must be inside the zone floor map");
         }

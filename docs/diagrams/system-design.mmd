@@ -32,13 +32,13 @@ flowchart TB
         openapi -. "tài liệu hóa" .-> controllers
     end
     subgraph infrastructure["Hạ tầng"]
-        postgres[("Supabase Free<br/>PostgreSQL")]
-        floorMaps[("Cloudflare R2 Free Tier<br/>ảnh sơ đồ mặt bằng")]
+        postgres[("Amazon RDS<br/>PostgreSQL")]
+        floorMaps[("Amazon S3<br/>ảnh sơ đồ mặt bằng")]
         emailApi["Email API qua HTTPS<br/>(tùy chọn, sau commit)"]
     end
     user --> web
     apiClient -- "HTTPS + JSON / JWT" --> security
-    repositories -- "JPA / transaction / row lock<br/>qua Session Pooler" --> postgres
+    repositories -- "JPA / transaction / row lock<br/>JDBC TLS" --> postgres
     mapService --> floorMaps
     notificationService -. "gửi email sau commit" .-> emailApi
     classDef frontend fill:#EFF6FF,stroke:#2563EB,stroke-width:1px,color:#0F172A;

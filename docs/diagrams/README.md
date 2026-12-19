@@ -1,6 +1,6 @@
 # Alloca diagrams
 
-This directory contains the versioned Mermaid source diagrams for Alloca. The
+This directory contains the versioned Mermaid and editable draw.io diagrams for Alloca. The
 business rules in [../business-rules.md](../business-rules.md) are canonical for
 Phase 1 behavior; the API contract is `../api/openapi.yaml` and verification is
 specified by `../test-plan.md`.
@@ -24,7 +24,7 @@ normalized to UTC.
 | Resource status | [resource-status-state.mmd](resource-status-state.mmd) | Resource suspension and safe soft deletion |
 | Components | [component.mmd](component.mmd) | Logical application architecture |
 | Data model | [erd.mmd](erd.mmd) | Persistent entities, deduplication, durable outbox, and settings |
-| Deployment | [deployment.mmd](deployment.mmd) | Canonical free-tier deployment: Vercel, Render, Supabase, R2, optional HTTPS email |
+| Deployment and CI/CD | [Mermaid source](deployment.mmd) | AWS and Cloudflare architecture and release flow |
 
 ## Key model constraints
 
@@ -38,7 +38,7 @@ normalized to UTC.
   valid slots), gray (suspended), and hidden for deleted resources. A selected
   interval is binary bookable/not bookable and must have at least 30 free
   minutes.
-- Scheduler work on Render Free is best effort. Its restart catch-up is
+- Scheduler runs while EC2 is online. Its restart catch-up is
   idempotent: complete overdue bookings, send only eligible reminders within
   five minutes of due time, and evaluate only the current alert period.
 - In-app confirmation and cancellation notifications are transactionally
@@ -46,16 +46,28 @@ normalized to UTC.
 
 ## Deployment boundary
 
-[deployment.mmd](deployment.mmd) is the deployment source of truth: Vercel
-Hobby hosts the frontend, Render Free hosts Spring Boot, Supabase Free provides
-PostgreSQL, and Cloudflare R2 stores floor-map images. An HTTPS email provider
-is optional. Docker Compose is suitable only for local development or testing,
-not the approved deployment architecture.
+The [deployment runbook](../architecture/aws-deployment.md) covers configuration, release and rollback. The [previous CloudFront plan](aws-deployment.drawio) is retained for reference.
 
 ## Rendering and validation
 
-All diagrams are Mermaid source. Edit `.mmd` files rather than generated image
-artifacts. If Mermaid CLI is available, render each file to validate syntax:
+To generate the two deployment diagrams as SVG and PNG, install Graphviz, then run:
+
+```powershell
+python -m pip install diagrams
+python docs/tools/build_aws_diagrams.py
+```
+
+The script writes `alloca-aws-runtime` and `alloca-aws-cicd` to
+`docs/diagrams/generated/`. The runtime diagram shows request routing through
+Cloudflare and AWS. The CI/CD diagram shows the backend-first release and public
+checks.
+
+The script uses the infrastructure icons bundled with `diagrams`.
+The [Cloudflare Workers](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/workers.svg)
+and [Cloudflare Tunnel](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/tunnel.svg)
+icons are from Cloudflare's documentation. SVG exports embed all icon images.
+
+The Mermaid diagrams remain editable as `.mmd` source. If Mermaid CLI is available, render each file to validate syntax:
 
 ```powershell
 Get-ChildItem docs/diagrams -Filter *.mmd | ForEach-Object {

@@ -4,8 +4,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Storage abstraction for floor map images (Cloudflare R2 S3-compatible storage in deployment,
- * with local directory fallback when R2 credentials are unconfigured in local development).
+ * Storage abstraction for floor map images: Amazon S3 via IAM instance role under the {@code aws}
+ * profile ({@link AwsFloorMapStorage}), or Cloudflare R2 / local directory fallback under non-AWS
+ * profiles ({@link HybridFloorMapStorage}).
  */
 public interface FloorMapStorage {
 

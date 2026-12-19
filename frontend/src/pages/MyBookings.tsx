@@ -1,19 +1,32 @@
+import { WorkspaceDate, WorkspaceSelect } from '@/components/layout/WorkspaceFields';
+import { Reveal } from '@/components/layout/WorkspaceMotion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
+import { Armchair, Building2, ChevronLeft, ChevronRight, Monitor, Plus, RefreshCw } from 'lucide-react';
+import { ReservationMapAction } from '@/components/booking/ReservationFloorMap';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/lib/api';
 import { businessTime, dateAfter, formatBookingDate } from '@/lib/bookingTime';
-import { cancelBooking, getBooking, listBookings } from '@/services/bookingApi';
+import { cancelBooking, generateIdempotencyKey, getBooking, listBookings } from '@/services/bookingApi';
 import type { BookingDetails, BookingPage, BookingRecord } from '@/services/bookingApi';
-import type { BookingStatus } from '@/types/api';
+import { listZones } from '@/services/resourceApi';
+import type { BookingStatus, ResourceType, Zone } from '@/types/api';
 
 const describeError = (error: unknown) => error instanceof ApiError
   ? [error.message, ...error.fieldErrors.map(field => `${field.field}: ${field.message}`)].join(' ')
   : 'Could not load reservations. Please try again.';
-const buttonClass = 'px-3 py-2 rounded-md text-xs font-semibold bg-[#F0EDE8] text-[#242424] disabled:opacity-40';
-const inputClass = 'p-2 rounded-md border border-[#E5E0D8] bg-[#FAFAF8] text-sm';
-const statusClass = (status: BookingStatus) => status === 'CONFIRMED' ? 'bg-[#E8F5EE] text-[#2E7D32]'
-  : status === 'CANCELLED' ? 'bg-[#FFEBEE] text-[#C62828]' : 'bg-[#F0EDE8] text-[#242424]';
+const buttonClass = 'planner-button';
+const inputClass = 'p-2 rounded-md border border-[var(--theme-border)] bg-[var(--theme-card)] text-sm';
+const statusClass = (status: BookingStatus) => status === 'CONFIRMED' ? 'bg-[var(--theme-success-wash)] text-[color:var(--theme-success)]'
+  : status === 'CANCELLED' ? 'bg-[var(--theme-danger-wash)] text-[color:var(--theme-danger)]' : 'bg-[var(--theme-page)] text-[color:var(--theme-ink)]';
+
+const resourceIcon = (type: ResourceType) => {
+  if (type === 'EQUIPMENT') return <Monitor size={17} aria-hidden="true" />;
+  if (type === 'DESK') return <Armchair size={17} aria-hidden="true" />;
+  return <Building2 size={17} aria-hidden="true" />;
+};
+
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('') || '?';
 
 export const MyBookings: React.FC = () => {
   const navigate = useNavigate();
@@ -39,6 +52,7 @@ export const MyBookings: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [zones, setZones] = useState<Zone[]>();
   const canSeeScope = user?.role === 'ADMIN' || (user?.role === 'MANAGER' && !!user.department);
   const effectiveScope = canSeeScope ? scope : 'mine';
   const rangeError = from && to && from > to ? 'The end date must not precede the start date.' : null;
@@ -67,82 +81,196 @@ export const MyBookings: React.FC = () => {
   const current = result?.key === key ? result : null;
   const records = current?.data?.items ?? [];
   const metadata = current?.data?.page;
+  const hasMappedReservations = records.some(booking => booking.status === 'CONFIRMED'
+    && booking.resource.type === 'ROOM' && booking.resource.zone);
+
+  useEffect(() => {
+    if (!hasMappedReservations || zones) return;
+    let active = true;
+    listZones().then(items => { if (active) setZones(items); }).catch(() => {});
+    return () => { active = false; };
+  }, [hasMappedReservations, zones]);
+  const cancelIdempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const handleCancelBooking = async () => {
     if (!cancelling || busyRef.current) return;
     busyRef.current = true; setBusy(true); setCancelError(null);
+    const trimmedReason = reason.trim() || undefined;
+    const signature = JSON.stringify({ id: cancelling.id, reason: trimmedReason ?? null });
+    if (cancelIdempotencyRef.current?.signature !== signature) {
+      cancelIdempotencyRef.current = { signature, key: generateIdempotencyKey() };
+    }
+    const idempotencyKey = cancelIdempotencyRef.current.key;
     try {
-      await cancelBooking(cancelling.id, reason.trim() || undefined);
+      await cancelBooking(cancelling.id, trimmedReason, idempotencyKey);
+      cancelIdempotencyRef.current = null;
       setFeedback(`Reservation for ${cancelling.resource.name} was cancelled.`);
       setCancelling(null); setReload(r => r + 1);
     } catch (error) {
       setCancelError(describeError(error));
-      setReload(r => r + 1); // A 409 may mean another actor changed this booking.
+      const retryable = !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
+      if (!retryable) {
+        cancelIdempotencyRef.current = null;
+        setReload(r => r + 1); // A 409 may mean another actor changed this booking.
+      }
     } finally { busyRef.current = false; setBusy(false); }
   };
   const refreshPage = () => { setReload(r => r + 1); setNow(Date.now()); };
 
-  return <div className="p-6 lg:p-8 space-y-6 bg-[#F0EDE8] min-h-screen text-[#242424]">
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E0D8] pb-4">
-      <div><p className="text-xs uppercase tracking-widest text-[#8A8070]">Reservations & history</p>
-        <h1 className="text-4xl font-light font-editorial">My bookings</h1>
-        <p className="text-xs text-[#8A8070] mt-2">Times shown in Asia/Ho_Chi_Minh (UTC+7).</p></div>
-      <div className="flex gap-2"><button className={buttonClass} onClick={refreshPage}>Refresh</button>
-        <button className="px-4 py-2 rounded-md bg-[#D97757] text-white text-sm" onClick={onOpenBookingModal}>+ New reservation</button></div>
-    </header>
-    {feedback && <p role="status" className="p-3 bg-[#E8F5EE] text-[#2E7D32] rounded-md text-sm">{feedback}</p>}
-    <div className="flex flex-wrap items-end gap-3">
-      {canSeeScope && <label className="text-xs">Scope<select aria-label="Scope" className={`${inputClass} block`} value={scope} onChange={e => { setScope(e.target.value); setPage(0); }}>
-        <option value="mine">My bookings</option><option value="permitted">{user?.role === 'ADMIN' ? 'All bookings' : 'My department'}</option>
-      </select></label>}
-      <label className="text-xs">Status<select aria-label="Status" className={`${inputClass} block`} value={status} onChange={e => { setStatus(e.target.value as BookingStatus | ''); setPage(0); }}>
-        <option value="">All statuses</option><option value="CONFIRMED">Confirmed</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
-      </select></label>
-      <label className="text-xs">From date<input aria-label="From date" type="date" className={`${inputClass} block`} value={from} onChange={e => { setFrom(e.target.value); setPage(0); }} /></label>
-      <label className="text-xs">To date<input aria-label="To date" type="date" className={`${inputClass} block`} value={to} onChange={e => { setTo(e.target.value); setPage(0); }} /></label>
-      <label className="text-xs">Sort<select aria-label="Sort" className={`${inputClass} block`} value={sort} onChange={e => { setSort(e.target.value); setPage(0); }}>
-        <option value="startTime,desc">Latest start first</option><option value="startTime,asc">Earliest start first</option><option value="createdAt,desc">Recently created</option>
-      </select></label>
-    </div>
-    {rangeError && <p role="alert" className="text-[#C62828]">{rangeError}</p>}
-    {!rangeError && !current && <p role="status">Loading reservations…</p>}
-    {current?.error && <div role="alert" className="p-4 rounded-md bg-[#FFEBEE] text-[#C62828]">{current.error} <button className="underline" onClick={refreshPage}>Retry</button></div>}
-    {!rangeError && current?.data && <section aria-label="Reservations" className="p-5 bg-[#FAFAF8] rounded-lg shadow-card">
-      {!records.length ? <p className="py-10 text-center text-sm text-[#8A8070]">No reservations found for these filters.</p> : <div className="divide-y divide-[#E5E0D8]">
-        {records.map(booking => <article key={booking.id} className="py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{booking.purpose || 'Resource reservation'}</h2>
-              <span className={`text-xs rounded px-2 py-1 ${statusClass(booking.status)}`}>{booking.status}</span></div>
-            <p className="text-sm">{booking.resource.name} · {formatBookingDate(booking.startTime)} · {businessTime(booking.startTime)}–{businessTime(booking.endTime)}</p>
-            <p className="text-xs text-[#8A8070]">Owner: {booking.user.fullName} · Created by: {booking.createdBy.fullName}</p>
-            {booking.cancelReason && <p className="text-xs">Cancellation reason: {booking.cancelReason}</p>}
-          </div>
-          <div className="flex gap-2 flex-wrap">
-            <button className={buttonClass} onClick={() => setDetailsId(booking.id)}>Details & history</button>
-            {booking.resource.status !== 'DELETED' && <button className={buttonClass} onClick={() => navigate(`/resources/${booking.resource.id}`)}>Resource</button>}
-            {booking.status === 'CONFIRMED' && Date.parse(booking.startTime) > now && <button className="px-3 py-2 rounded-md text-xs text-[#C62828] bg-[#FFEBEE]" onClick={() => {
-              setCancelling(booking); setReason(''); setCancelError(null); setFeedback(null);
-            }}>Cancel reservation</button>}
-          </div>
-        </article>)}
-      </div>}
-      <div className="flex items-center justify-between border-t border-[#E5E0D8] pt-4 text-xs">
-        <span>{metadata?.totalElements ?? 0} reservations · Page {(metadata?.number ?? 0) + 1} of {Math.max(metadata?.totalPages ?? 0, 1)}</span>
-        <div className="flex gap-2"><button className={buttonClass} disabled={metadata?.first ?? true} onClick={() => setPage(p => p - 1)}>Previous</button>
-          <button className={buttonClass} disabled={metadata?.last ?? true} onClick={() => setPage(p => p + 1)}>Next</button></div>
+  const confirmedCount = records.filter(item => item.status === 'CONFIRMED').length;
+  const completedCount = records.filter(item => item.status === 'COMPLETED').length;
+  const cancelledCount = records.filter(item => item.status === 'CANCELLED').length;
+  const statusSegments: { key: BookingStatus; label: string; count: number }[] = [
+    { key: 'CONFIRMED', label: 'Confirmed', count: confirmedCount },
+    { key: 'COMPLETED', label: 'Completed', count: completedCount },
+    { key: 'CANCELLED', label: 'Cancelled', count: cancelledCount },
+  ];
+  const toggleStatusFilter = (next: BookingStatus | '') => {
+    setStatus(currentStatus => currentStatus === next ? '' : next);
+    setPage(0);
+  };
+
+  return <section className="planner-page workspace-page-stack text-[color:var(--theme-ink)]">
+    <Reveal index={0} className="planner-surface bookings-overview">
+      <div className="bookings-overview-head">
+        <div>
+          <h2>Reservation overview</h2>
+          <p>Tap a status to filter the table</p>
+        </div>
+        <div className="bookings-overview-actions">
+          <span className="bookings-overview-total">{metadata?.totalElements ?? 0} reservations</span>
+          <button type="button" className={buttonClass} onClick={refreshPage}><RefreshCw size={14} aria-hidden="true" /> Refresh</button>
+          <button type="button" className="workspace-primary" onClick={onOpenBookingModal}><Plus size={15} aria-hidden="true" /> New reservation</button>
+        </div>
       </div>
-    </section>}
+      <div className="bookings-meter" aria-hidden="true">
+        {records.length > 0 && statusSegments.filter(seg => seg.count > 0).map(seg => (
+          <span key={seg.key} className="bookings-meter-segment" data-status={seg.key} style={{ flexGrow: seg.count }} />
+        ))}
+      </div>
+      <div className="bookings-status-pills" role="group" aria-label="Filter by reservation status">
+        <button type="button" className="bookings-status-pill" aria-pressed={status === ''} onClick={() => { setStatus(''); setPage(0); }}>
+          <span className="bookings-status-dot" data-status="ALL" aria-hidden="true" />
+          <span>All</span>
+          <strong>{metadata?.totalElements ?? records.length}</strong>
+        </button>
+        {statusSegments.map(seg => (
+          <button key={seg.key} type="button" className="bookings-status-pill" aria-pressed={status === seg.key} onClick={() => toggleStatusFilter(seg.key)}>
+            <span className="bookings-status-dot" data-status={seg.key} aria-hidden="true" />
+            <span>{seg.label}</span>
+            <strong>{seg.count}</strong>
+          </button>
+        ))}
+      </div>
+    </Reveal>
+
+    {feedback && <p role="status" className="p-3 bg-[var(--theme-success-wash)] text-[color:var(--theme-success)] rounded-xl border border-[var(--theme-success-wash)] text-sm">{feedback}</p>}
+    {rangeError && <p role="alert" className="p-3 bg-[var(--theme-danger-wash)] text-[color:var(--theme-danger)] rounded-xl border border-[var(--theme-danger-wash)] text-sm">{rangeError}</p>}
+
+    <Reveal index={1} className="planner-surface bookings-table-card">
+      <div className="bookings-card-head">
+        <div className="bookings-card-title">
+          <h2>All reservations</h2>
+          <p>{records.length} shown</p>
+        </div>
+        <div className="bookings-filters">
+          {canSeeScope && <label>Scope<WorkspaceSelect aria-label="Scope" value={scope} onChange={e => { setScope(e.target.value); setPage(0); }}>
+            <option value="mine">My bookings</option><option value="permitted">{user?.role === 'ADMIN' ? 'All bookings' : 'My department'}</option>
+          </WorkspaceSelect></label>}
+          <label>Status<WorkspaceSelect aria-label="Status" value={status} onChange={e => { setStatus(e.target.value as BookingStatus | ''); setPage(0); }}>
+            <option value="">All statuses</option><option value="CONFIRMED">Confirmed</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
+          </WorkspaceSelect></label>
+          <label>From date<WorkspaceDate aria-label="From date" value={from} onChange={e => { setFrom(e.target.value); setPage(0); }} /></label>
+          <label>To date<WorkspaceDate aria-label="To date" value={to} onChange={e => { setTo(e.target.value); setPage(0); }} /></label>
+          <label>Sort<WorkspaceSelect aria-label="Sort" value={sort} onChange={e => { setSort(e.target.value); setPage(0); }}>
+            <option value="startTime,desc">Latest start first</option><option value="startTime,asc">Earliest start first</option><option value="createdAt,desc">Recently created</option>
+          </WorkspaceSelect></label>
+        </div>
+      </div>
+
+      {!rangeError && !current && <p role="status" className="planner-message">Loading reservations…</p>}
+      {current?.error && <div role="alert" className="m-4 p-4 rounded-xl bg-[var(--theme-danger-wash)] text-[color:var(--theme-danger)] text-sm">{current.error} <button type="button" className="underline font-semibold" onClick={refreshPage}>Retry</button></div>}
+
+      {!rangeError && current?.data && <section aria-label="Reservations">
+        {!records.length ? <p className="py-12 text-center text-sm text-[color:var(--theme-muted)]">No reservations found for these filters.</p> : <div className="bookings-table-scroll">
+          <table className="bookings-table">
+            <thead>
+              <tr>
+                <th scope="col">Reservation</th>
+                <th scope="col">Date &amp; time</th>
+                <th scope="col">Status</th>
+                <th scope="col">Owner</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {records.map(booking => <tr key={booking.id}>
+                <td>
+                  <div className="bookings-cell-main">
+                    <span className="bookings-icon-tile">{resourceIcon(booking.resource.type)}</span>
+                    <div>
+                      <div className="bookings-title">{booking.purpose || 'Resource reservation'}</div>
+                      <div className="bookings-subtitle">
+                        {booking.resource.name}
+                        {booking.resource.zone ? ` · ${booking.resource.zone.name}` : ''}
+                      </div>
+                      {booking.cancelReason && <div className="bookings-cancel-note">Cancellation reason: {booking.cancelReason}</div>}
+                    </div>
+                  </div>
+                </td>
+                <td className="bookings-time">
+                  <div className="font-medium">{formatBookingDate(booking.startTime)}</div>
+                  <div className="bookings-subtitle">{businessTime(booking.startTime)}–{businessTime(booking.endTime)}</div>
+                </td>
+                <td>
+                  <span className={`inline-flex items-center text-[11px] font-semibold rounded-full px-2.5 py-1 ${statusClass(booking.status)}`}>{booking.status}</span>
+                </td>
+                <td>
+                  <div className="bookings-owner">
+                    <span className="bookings-avatar" aria-hidden="true">{initials(booking.user.fullName)}</span>
+                    <div>
+                      <div className="font-medium">{booking.user.fullName}</div>
+                      <div className="bookings-subtitle">Created by: {booking.createdBy.fullName}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div className="bookings-row-actions">
+                    <button type="button" className={`${buttonClass} bookings-action-details`} onClick={() => setDetailsId(booking.id)}>Details &amp; history</button>
+                    {booking.resource.status !== 'DELETED' && <button type="button" className={`${buttonClass} bookings-action-resource`} onClick={() => navigate(`/resources/${booking.resource.id}`)}>Resource</button>}
+                    {booking.status === 'CONFIRMED' && booking.resource.type === 'ROOM' && booking.resource.zone && <div className="bookings-action-map">
+                      <ReservationMapAction resource={booking.resource} zone={zones?.find(zone => zone.id === booking.resource.zone?.id)} />
+                    </div>}
+                    {booking.status === 'CONFIRMED' && Date.parse(booking.startTime) > now && <button type="button" className={`${buttonClass} bookings-action-cancel`} onClick={() => {
+                      cancelIdempotencyRef.current = null; setCancelling(booking); setReason(''); setCancelError(null); setFeedback(null);
+                    }}>Cancel reservation</button>}
+                  </div>
+                </td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div>}
+        <div className="bookings-pagination">
+          <span>{metadata?.totalElements ?? 0} reservations · Page {(metadata?.number ?? 0) + 1} of {Math.max(metadata?.totalPages ?? 0, 1)}</span>
+          <div className="planner-controls">
+            <button type="button" disabled={metadata?.first ?? true} onClick={() => setPage(p => p - 1)}><ChevronLeft size={15} aria-hidden="true" /> Previous</button>
+            <button type="button" disabled={metadata?.last ?? true} onClick={() => setPage(p => p + 1)}>Next <ChevronRight size={15} aria-hidden="true" /></button>
+          </div>
+        </div>
+      </section>}
+    </Reveal>
+
     {cancelling && <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-      <section role="dialog" aria-modal="true" aria-label="Cancel reservation" className="w-full max-w-md p-6 bg-[#FAFAF8] rounded-lg space-y-4">
-        <h2 className="text-xl font-editorial">Cancel reservation?</h2><p className="text-sm">{cancelling.resource.name} · {formatBookingDate(cancelling.startTime)} · {businessTime(cancelling.startTime)}</p>
-        <p className="text-xs">Cancellation is allowed only before the booking starts.</p>
-        {cancelError && <p role="alert" className="text-sm text-[#C62828]">{cancelError}</p>}
-        <label className="text-xs block">Reason (optional)<textarea aria-label="Cancellation reason" className={`${inputClass} w-full block`} maxLength={500} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} /></label>
-        <div className="flex justify-end gap-3"><button disabled={busy} className={buttonClass} onClick={() => setCancelling(null)}>Keep reservation</button>
-          <button disabled={busy} className="px-4 py-2 rounded-md text-sm bg-[#242424] text-white disabled:opacity-50" onClick={handleCancelBooking}>{busy ? 'Cancelling…' : 'Confirm cancellation'}</button></div>
+      <section role="dialog" aria-modal="true" aria-label="Cancel reservation" className="w-full max-w-md p-6 bg-[var(--theme-panel)] border border-[var(--theme-border)] rounded-[20px] shadow-xl space-y-4">
+        <h2 className="text-xl font-semibold">Cancel reservation?</h2><p className="text-sm text-[color:var(--theme-muted)]">{cancelling.resource.name} · {formatBookingDate(cancelling.startTime)} · {businessTime(cancelling.startTime)}</p>
+        <p className="text-xs text-[color:var(--theme-muted)]">Cancellation is allowed only before the booking starts.</p>
+        {cancelError && <p role="alert" className="text-sm text-[color:var(--theme-danger)]">{cancelError}</p>}
+        <label className="text-xs block font-medium text-[color:var(--theme-muted)]">Reason (optional)<textarea aria-label="Cancellation reason" className={`${inputClass} w-full block mt-1`} maxLength={500} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} /></label>
+        <div className="flex justify-end gap-2"><button type="button" disabled={busy} className={buttonClass} onClick={() => { cancelIdempotencyRef.current = null; setCancelling(null); }}>Keep reservation</button>
+          <button type="button" disabled={busy} className="px-4 py-2 rounded-[12px] text-sm font-semibold bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)] disabled:opacity-50" onClick={handleCancelBooking}>{busy ? 'Cancelling…' : 'Confirm cancellation'}</button></div>
       </section>
     </div>}
     {detailsId && <BookingHistoryDialog key={`${detailsId}/${reload}/${user?.id}/${user?.role}/${user?.department?.id}`} id={detailsId} onClose={() => setDetailsId(null)} />}
-  </div>;
+  </section>;
 };
 
 const BookingHistoryDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
@@ -157,18 +285,18 @@ const BookingHistoryDialog = ({ id, onClose }: { id: string; onClose: () => void
     return () => { active = false; };
   }, [id, retry, key]);
   return <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-    <section role="dialog" aria-modal="true" aria-label="Booking details and history" className="w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 bg-[#FAFAF8] rounded-lg space-y-4">
-      <div className="flex justify-between"><h2 className="font-editorial text-xl">Details & history</h2><button aria-label="Close history" onClick={onClose}>✕</button></div>
+    <section role="dialog" aria-modal="true" aria-label="Booking details and history" className="w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 bg-[var(--theme-panel)] border border-[var(--theme-border)] rounded-[20px] shadow-xl space-y-4">
+      <div className="flex justify-between items-center"><h2 className="text-xl font-semibold">Details &amp; history</h2><button type="button" className="w-8 h-8 rounded-full hover:bg-[var(--theme-accent-wash)]" aria-label="Close history" onClick={onClose}>✕</button></div>
       {!result && <p role="status">Loading booking history…</p>}
-      {result?.error && <div role="alert">{result.error} <button className="underline" onClick={() => setRetry(r => r + 1)}>Retry history</button></div>}
-      {result?.data && <><p>{result.data.resource.name} · {result.data.status}</p>
-        <p className="text-xs">Owner: {result.data.user.fullName} · Created by: {result.data.createdBy.fullName}</p>
-        {result.data.cancelledBy && <p className="text-xs">Cancelled by: {result.data.cancelledBy.fullName}</p>}
+      {result?.error && <div role="alert">{result.error} <button type="button" className="underline" onClick={() => setRetry(r => r + 1)}>Retry history</button></div>}
+      {result?.data && <><p className="font-medium">{result.data.resource.name} · {result.data.status}</p>
+        <p className="text-xs text-[color:var(--theme-muted)]">Owner: {result.data.user.fullName} · Created by: {result.data.createdBy.fullName}</p>
+        {result.data.cancelledBy && <p className="text-xs text-[color:var(--theme-muted)]">Cancelled by: {result.data.cancelledBy.fullName}</p>}
         <ol className="space-y-4">{result.data.statusHistory.map(entry => <li key={entry.id} className="border-l-2 border-[#D97757] pl-3 text-sm">
-          <p>{entry.oldStatus ? `${entry.oldStatus} → ` : ''}{entry.newStatus}</p><p className="text-xs text-[#8A8070]">{formatBookingDate(entry.changedAt)} {businessTime(entry.changedAt)} · {entry.changedBy?.fullName ?? 'System'}</p>
+          <p className="font-medium">{entry.oldStatus ? `${entry.oldStatus} → ` : ''}{entry.newStatus}</p><p className="text-xs text-[color:var(--theme-muted)]">{formatBookingDate(entry.changedAt)} {businessTime(entry.changedAt)} · {entry.changedBy?.fullName ?? 'System'}</p>
           {entry.reason && <p className="text-xs mt-1">{entry.reason}</p>}
         </li>)}</ol>
-        {!result.data.statusHistory.length && <p className="text-sm">No history recorded.</p>}
+        {!result.data.statusHistory.length && <p className="text-sm text-[color:var(--theme-muted)]">No history recorded.</p>}
       </>}
     </section>
   </div>;

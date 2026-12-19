@@ -14,7 +14,7 @@ Alloca được thiết kế theo kiến trúc phân tầng rõ ràng (N-Tier / 
   - `Domain & Application Services`: Chứa toàn bộ nghiệp vụ (Booking engine, Resource lifecycle, Analytics, Notification outbox).
   - `Spring Data JPA`: Quản lý truy xuất dữ liệu với cơ chế khóa bi quan (Pessimistic Locking).
   - `Spring Scheduler`: Tác vụ nền định kỳ và cơ chế tự động quét bù (Catch-up) khi backend khởi động lại.
-- **Tầng Hạ tầng (Infrastructure)**: Supabase PostgreSQL (lưu trữ dữ liệu quan hệ), Cloudflare R2 (lưu ảnh sơ đồ mặt bằng), và Email API ngoài (tùy chọn).
+- **Tầng Hạ tầng (Infrastructure)**: Amazon RDS PostgreSQL (lưu trữ dữ liệu quan hệ), Amazon S3 (lưu ảnh sơ đồ mặt bằng), và Email API ngoài (tùy chọn).
 
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"background":"#F8FAFC","primaryColor":"#EEF2FF","primaryBorderColor":"#4F46E5","primaryTextColor":"#0F172A","lineColor":"#64748B","textColor":"#0F172A","clusterBkg":"#F8FAFC","clusterBorder":"#E2E8F0","edgeLabelBackground":"#F8FAFC"},"flowchart":{"curve":"basis","htmlLabels":true}}}%%
@@ -51,13 +51,13 @@ flowchart TB
         openapi -. "tài liệu hóa" .-> controllers
     end
     subgraph infrastructure["Hạ tầng"]
-        postgres[("Supabase Free<br/>PostgreSQL")]
-        floorMaps[("Cloudflare R2 Free Tier<br/>ảnh sơ đồ mặt bằng")]
+        postgres[("Amazon RDS<br/>PostgreSQL")]
+        floorMaps[("Amazon S3<br/>ảnh sơ đồ mặt bằng")]
         emailApi["Email API qua HTTPS<br/>(tùy chọn, sau commit)"]
     end
     user --> web
     apiClient -- "HTTPS + JSON / JWT" --> security
-    repositories -- "JPA / transaction / row lock<br/>qua Session Pooler" --> postgres
+    repositories -- "JPA / transaction / row lock<br/>JDBC TLS" --> postgres
     mapService --> floorMaps
     notificationService -. "gửi email sau commit" .-> emailApi
     classDef frontend fill:#EFF6FF,stroke:#2563EB,stroke-width:1px,color:#0F172A;
@@ -74,55 +74,10 @@ flowchart TB
 
 ## 2. Sơ đồ Triển khai (Deployment Architecture)
 
-Mô hình triển khai Alloca hướng tới mục tiêu **vận hành demo với chi phí 0 đồng** tận dụng các dịch vụ Cloud Free Tier phổ biến:
+Cloudflare Workers phục vụ React trên hostname `workers.dev` và chuyển API, ảnh sơ đồ tới EC2 qua Workers VPC và Tunnel. Caddy nhận request trên loopback. Backend kết nối RDS PostgreSQL qua JDBC TLS và ghi ảnh floor map vào S3 private. Caddy đọc ảnh qua Mountpoint.
 
-```mermaid
-%%{init: {"theme":"base","themeVariables":{"background":"#F8FAFC","primaryColor":"#EEF2FF","primaryBorderColor":"#4F46E5","primaryTextColor":"#0F172A","lineColor":"#64748B","textColor":"#0F172A","clusterBkg":"#F8FAFC","clusterBorder":"#E2E8F0","edgeLabelBackground":"#F8FAFC"},"flowchart":{"curve":"basis","htmlLabels":true}}}%%
-flowchart TB
-    user["Thiết bị người dùng<br/>Trình duyệt web"]
-
-    subgraph edge["Edge và giao diện"]
-        dns["Cloudflare DNS Free<br/>(tùy chọn khi có tên miền)"]
-        frontend["Vercel Hobby<br/>React + Vite<br/>CDN tích hợp"]
-    end
-
-    subgraph application["Tầng ứng dụng"]
-        backend["Render Free Web Service<br/>Spring Boot 3<br/>HTTPS công khai<br/>ngủ sau 15 phút không hoạt động"]
-    end
-
-    subgraph data["Dữ liệu và tệp"]
-        database[("Supabase Free<br/>PostgreSQL<br/>500 MB database")]
-        floorMaps[("Cloudflare R2 Free Tier<br/>Ảnh sơ đồ mặt bằng")]
-    end
-
-    email["Email API qua HTTPS<br/>(tùy chọn)"]
-
-    user -- "HTTPS" --> frontend
-    dns -. "phân giải tên miền" .-> frontend
-    frontend -- "REST API / HTTPS<br/>JSON + JWT" --> backend
-    backend -- "JDBC qua TLS<br/>Session Pooler" --> database
-    backend -- "S3-compatible API / HTTPS" --> floorMaps
-    frontend -. "tải ảnh qua URL công khai" .-> floorMaps
-    backend -. "gửi email qua HTTPS" .-> email
-
-    limitNote["Lưu ý môi trường Free-tier:<br/>- Render có thể ngủ sau 15p không có request (khởi động nguội 30-50s).<br/>- Scheduler áp dụng cơ chế catch-up khi thức dậy.<br/>- Docker Compose chỉ dùng cho local/test, không phải production deployment."]
-    limitNote -.-> application
-
-    classDef frontendLayer fill:#EFF6FF,stroke:#2563EB,stroke-width:1px,color:#0F172A;
-    classDef backendLayer fill:#EEF2FF,stroke:#4F46E5,stroke-width:1px,color:#0F172A;
-    classDef databaseLayer fill:#ECFDF5,stroke:#059669,stroke-width:1px,color:#0F172A;
-    classDef storageLayer fill:#ECFEFF,stroke:#0891B2,stroke-width:1px,color:#0F172A;
-    classDef edgeLayer fill:#FFF7ED,stroke:#EA580C,stroke-width:1px,color:#0F172A;
-    classDef external fill:#FAFAFA,stroke:#64748B,stroke-width:1px,color:#0F172A;
-    classDef note fill:#FAFAFA,stroke:#94A3B8,stroke-width:1px,stroke-dasharray:4 3,color:#475569;
-    class frontend frontendLayer;
-    class backend backendLayer;
-    class database databaseLayer;
-    class floorMaps storageLayer;
-    class dns edgeLayer;
-    class user,email external;
-    class limitNote note;
-```
+- [Runbook AWS](aws-deployment.md) mô tả thiết lập, phát hành, kiểm thử và rollback.
+- [Mermaid deployment](deployment.mmd) là sơ đồ nguồn văn bản cho tài liệu.
 
 ---
 

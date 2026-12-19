@@ -1,3 +1,4 @@
+import { WorkspaceDate, WorkspaceSelect } from '@/components/layout/WorkspaceFields';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookingModal } from '@/components/booking/BookingModal';
@@ -253,57 +254,56 @@ export const FindResource: React.FC = () => {
   }, [selectedMapResource, mapQueryMode, intervalAvailability, dailyAvailability]);
 
   return (
-    <div className="flex flex-col w-full p-6 lg:p-8 space-y-6 bg-[#F0EDE8] min-h-screen">
+    <div className="flex flex-col w-full p-6 lg:p-8 space-y-6 bg-[var(--theme-page)] min-h-screen">
       {/* Top Navigation Toolbar */}
-      <section className="bg-[#FAFAF8] p-6 flex flex-wrap items-center justify-between gap-4 shadow-card rounded-[8px] border-0">
+      <section className="bg-[var(--theme-card)] p-6 flex flex-wrap items-center justify-between gap-4 shadow-card rounded-[8px] border-0">
         {/* Left: Zone & Time Controls */}
         <div className="flex flex-wrap items-center gap-3">
           {viewMode === 'map' ? (
             <>
-              <label className="flex flex-col text-[10px] uppercase tracking-wider font-semibold text-[#8A8070]">
+              <label className="flex flex-col text-[10px] uppercase tracking-wider font-semibold text-[color:var(--theme-secondary)]">
                 Zone
-                <select
+                <WorkspaceSelect
                   aria-label="Select zone"
                   value={activeZone?.id ?? ''}
                   onChange={(e) => {
                     setSelectedZoneId(e.target.value);
                     setSelectedResourceId('');
                   }}
-                  className="mt-1 h-9 px-3 rounded-[6px] bg-[#F0EDE8] text-xs font-semibold text-[#242424] border-0"
+                  className="mt-1 h-9 px-3 rounded-[6px] bg-[var(--theme-page)] text-xs font-semibold text-[color:var(--theme-ink)] border-0"
                 >
                   {zones.map((z) => (
                     <option key={z.id} value={z.id}>
                       {z.building} · {z.floor} · {z.name}
                     </option>
                   ))}
-                </select>
+                </WorkspaceSelect>
               </label>
 
-              <label className="flex flex-col text-[10px] uppercase tracking-wider font-semibold text-[#8A8070]">
+              <label className="flex flex-col text-[10px] uppercase tracking-wider font-semibold text-[color:var(--theme-secondary)]">
                 Date (UTC+7)
-                <input
+                <WorkspaceDate
                   aria-label="Map date"
-                  type="date"
                   value={mapDate}
                   min={businessDate()}
                   max={dateAfter(businessDate(), 30)}
                   onChange={(e) => {
                     setMapDate(e.target.value);
                   }}
-                  className="mt-1 h-9 px-2.5 rounded-[6px] bg-[#F0EDE8] text-xs font-semibold text-[#242424] border-0"
+                  className="mt-1 h-9 px-2.5 rounded-[6px] bg-[var(--theme-page)] text-xs font-semibold text-[color:var(--theme-ink)] border-0"
                 />
               </label>
 
-              <label className="flex flex-col text-[10px] uppercase tracking-wider font-semibold text-[#8A8070]">
+              <label className="flex flex-col text-[10px] uppercase tracking-wider font-semibold text-[color:var(--theme-secondary)]">
                 Start Time
-                <select
+                <WorkspaceSelect
                   aria-label="Map start time"
                   value={mapStartTime}
                   onChange={(e) => {
                     setMapStartTime(e.target.value);
                     setMapEndTime('');
                   }}
-                  className="mt-1 h-9 px-2.5 rounded-[6px] bg-[#F0EDE8] text-xs font-semibold text-[#242424] border-0"
+                  className="mt-1 h-9 px-2.5 rounded-[6px] bg-[var(--theme-page)] text-xs font-semibold text-[color:var(--theme-ink)] border-0"
                 >
                   <option value="">Full day</option>
                   {HALF_HOUR_TIMES.map((t) => (
@@ -311,17 +311,17 @@ export const FindResource: React.FC = () => {
                       {t}
                     </option>
                   ))}
-                </select>
+                </WorkspaceSelect>
               </label>
 
-              <label className="flex flex-col text-[10px] uppercase tracking-wider font-semibold text-[#8A8070]">
+              <label className="flex flex-col text-[10px] uppercase tracking-wider font-semibold text-[color:var(--theme-secondary)]">
                 End Time
-                <select
+                <WorkspaceSelect
                   aria-label="Map end time"
                   value={mapEndTime}
                   disabled={!mapStartTime}
                   onChange={(e) => setMapEndTime(e.target.value)}
-                  className="mt-1 h-9 px-2.5 rounded-[6px] bg-[#F0EDE8] text-xs font-semibold text-[#242424] border-0 disabled:opacity-40"
+                  className="mt-1 h-9 px-2.5 rounded-[6px] bg-[var(--theme-page)] text-xs font-semibold text-[color:var(--theme-ink)] border-0 disabled:opacity-40"
                 >
                   <option value="">Select end</option>
                   {validEndTimes.map((t) => (
@@ -329,7 +329,7 @@ export const FindResource: React.FC = () => {
                       {t}
                     </option>
                   ))}
-                </select>
+                </WorkspaceSelect>
               </label>
 
               {(mapStartTime || mapEndTime) && (
@@ -347,10 +347,10 @@ export const FindResource: React.FC = () => {
             </>
           ) : (
             <div>
-              <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
+              <span className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--theme-secondary)] block">
                 Workspace Discovery
               </span>
-              <div className="flex items-center gap-1.5 text-sm font-bold text-[#242424] mt-0.5 font-editorial">
+              <div className="flex items-center gap-1.5 text-sm font-bold text-[color:var(--theme-ink)] mt-0.5 font-editorial">
                 <span>Alloca Directory · {zones.length} Active Zone(s)</span>
               </div>
             </div>
@@ -360,32 +360,32 @@ export const FindResource: React.FC = () => {
         {/* Right: Legend & View Switcher */}
         <div className="flex items-center gap-4">
           {viewMode === 'map' && (
-            <div className="hidden xl:flex items-center gap-3 text-xs text-[#8A8070]">
-              <span className="flex items-center gap-1.5 text-[#242424] font-medium">
+            <div className="hidden xl:flex items-center gap-3 text-xs text-[color:var(--theme-secondary)]">
+              <span className="flex items-center gap-1.5 text-[color:var(--theme-ink)] font-medium">
                 <span className="w-2.5 h-2.5 rounded-[2px] bg-[#4CAF7D]" /> Available
               </span>
               {mapQueryMode === 'day' && (
-                <span className="flex items-center gap-1.5 text-[#242424] font-medium">
+                <span className="flex items-center gap-1.5 text-[color:var(--theme-ink)] font-medium">
                   <span className="w-2.5 h-2.5 rounded-[2px] bg-[#E8A020]" /> Partial
                 </span>
               )}
-              <span className="flex items-center gap-1.5 text-[#242424] font-medium">
+              <span className="flex items-center gap-1.5 text-[color:var(--theme-ink)] font-medium">
                 <span className="w-2.5 h-2.5 rounded-[2px] bg-[#E05252]" /> Booked
               </span>
-              <span className="flex items-center gap-1.5 text-[#8A8070] font-medium">
-                <span className="w-2.5 h-2.5 rounded-[2px] bg-[#8A8070]" /> Suspended
+              <span className="flex items-center gap-1.5 text-[color:var(--theme-secondary)] font-medium">
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-[var(--theme-secondary)]" /> Suspended
               </span>
             </div>
           )}
 
           {/* View Segmented Switch */}
-          <div className="inline-flex p-1 bg-[#F0EDE8] rounded-[6px] gap-1">
+          <div className="inline-flex p-1 bg-[var(--theme-page)] rounded-[6px] gap-1">
             <button
               onClick={() => setViewMode('map')}
               className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === 'map'
-                  ? 'bg-[#FAFAF8] text-[#242424] shadow-card'
-                  : 'text-[#8A8070] hover:text-[#242424]'
+                  ? 'bg-[var(--theme-card)] text-[color:var(--theme-ink)] shadow-card'
+                  : 'text-[color:var(--theme-secondary)] hover:text-[color:var(--theme-ink)]'
               }`}
               type="button"
             >
@@ -395,8 +395,8 @@ export const FindResource: React.FC = () => {
               onClick={() => setViewMode('list')}
               className={`px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === 'list'
-                  ? 'bg-[#FAFAF8] text-[#242424] shadow-card'
-                  : 'text-[#8A8070] hover:text-[#242424]'
+                  ? 'bg-[var(--theme-card)] text-[color:var(--theme-ink)] shadow-card'
+                  : 'text-[color:var(--theme-secondary)] hover:text-[color:var(--theme-ink)]'
               }`}
               type="button"
             >
@@ -411,26 +411,26 @@ export const FindResource: React.FC = () => {
         <div className="grid grid-cols-12 gap-6 items-start">
           {/* Interactive SVG Blueprint Stage (8 of 12 columns) */}
           <div className="col-span-12 lg:col-span-8 space-y-4">
-            <div className="bg-[#FAFAF8] p-6 rounded-[8px] shadow-card space-y-4 border-0">
-              <div className="flex items-center justify-between pb-3 border-b border-[#E5E0D8]/60">
+            <div className="bg-[var(--theme-card)] p-6 rounded-[8px] shadow-card space-y-4 border-0">
+              <div className="flex items-center justify-between pb-3 border-b border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)]">
                 <div>
-                  <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
+                  <span className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--theme-secondary)] block">
                     {mapQueryMode === 'interval'
                       ? `Interval Availability · ${mapStartTime} – ${mapEndTime}`
                       : `Daily Availability Overview · ${mapDate}`}
                   </span>
-                  <h2 className="text-xl font-light text-[#242424] tracking-wide font-editorial">
+                  <h2 className="text-xl font-light text-[color:var(--theme-ink)] tracking-wide font-editorial">
                     {activeZone ? `${activeZone.building} · ${activeZone.floor} · ${activeZone.name}` : 'Floor Map'}
                   </h2>
                 </div>
 
                 {/* Zoom Controls */}
-                <div className="flex items-center gap-1 bg-[#F0EDE8] p-1 rounded-[6px]">
+                <div className="flex items-center gap-1 bg-[var(--theme-page)] p-1 rounded-[6px]">
                   <button
                     type="button"
                     aria-label="Zoom in"
                     onClick={() => setZoomLevel((z) => Math.min(Number((z + 0.2).toFixed(1)), 2))}
-                    className="w-7 h-7 rounded-[4px] flex items-center justify-center text-[#242424] hover:bg-white cursor-pointer"
+                    className="w-7 h-7 rounded-[4px] flex items-center justify-center text-[color:var(--theme-ink)] hover:bg-[var(--theme-input)] cursor-pointer"
                   >
                     +
                   </button>
@@ -438,14 +438,14 @@ export const FindResource: React.FC = () => {
                     type="button"
                     aria-label="Zoom out"
                     onClick={() => setZoomLevel((z) => Math.max(Number((z - 0.2).toFixed(1)), 0.8))}
-                    className="w-7 h-7 rounded-[4px] flex items-center justify-center text-[#242424] hover:bg-white cursor-pointer"
+                    className="w-7 h-7 rounded-[4px] flex items-center justify-center text-[color:var(--theme-ink)] hover:bg-[var(--theme-input)] cursor-pointer"
                   >
                     -
                   </button>
                   <button
                     type="button"
                     onClick={() => setZoomLevel(1)}
-                    className="px-2.5 h-7 rounded-[4px] text-[11px] font-semibold text-[#8A8070] hover:bg-white cursor-pointer"
+                    className="px-2.5 h-7 rounded-[4px] text-[11px] font-semibold text-[color:var(--theme-secondary)] hover:bg-[var(--theme-input)] cursor-pointer"
                   >
                     {Math.round(zoomLevel * 100)}%
                   </button>
@@ -474,8 +474,8 @@ export const FindResource: React.FC = () => {
 
           {/* Companion Sidebar (4 of 12 columns) */}
           <div className="col-span-12 lg:col-span-4 space-y-4">
-            <div className="bg-[#FAFAF8] rounded-[8px] p-6 shadow-card space-y-4 border-0">
-              <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
+            <div className="bg-[var(--theme-card)] rounded-[8px] p-6 shadow-card space-y-4 border-0">
+              <span className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--theme-secondary)] block">
                 Space Specification
               </span>
 
@@ -483,45 +483,45 @@ export const FindResource: React.FC = () => {
                 <>
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-xl font-bold text-[#242424] font-editorial">
+                      <h3 className="text-xl font-bold text-[color:var(--theme-ink)] font-editorial">
                         {selectedMapResource.name}
                       </h3>
                       {selectedMarkerAvailability && (
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-[4px] shrink-0 ${
                             selectedMarkerAvailability.bookable
-                              ? 'bg-[#E8F5EE] text-[#2E7D32]'
-                              : 'bg-[#FFEBEE] text-[#C62828]'
+                              ? 'bg-[var(--theme-success-wash)] text-[color:var(--theme-success)]'
+                              : 'bg-[var(--theme-danger-wash)] text-[color:var(--theme-danger)]'
                           }`}
                         >
                           {selectedMarkerAvailability.bookable ? 'BOOKABLE' : 'UNAVAILABLE'}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[#8A8070] mt-0.5">
+                    <p className="text-xs text-[color:var(--theme-secondary)] mt-0.5">
                       {selectedMapResource.zone?.name} · {selectedMapResource.type}
                     </p>
                     {selectedMarkerAvailability && (
-                      <p className="text-xs font-medium text-[#242424] mt-1">
+                      <p className="text-xs font-medium text-[color:var(--theme-ink)] mt-1">
                         {selectedMarkerAvailability.label}
                       </p>
                     )}
                   </div>
 
-                  <p className="text-xs text-[#242424]/80 leading-relaxed bg-[#F0EDE8]/60 p-4 rounded-[6px]">
+                  <p className="text-xs text-[color:color-mix(in_srgb,var(--theme-ink)_80%,transparent)] leading-relaxed bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] p-4 rounded-[6px]">
                     {selectedMapResource.description || 'No description provided.'}
                   </p>
 
                   <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 rounded-[6px] bg-[#F0EDE8]/60">
-                      <span className="text-[10px] text-[#8A8070] uppercase font-bold block">Capacity</span>
-                      <span className="font-bold text-[#242424] mt-0.5 block">
+                    <div className="p-3 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)]">
+                      <span className="text-[10px] text-[color:var(--theme-secondary)] uppercase font-bold block">Capacity</span>
+                      <span className="font-bold text-[color:var(--theme-ink)] mt-0.5 block">
                         {selectedMapResource.capacity} seats
                       </span>
                     </div>
-                    <div className="p-3 rounded-[6px] bg-[#F0EDE8]/60">
-                      <span className="text-[10px] text-[#8A8070] uppercase font-bold block">Department</span>
-                      <span className="font-bold text-[#242424] mt-0.5 block truncate">
+                    <div className="p-3 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)]">
+                      <span className="text-[10px] text-[color:var(--theme-secondary)] uppercase font-bold block">Department</span>
+                      <span className="font-bold text-[color:var(--theme-ink)] mt-0.5 block truncate">
                         {selectedMapResource.department?.name || 'Shared'}
                       </span>
                     </div>
@@ -532,21 +532,21 @@ export const FindResource: React.FC = () => {
                       type="button"
                       disabled={!selectedMarkerAvailability?.bookable}
                       onClick={() => setIsBookingOpen(true)}
-                      className="w-full py-2.5 rounded-[6px] bg-[#D97757] hover:opacity-95 text-white text-xs font-semibold shadow-card transition-opacity cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="w-full py-2.5 rounded-[6px] bg-[#D97757] hover:opacity-95 text-[#242424] text-xs font-semibold shadow-card transition-opacity cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {selectedMarkerAvailability?.bookable ? 'Reserve This Space' : 'Unavailable for Booking'}
                     </button>
                     <button
                       type="button"
                       onClick={() => navigate(`/resources/${selectedMapResource.id}`)}
-                      className="w-full py-2 rounded-[6px] bg-[#FAFAF8] text-[#242424] border border-[#D5D0C8] hover:bg-black hover:text-white hover:border-black text-xs font-semibold transition-colors cursor-pointer"
+                      className="w-full py-2 rounded-[6px] bg-[var(--theme-card)] text-[color:var(--theme-ink)] border border-[var(--theme-border)] hover:bg-black hover:text-white hover:border-black text-xs font-semibold transition-colors cursor-pointer"
                     >
                       Full Technical Profile →
                     </button>
                   </div>
                 </>
               ) : (
-                <p className="text-xs text-[#8A8070]">
+                <p className="text-xs text-[color:var(--theme-secondary)]">
                   Select a resource marker on the map to inspect details and reserve.
                 </p>
               )}
@@ -555,39 +555,39 @@ export const FindResource: React.FC = () => {
         </div>
       ) : (
         /* List View */
-        <div className="bg-[#FAFAF8] rounded-[8px] p-6 shadow-card space-y-4 border-0">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E5E0D8]/60">
+        <div className="bg-[var(--theme-card)] rounded-[8px] p-6 shadow-card space-y-4 border-0">
+          <div className="flex items-center justify-between pb-3 border-b border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)]">
             <div>
-              <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
+              <span className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--theme-secondary)] block">
                 Resource Catalog
               </span>
-              <h2 className="text-base font-bold text-[#242424] font-editorial">Tabular Directory</h2>
+              <h2 className="text-base font-bold text-[color:var(--theme-ink)] font-editorial">Tabular Directory</h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <WorkspaceSelect
                 aria-label="Filter by type"
                 value={typeFilter}
                 onChange={(e) => {
                   setTypeFilter(e.target.value as TypeFilter);
                   setPageNumber(0);
                 }}
-                className="h-9 px-3 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-semibold border-0 text-[#242424] cursor-pointer"
+                className="h-9 px-3 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] text-xs font-semibold border-0 text-[color:var(--theme-ink)] cursor-pointer"
               >
                 <option value="ALL">All Types</option>
                 <option value="ROOM">Meeting Rooms</option>
                 <option value="DESK">Desks</option>
                 <option value="EQUIPMENT">Equipment</option>
-              </select>
+              </WorkspaceSelect>
 
-              <select
+              <WorkspaceSelect
                 aria-label="Filter by zone"
                 value={zoneFilter}
                 onChange={(e) => {
                   setZoneFilter(e.target.value);
                   setPageNumber(0);
                 }}
-                className="h-9 px-3 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-semibold border-0 text-[#242424] cursor-pointer"
+                className="h-9 px-3 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] text-xs font-semibold border-0 text-[color:var(--theme-ink)] cursor-pointer"
               >
                 <option value="ALL">All Zones</option>
                 {zones.map((z) => (
@@ -595,21 +595,21 @@ export const FindResource: React.FC = () => {
                     {z.building} · {z.floor} · {z.name}
                   </option>
                 ))}
-              </select>
+              </WorkspaceSelect>
 
-              <select
+              <WorkspaceSelect
                 aria-label="Filter by status"
                 value={statusFilter}
                 onChange={(e) => {
                   setStatusFilter(e.target.value as StatusFilter);
                   setPageNumber(0);
                 }}
-                className="h-9 px-3 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-semibold border-0 text-[#242424] cursor-pointer"
+                className="h-9 px-3 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] text-xs font-semibold border-0 text-[color:var(--theme-ink)] cursor-pointer"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="AVAILABLE">Available</option>
                 <option value="SUSPENDED">Suspended</option>
-              </select>
+              </WorkspaceSelect>
 
               {hasActiveFilter && (
                 <button
@@ -626,7 +626,7 @@ export const FindResource: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#E5E0D8] text-[#8A8070] uppercase font-bold text-[10px] tracking-wider">
+                <tr className="border-b border-[var(--theme-border)] text-[color:var(--theme-secondary)] uppercase font-bold text-[10px] tracking-wider">
                   <th className="py-3 px-3">Name</th>
                   <th className="py-3 px-3">Type</th>
                   <th className="py-3 px-3">Location</th>
@@ -635,24 +635,24 @@ export const FindResource: React.FC = () => {
                   <th className="py-3 px-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E0D8]/40">
+              <tbody className="divide-y divide-[color-mix(in_srgb,var(--theme-border)_40%,transparent)]">
                 {listLoading && (
                   <tr>
-                    <td colSpan={6} className="py-8 px-3 text-center text-[#8A8070]">
+                    <td colSpan={6} className="py-8 px-3 text-center text-[color:var(--theme-secondary)]">
                       Loading resources…
                     </td>
                   </tr>
                 )}
                 {listError && (
                   <tr>
-                    <td colSpan={6} className="py-8 px-3 text-center text-[#C62828] font-semibold" role="alert">
+                    <td colSpan={6} className="py-8 px-3 text-center text-[color:var(--theme-danger)] font-semibold" role="alert">
                       Could not load resources: {listError}
                     </td>
                   </tr>
                 )}
                 {page && listedResources.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-8 px-3 text-center text-[#8A8070]">
+                    <td colSpan={6} className="py-8 px-3 text-center text-[color:var(--theme-secondary)]">
                       No resources match this filter.
                     </td>
                   </tr>
@@ -661,11 +661,11 @@ export const FindResource: React.FC = () => {
                   <tr
                     key={res.id}
                     onClick={() => navigate(`/resources/${res.id}`)}
-                    className="hover:bg-[#F0EDE8]/40 cursor-pointer"
+                    className="hover:bg-[color-mix(in_srgb,var(--theme-page)_40%,transparent)] cursor-pointer"
                   >
-                    <td className="py-3 px-3 font-bold text-[#242424]">{res.name}</td>
-                    <td className="py-3 px-3 text-[#8A8070]">{res.type}</td>
-                    <td className="py-3 px-3 text-[#8A8070]">
+                    <td className="py-3 px-3 font-bold text-[color:var(--theme-ink)]">{res.name}</td>
+                    <td className="py-3 px-3 text-[color:var(--theme-secondary)]">{res.type}</td>
+                    <td className="py-3 px-3 text-[color:var(--theme-secondary)]">
                       {res.zone ? `${res.zone.building} · ${res.zone.floor} · ${res.zone.name}` : '—'}
                     </td>
                     <td className="py-3 px-3">{res.capacity} seats</td>
@@ -673,8 +673,8 @@ export const FindResource: React.FC = () => {
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-[4px] ${
                           res.status === 'AVAILABLE'
-                            ? 'bg-[#E8F5EE] text-[#2E7D32]'
-                            : 'bg-[#FFEBEE] text-[#C62828]'
+                            ? 'bg-[var(--theme-success-wash)] text-[color:var(--theme-success)]'
+                            : 'bg-[var(--theme-danger-wash)] text-[color:var(--theme-danger)]'
                         }`}
                       >
                         {res.status}
@@ -689,7 +689,7 @@ export const FindResource: React.FC = () => {
                           setSelectedResourceId(res.id);
                           setIsBookingOpen(true);
                         }}
-                        className="px-3 py-1.5 rounded-[6px] bg-[#FAFAF8] text-[#242424] border border-[#D5D0C8] hover:bg-black hover:text-white hover:border-black text-xs font-semibold transition-all cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#FAFAF8] disabled:hover:text-[#242424] disabled:hover:border-[#D5D0C8]"
+                        className="px-3 py-1.5 rounded-[6px] bg-[var(--theme-card)] text-[color:var(--theme-ink)] border border-[var(--theme-border)] hover:bg-black hover:text-white hover:border-black text-xs font-semibold transition-all cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[var(--theme-card)] disabled:hover:text-[color:var(--theme-ink)] disabled:hover:border-[var(--theme-border)]"
                       >
                         Reserve
                       </button>
@@ -701,7 +701,7 @@ export const FindResource: React.FC = () => {
           </div>
 
           {page && page.page.totalElements > 0 && (
-            <div className="flex items-center justify-between pt-2 text-xs text-[#8A8070]">
+            <div className="flex items-center justify-between pt-2 text-xs text-[color:var(--theme-secondary)]">
               <span>
                 Showing {page.page.number * page.page.size + 1}–
                 {page.page.number * page.page.size + listedResources.length} of {page.page.totalElements}
@@ -711,7 +711,7 @@ export const FindResource: React.FC = () => {
                   type="button"
                   disabled={page.page.first}
                   onClick={() => setPageNumber((n) => n - 1)}
-                  className="px-3 py-1.5 rounded-[6px] border border-[#D5D0C8] font-semibold text-[#242424] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-3 py-1.5 rounded-[6px] border border-[var(--theme-border)] font-semibold text-[color:var(--theme-ink)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   ← Previous
                 </button>
@@ -722,7 +722,7 @@ export const FindResource: React.FC = () => {
                   type="button"
                   disabled={page.page.last}
                   onClick={() => setPageNumber((n) => n + 1)}
-                  className="px-3 py-1.5 rounded-[6px] border border-[#D5D0C8] font-semibold text-[#242424] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-3 py-1.5 rounded-[6px] border border-[var(--theme-border)] font-semibold text-[color:var(--theme-ink)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Next →
                 </button>

@@ -16,7 +16,7 @@ PSQL="$(command -v psql || true)"
 
 eval "$(python3 -I - "$ENV_FILE" <<'PY'
 import re, shlex, sys
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 values = {}
 for line in open(sys.argv[1], encoding="utf-8"):
@@ -25,15 +25,21 @@ for line in open(sys.argv[1], encoding="utf-8"):
         key, _, value = line.partition("=")
         values[key.strip()] = value.strip().strip('"').strip("'")
 
-url = urlparse(re.sub(r"^jdbc:", "", values["SUPABASE_DB_URL"]))
+def db_setting(suffix):
+    return values.get("DB_" + suffix) or values["SUPABASE_DB_" + suffix]
+
+url = urlparse(re.sub(r"^jdbc:", "", db_setting("URL")))
+options = parse_qs(url.query)
 exports = {
     "PGHOST": url.hostname,
     "PGPORT": str(url.port or 5432),
     "PGDATABASE": url.path.lstrip("/") or "postgres",
-    "PGUSER": values["SUPABASE_DB_USERNAME"],
-    "PGPASSWORD": values["SUPABASE_DB_PASSWORD"],
-    "PGSSLMODE": "require",
+    "PGUSER": db_setting("USERNAME"),
+    "PGPASSWORD": db_setting("PASSWORD"),
+    "PGSSLMODE": options.get("sslmode", ["prefer" if url.hostname in ("localhost", "127.0.0.1", "::1") else "require"])[0],
 }
+if "sslrootcert" in options:
+    exports["PGSSLROOTCERT"] = options["sslrootcert"][0]
 for name, value in exports.items():
     print(f"export {name}={shlex.quote(value)}")
 PY

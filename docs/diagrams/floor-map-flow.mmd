@@ -7,16 +7,16 @@ sequenceDiagram
     participant MapAPI as FloorMapController
     participant Map as FloorMapService
     participant Booking as BookingService
-    participant R2 as Cloudflare R2
-    participant DB as Supabase PostgreSQL
+    participant S3 as Amazon S3
+    participant DB as Amazon RDS PostgreSQL
 
     rect rgb(248, 250, 252)
         Note over Admin,DB: Cấu hình sơ đồ mặt bằng
         Admin->>Web: Chọn ảnh sơ đồ mặt bằng
         Web->>MapAPI: PUT /api/v1/zones/{zoneId}/floor-map
         MapAPI->>MapAPI: Xác minh nội dung PNG/JPEG (tối đa 10 MiB)
-        MapAPI->>R2: Tải ảnh hợp lệ qua S3-compatible API
-        R2-->>MapAPI: URL công khai
+        MapAPI->>S3: Tải ảnh hợp lệ qua S3 API
+        S3-->>MapAPI: Xác nhận ghi object
         MapAPI->>DB: Cập nhật URL + kích thước ảnh; kiểm tra marker hiện có
         Admin->>Web: Gán vị trí cho resource
         Web->>MapAPI: PATCH /api/v1/resources/{resourceId}<br/>(mapPosition)

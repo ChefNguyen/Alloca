@@ -68,35 +68,21 @@ const resourceListKey = (params: ResourceListParams): string => {
   return `resources:${query}`;
 };
 
-/**
- * Fetches a page of resources with stale-while-revalidate caching.
- *
- * - If a fresh (<60 s) cached response exists, it is returned immediately.
- * - If the cache is stale but present, the stale data is returned as-is
- *   AND a background re-fetch updates the cache for the next caller.
- * - Cache is invalidated automatically on any write (create/update/delete).
- */
+/** Resource pages include department and zone names as well as map coordinates. */
 export const listResources = (params: ResourceListParams = {}): Promise<Page<Resource>> => {
   const key = resourceListKey(params);
   const cached = resourceCache.get<Page<Resource>>(key);
-
-  if (cached) {
-    // Kick off a background refresh so the next navigation is fresh.
-    if (resourceCache.isStale(key)) {
-      void fetchAndCache(key, params);
-    }
-    return Promise.resolve(cached);
-  }
-
-  return fetchAndCache(key, params);
+  return cached ? Promise.resolve(cached) : fetchAndCache(key, params);
 };
 
 const fetchAndCache = (key: string, params: ResourceListParams): Promise<Page<Resource>> => {
+  const generation = resourceCache.generation;
   const query = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => {
     if (v !== undefined) query.set(k, String(v));
   });
   return apiRequest<Page<Resource>>(`/api/v1/resources?${query}`).then((page) => {
+    if (generation !== resourceCache.generation) return listResources(params);
     resourceCache.set(key, page);
     return page;
   });
@@ -141,8 +127,11 @@ export interface ZoneWriteInput {
 export const createZone = (input: ZoneWriteInput) =>
   apiRequest<Zone>('/api/v1/zones', { method: 'POST', ...json(input) });
 
-export const updateZone = (id: string, input: ZoneWriteInput) =>
-  apiRequest<Zone>(`/api/v1/zones/${id}`, { method: 'PATCH', ...json(input) });
+export const updateZone = async (id: string, input: ZoneWriteInput) => {
+  const zone = await apiRequest<Zone>(`/api/v1/zones/${id}`, { method: 'PATCH', ...json(input) });
+  resourceCache.invalidate();
+  return zone;
+};
 
 /** Rejected with 409 ZONE_IN_USE while any resource still belongs to the zone. */
 export const deleteZone = (id: string) => apiRequest<void>(`/api/v1/zones/${id}`, { method: 'DELETE' });
@@ -157,8 +146,10 @@ export const uploadZoneFloorMap = (zoneId: string, file: File) => {
   });
 };
 
-export const deleteZoneFloorMap = (zoneId: string) =>
-  apiRequest<void>(`/api/v1/zones/${zoneId}/floor-map`, { method: 'DELETE' });
+export const deleteZoneFloorMap = async (zoneId: string) => {
+  await apiRequest<void>(`/api/v1/zones/${zoneId}/floor-map`, { method: 'DELETE' });
+  resourceCache.invalidate();
+};
 
 /** Stage 1 (day overview): fetches color-coded marker states for the given Asia/Ho_Chi_Minh date. */
 export const getZoneMapDailyAvailability = (zoneId: string, date: string) => {
@@ -177,8 +168,11 @@ export const listDepartments = () => apiRequest<Department[]>('/api/v1/departmen
 export const createDepartment = (name: string) =>
   apiRequest<Department>('/api/v1/departments', { method: 'POST', ...json({ name }) });
 
-export const updateDepartment = (id: string, name: string) =>
-  apiRequest<Department>(`/api/v1/departments/${id}`, { method: 'PATCH', ...json({ name }) });
+export const updateDepartment = async (id: string, name: string) => {
+  const department = await apiRequest<Department>(`/api/v1/departments/${id}`, { method: 'PATCH', ...json({ name }) });
+  resourceCache.invalidate();
+  return department;
+};
 
 /** Rejected with 409 DEPARTMENT_IN_USE while users or resources still reference it. */
 export const deleteDepartment = (id: string) =>

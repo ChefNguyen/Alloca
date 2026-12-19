@@ -46,12 +46,12 @@ public class DevSeedRunner {
             }
         }
 
-        String dbUrl = env.get("SUPABASE_DB_URL");
-        String user = env.get("SUPABASE_DB_USERNAME");
-        String pass = env.get("SUPABASE_DB_PASSWORD");
+        String dbUrl = env.getOrDefault("DB_URL", env.get("SUPABASE_DB_URL"));
+        String user = env.getOrDefault("DB_USERNAME", env.get("SUPABASE_DB_USERNAME"));
+        String pass = env.getOrDefault("DB_PASSWORD", env.get("SUPABASE_DB_PASSWORD"));
 
         if (dbUrl == null || user == null || pass == null) {
-            System.err.println("Missing SUPABASE_DB_* credentials in " + envPath);
+            System.err.println("Missing DB_* credentials in " + envPath);
             return;
         }
 

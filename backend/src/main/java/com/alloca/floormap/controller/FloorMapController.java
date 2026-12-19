@@ -106,7 +106,7 @@ public class FloorMapController {
 
     @Operation(
             summary = "Serve locally stored floor map image (dev fallback)",
-            description = "Public endpoint used only when R2 object storage is not configured in local development.")
+            description = "Public endpoint used only for local-dev fallback when AWS S3 or R2 object storage is not active.")
     @SecurityRequirements
     @GetMapping("/{zoneId}/floor-map/image/{filename}")
     public ResponseEntity<byte[]> getLocalFloorMapImage(

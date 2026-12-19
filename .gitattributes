@@ -1,0 +1,3 @@
+# Keep shell scripts and Maven wrapper LF-only so SSM/Linux execution never fails on CRLF.
+*.sh text eol=lf
+mvnw text eol=lf

@@ -1,0 +1,13 @@
+{
+    "name": "alloca",
+    "main": "worker.mjs",
+    "compatibility_date": "2026-12-11",
+    "workers_dev": true,
+    "preview_urls": false,
+    "assets": {
+        "directory": "../../frontend/dist",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api", "/api/*", "/maps", "/maps/*"]
+    }
+}

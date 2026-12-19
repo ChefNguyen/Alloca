@@ -1,6 +1,6 @@
 # Thiết kế Cơ sở Dữ liệu (Database Design & ERD)
 
-Tài liệu đặc tả chi tiết mô hình dữ liệu quan hệ của hệ thống **Alloca Phase 1**, vận hành trên nền **PostgreSQL 15+ (Supabase)**.
+Tài liệu đặc tả chi tiết mô hình dữ liệu quan hệ của hệ thống **Alloca Phase 1**, vận hành trên nền **Amazon RDS for PostgreSQL 15+**.
 
 ---
 
@@ -139,6 +139,7 @@ erDiagram
         date period_from
         date period_to
         uuid acknowledged_by FK "nullable"
+        timestamp acknowledged_at "nullable"
         timestamp created_at
         timestamp resolved_at
     }

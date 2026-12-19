@@ -1,0 +1,13 @@
+[Unit]
+Description=Cloudflare Tunnel for Alloca
+Wants=network-online.target
+After=network-online.target caddy.service
+
+[Service]
+ExecStart=/usr/bin/cloudflared tunnel --metrics 127.0.0.1:20241 --no-autoupdate run --token-file /etc/cloudflared/alloca-token
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

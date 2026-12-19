@@ -171,14 +171,14 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={`Map resources on ${zone.name}`}
-        className="w-full max-w-6xl max-h-[92vh] overflow-y-auto bg-[#FAFAF8] rounded-[10px] shadow-2xl border border-[#E5E0D8]"
+        className="w-full max-w-6xl max-h-[92vh] overflow-y-auto bg-[var(--theme-card)] rounded-[10px] shadow-2xl border border-[var(--theme-border)]"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5E0D8]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--theme-border)]">
           <div>
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--theme-secondary)] block">
               Coordinate Mapping Editor · {mapWidth} × {mapHeight} px
             </span>
-            <h2 className="text-xl font-light text-[#242424] font-editorial">
+            <h2 className="text-xl font-light text-[color:var(--theme-ink)] font-editorial">
               {zone.building} · {zone.floor} · {zone.name}
             </h2>
           </div>
@@ -187,7 +187,7 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
             aria-label="Close coordinate editor"
             disabled={saving}
             onClick={onClose}
-            className="px-3 py-1.5 rounded-[6px] text-xs font-semibold text-[#242424] hover:bg-[#F0EDE8] cursor-pointer"
+            className="px-3 py-1.5 rounded-[6px] text-xs font-semibold text-[color:var(--theme-ink)] hover:bg-[var(--theme-page)] cursor-pointer"
           >
             ✕ Close
           </button>
@@ -196,14 +196,14 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
         <div className="p-6 grid grid-cols-12 gap-6 items-start">
           {/* Interactive SVG Canvas */}
           <div className="col-span-12 lg:col-span-8 space-y-3">
-            <div className="flex items-center justify-between text-xs text-[#8A8070]">
+            <div className="flex items-center justify-between text-xs text-[color:var(--theme-secondary)]">
               <span>
                 Select a resource on the right, then <strong>click or drag</strong> on the floor map to position its bounding box.
               </span>
             </div>
 
             {zone.floorMapUrl ? (
-              <div className="w-full rounded-[8px] border border-[#E5E0D8] bg-[#F0EDE8] overflow-hidden">
+              <div className="w-full rounded-[8px] border border-[var(--theme-border)] bg-[var(--theme-page)] overflow-hidden">
                 <svg
                   ref={svgRef}
                   viewBox={`0 0 ${mapWidth} ${mapHeight}`}
@@ -291,7 +291,7 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                 </svg>
               </div>
             ) : (
-              <div className="p-8 rounded-[8px] bg-[#F0EDE8] text-center text-xs text-[#8A8070]">
+              <div className="p-8 rounded-[8px] bg-[var(--theme-page)] text-center text-xs text-[color:var(--theme-secondary)]">
                 No floor map uploaded for this zone.
               </div>
             )}
@@ -299,12 +299,12 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
 
           {/* Right Panel: Resource Selector & Pixel Inputs */}
           <div className="col-span-12 lg:col-span-4 space-y-4">
-            <div className="bg-[#F0EDE8]/60 p-4 rounded-[8px] space-y-2.5">
-              <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
+            <div className="bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] p-4 rounded-[8px] space-y-2.5">
+              <span className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--theme-secondary)] block">
                 Resources in Zone ({zoneResources.length})
               </span>
               {zoneResources.length === 0 ? (
-                <p className="text-xs text-[#8A8070]">
+                <p className="text-xs text-[color:var(--theme-secondary)]">
                   No resources belong to this zone yet. Assign resources to this zone first.
                 </p>
               ) : (
@@ -318,13 +318,13 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                         onClick={() => selectResource(r)}
                         className={`w-full text-left px-3 py-2 rounded-[6px] text-xs flex items-center justify-between transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#242424] text-white'
-                            : 'bg-[#FAFAF8] text-[#242424] hover:bg-white border border-[#E5E0D8]'
+                            ? 'bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)]'
+                            : 'bg-[var(--theme-card)] text-[color:var(--theme-ink)] hover:bg-[var(--theme-input)] border border-[var(--theme-border)]'
                         }`}
                       >
                         <div className="truncate pr-2">
                           <div className="font-bold truncate">{r.name}</div>
-                          <div className={`text-[10px] ${active ? 'text-white/75' : 'text-[#8A8070]'}`}>
+                          <div className={`text-[10px] ${active ? 'text-white/75' : 'text-[color:var(--theme-secondary)]'}`}>
                             {r.type} · Cap {r.capacity}
                           </div>
                         </div>
@@ -333,10 +333,10 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                             r.mapPosition
                               ? active
                                 ? 'bg-[#4CAF7D] text-white'
-                                : 'bg-[#E8F5EE] text-[#2E7D32]'
+                                : 'bg-[var(--theme-success-wash)] text-[color:var(--theme-success)]'
                               : active
                                 ? 'bg-white/20 text-white'
-                                : 'bg-[#F0EDE8] text-[#8A8070]'
+                                : 'bg-[var(--theme-page)] text-[color:var(--theme-secondary)]'
                           }`}
                         >
                           {r.mapPosition ? 'Mapped' : 'Unmapped'}
@@ -349,16 +349,16 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
             </div>
 
             {selected && (
-              <div className="bg-[#F0EDE8]/60 p-4 rounded-[8px] space-y-3">
+              <div className="bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] p-4 rounded-[8px] space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070]">
+                  <span className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--theme-secondary)]">
                     Pixel Coordinates (Original Image)
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
                   <label className="block">
-                    <span className="text-[11px] font-semibold text-[#242424]">X (px)</span>
+                    <span className="text-[11px] font-semibold text-[color:var(--theme-ink)]">X (px)</span>
                     <input
                       aria-label="Position X"
                       type="number"
@@ -366,11 +366,11 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                       max={mapWidth - 1}
                       value={draft.x}
                       onChange={(e) => setDraft((d) => ({ ...d, x: Number(e.target.value) }))}
-                      className="mt-1 w-full h-9 px-2.5 rounded-[6px] bg-white border border-[#E5E0D8] text-xs font-mono"
+                      className="mt-1 w-full h-9 px-2.5 rounded-[6px] bg-[var(--theme-input)] border border-[var(--theme-border)] text-xs font-mono"
                     />
                   </label>
                   <label className="block">
-                    <span className="text-[11px] font-semibold text-[#242424]">Y (px)</span>
+                    <span className="text-[11px] font-semibold text-[color:var(--theme-ink)]">Y (px)</span>
                     <input
                       aria-label="Position Y"
                       type="number"
@@ -378,11 +378,11 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                       max={mapHeight - 1}
                       value={draft.y}
                       onChange={(e) => setDraft((d) => ({ ...d, y: Number(e.target.value) }))}
-                      className="mt-1 w-full h-9 px-2.5 rounded-[6px] bg-white border border-[#E5E0D8] text-xs font-mono"
+                      className="mt-1 w-full h-9 px-2.5 rounded-[6px] bg-[var(--theme-input)] border border-[var(--theme-border)] text-xs font-mono"
                     />
                   </label>
                   <label className="block">
-                    <span className="text-[11px] font-semibold text-[#242424]">Width (px)</span>
+                    <span className="text-[11px] font-semibold text-[color:var(--theme-ink)]">Width (px)</span>
                     <input
                       aria-label="Position Width"
                       type="number"
@@ -390,11 +390,11 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                       max={mapWidth}
                       value={draft.width}
                       onChange={(e) => setDraft((d) => ({ ...d, width: Number(e.target.value) }))}
-                      className="mt-1 w-full h-9 px-2.5 rounded-[6px] bg-white border border-[#E5E0D8] text-xs font-mono"
+                      className="mt-1 w-full h-9 px-2.5 rounded-[6px] bg-[var(--theme-input)] border border-[var(--theme-border)] text-xs font-mono"
                     />
                   </label>
                   <label className="block">
-                    <span className="text-[11px] font-semibold text-[#242424]">Height (px)</span>
+                    <span className="text-[11px] font-semibold text-[color:var(--theme-ink)]">Height (px)</span>
                     <input
                       aria-label="Position Height"
                       type="number"
@@ -402,25 +402,25 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                       max={mapHeight}
                       value={draft.height}
                       onChange={(e) => setDraft((d) => ({ ...d, height: Number(e.target.value) }))}
-                      className="mt-1 w-full h-9 px-2.5 rounded-[6px] bg-white border border-[#E5E0D8] text-xs font-mono"
+                      className="mt-1 w-full h-9 px-2.5 rounded-[6px] bg-[var(--theme-input)] border border-[var(--theme-border)] text-xs font-mono"
                     />
                   </label>
                 </div>
 
                 {isOutOfBounds && (
-                  <p role="alert" className="text-xs text-[#C62828] font-semibold">
+                  <p role="alert" className="text-xs text-[color:var(--theme-danger)] font-semibold">
                     Coordinates must stay within 0..{mapWidth} × 0..{mapHeight} px with positive size.
                   </p>
                 )}
 
                 {error && (
-                  <p role="alert" className="text-xs text-[#C62828] font-semibold bg-[#FFEBEE] p-2.5 rounded-[6px]">
+                  <p role="alert" className="text-xs text-[color:var(--theme-danger)] font-semibold bg-[var(--theme-danger-wash)] p-2.5 rounded-[6px]">
                     {error}
                   </p>
                 )}
 
                 {notice && (
-                  <p role="status" className="text-xs text-[#2E7D32] font-semibold bg-[#E8F5EE] p-2.5 rounded-[6px]">
+                  <p role="status" className="text-xs text-[color:var(--theme-success)] font-semibold bg-[var(--theme-success-wash)] p-2.5 rounded-[6px]">
                     {notice}
                   </p>
                 )}
@@ -430,7 +430,7 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                     type="button"
                     disabled={saving || isOutOfBounds}
                     onClick={handleSavePosition}
-                    className="flex-1 py-2 rounded-[6px] bg-[#D97757] text-white text-xs font-bold hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                    className="flex-1 py-2 rounded-[6px] bg-[#D97757] text-[#242424] text-xs font-bold hover:opacity-95 disabled:opacity-50 cursor-pointer"
                   >
                     {saving ? 'Saving…' : 'Save Position'}
                   </button>
@@ -439,7 +439,7 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                       type="button"
                       disabled={saving}
                       onClick={handleClearPosition}
-                      className="px-3 py-2 rounded-[6px] bg-white border border-[#D5D0C8] text-[#242424] text-xs font-semibold hover:bg-[#F0EDE8] disabled:opacity-50 cursor-pointer"
+                      className="px-3 py-2 rounded-[6px] bg-[var(--theme-input)] border border-[var(--theme-border)] text-[color:var(--theme-ink)] text-xs font-semibold hover:bg-[var(--theme-page)] disabled:opacity-50 cursor-pointer"
                     >
                       Clear
                     </button>

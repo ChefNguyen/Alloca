@@ -3,6 +3,11 @@ package com.alloca.analytics;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.alloca.analytics.service.AlertEvaluationWorker;
+import com.alloca.analytics.service.AnalyticsService;
+import com.alloca.analytics.domain.AlertStatus;
+import com.alloca.auth.domain.Role;
+import com.alloca.auth.security.UserPrincipal;
+import org.springframework.data.domain.PageRequest;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -30,6 +35,7 @@ class AlertNotificationIT {
     @Container @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
     @Autowired AlertEvaluationWorker worker;
+    @Autowired AnalyticsService analytics;
     @Autowired JdbcTemplate jdbc;
     private static final LocalDate DAY = LocalDate.of(2030, 6, 17);
     private static final Instant NOW = Instant.parse("2030-06-16T17:05:00Z");
@@ -55,6 +61,35 @@ class AlertNotificationIT {
                 UUID.randomUUID(), resource);
         jdbc.update("insert into bookings(id,resource_id,user_id,created_by,start_time,end_time) values (?,?,?,?,'2030-06-10T02:00:00Z','2030-06-10T03:00:00Z')",
                 UUID.randomUUID(), resource, manager, manager);
+    }
+
+    @Test
+    void acknowledgmentSurvivesReloadAndResolution() {
+        Instant triggered = Instant.now().minusSeconds(600);
+        worker.evaluate(resource, DAY, triggered);
+        UUID id = jdbc.queryForObject("select id from alerts", UUID.class);
+        var principal = new UserPrincipal(admin, "admin", Role.ADMIN, null);
+        var acknowledged = analytics.acknowledgeAlert(principal, id);
+        assertThat(acknowledged.acknowledgedAt()).isAfter(triggered.plusSeconds(500));
+        jdbc.update("update bookings set status='CANCELLED'");
+        worker.evaluate(resource, DAY, Instant.now());
+
+        var resolved = analytics.listAlerts(principal, AlertStatus.RESOLVED, resource, null, PageRequest.of(0, 10))
+                .items().get(0);
+        assertThat(resolved.acknowledgedBy()).isEqualTo(admin);
+        assertThat(resolved.acknowledgedAt()).isEqualTo(acknowledged.acknowledgedAt());
+        assertThat(resolved.resolvedAt()).isAfterOrEqualTo(resolved.acknowledgedAt());
+    }
+
+    @Test
+    void legacyAcknowledgmentWithUnknownTimeDoesNotInventTimestamp() {
+        worker.evaluate(resource, DAY, NOW);
+        jdbc.update("update alerts set status='ACKNOWLEDGED', acknowledged_by=?", admin);
+        var principal = new UserPrincipal(admin, "admin", Role.ADMIN, null);
+        var alert = analytics.listAlerts(principal, AlertStatus.ACKNOWLEDGED, resource, null, PageRequest.of(0, 10))
+                .items().get(0);
+        assertThat(alert.acknowledgedBy()).isEqualTo(admin);
+        assertThat(alert.acknowledgedAt()).isNull();
     }
 
     @Test

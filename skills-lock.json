@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "skills": {
+    "claude-dashboard": {
+      "source": "JimLiu/baoyu-design",
+      "sourceType": "github",
+      "skillPath": "skills/claude-dashboard/SKILL.md",
+      "computedHash": "88285e4516b96ec0d448a6fa61e916a72927df0dc16bf703d6035646f2c0a4aa"
+    },
+    "claude-design": {
+      "source": "JimLiu/baoyu-design",
+      "sourceType": "github",
+      "skillPath": "skills/claude-design/SKILL.md",
+      "computedHash": "98b42e585c364439ec098b8dc11ba626e1e3ba82fc7ae51eb1c47aae07c58f0f"
+    },
+    "claude-design-system": {
+      "source": "JimLiu/baoyu-design",
+      "sourceType": "github",
+      "skillPath": "skills/claude-design-system/SKILL.md",
+      "computedHash": "7b803c5e1bfca699656dad55e411ce5451f0454c97895e96456fb3ac80f83115"
+    },
+    "claude-motion": {
+      "source": "JimLiu/baoyu-design",
+      "sourceType": "github",
+      "skillPath": "skills/claude-motion/SKILL.md",
+      "computedHash": "b95f664c7e42445225f65f8ec1392d8ffd842b3ca03604d207b05137eedecd97"
+    },
+    "claude-slides": {
+      "source": "JimLiu/baoyu-design",
+      "sourceType": "github",
+      "skillPath": "skills/claude-slides/SKILL.md",
+      "computedHash": "48b08274c1ab3bb7abb50cf7c57e97e342f30a9c019d8a7c81bcc0b89eef09ef"
+    },
+    "dataviz": {
+      "source": "JimLiu/baoyu-design",
+      "sourceType": "github",
+      "skillPath": "skills/dataviz/SKILL.md",
+      "computedHash": "29cea974f351f562583dd2000ab75d7b1e07fc7fa72bf02d35a8dcdd16d37055"
+    },
+    "motion-director": {
+      "source": "JimLiu/baoyu-design",
+      "sourceType": "github",
+      "skillPath": "skills/motion-director/SKILL.md",
+      "computedHash": "43ea08b0afa07e7bb06d124b65fb5f7471aaf7d17b2fbc193d3d93a9b081053f"
+    },
+    "release-skills": {
+      "source": "JimLiu/baoyu-design",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/release-skills/SKILL.md",
+      "computedHash": "5409cb532b40552f455827f69938193f6b3f3b7e853565e816eee4fa147ab8c7"
+    }
+  }
+}

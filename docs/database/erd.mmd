@@ -9,6 +9,7 @@ erDiagram
     USERS ||--o{ BOOKINGS : "chủ booking"
     USERS ||--o{ BOOKINGS : "tạo hoặc hủy"
     USERS ||--o{ NOTIFICATIONS : "nhận"
+    USERS ||--o{ IDEMPOTENCY_KEYS : "gửi retry an toàn"
     USERS o|--o{ ACTIVITY_LOGS : "actor nullable SYSTEM"
     USERS o|--o{ BOOKING_STATUS_HISTORY : "actor nullable SYSTEM"
     BOOKINGS ||--o{ BOOKING_STATUS_HISTORY : "theo dõi"
@@ -139,6 +140,7 @@ erDiagram
         int available_minutes
         string status "OPEN ACKNOWLEDGED RESOLVED"
         uuid acknowledged_by FK "nullable"
+        timestamp acknowledged_at "nullable"
         timestamp triggered_at
         timestamp resolved_at
         string resolution_reason
@@ -162,6 +164,20 @@ erDiagram
         timestamp created_at
     }
 
+    IDEMPOTENCY_KEYS {
+        uuid id PK
+        uuid actor_id FK
+        string operation "UK(actor_id,operation,idempotency_key)"
+        string idempotency_key "1..128"
+        string request_hash "SHA-256 hex"
+        int response_status
+        string response_location "nullable"
+        string response_body "nullable"
+        timestamp created_at
+        timestamp completed_at
+        timestamp expires_at "TTL 24h"
+    }
+
     style DEPARTMENTS fill:#F1F5F9,stroke:#475569,stroke-width:1px,color:#0F172A
     style USERS fill:#EFF6FF,stroke:#2563EB,stroke-width:1px,color:#0F172A
     style ZONES fill:#FDF4FF,stroke:#A855F7,stroke-width:1px,color:#0F172A
@@ -174,3 +190,4 @@ erDiagram
     style ALERTS fill:#FEF2F2,stroke:#DC2626,stroke-width:1px,color:#0F172A
     style APP_SETTINGS fill:#FEFCE8,stroke:#CA8A04,stroke-width:1px,color:#0F172A
     style ACTIVITY_LOGS fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
+    style IDEMPOTENCY_KEYS fill:#F0F9FF,stroke:#0284C7,stroke-width:1px,color:#0F172A

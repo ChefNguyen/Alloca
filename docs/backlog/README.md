@@ -5,7 +5,7 @@ Updated 2026-10-11. `Backlog.xlsx` is the Jira export. `Backlog.v1.0.original.xl
 ## Sprint and dependency adjustments
 
 - Keep existing Jira keys, estimates, sprint assignments, and assignees unless the team re-estimates them in Jira.
-- `ALC-58` must target the approved cloud demo topology (Vercel + Render Free + Supabase PostgreSQL + Cloudflare R2; optional HTTPS Email API). Docker Compose is only local development/integration-test support.
+- `ALC-58` targets Cloudflare Workers and Tunnel with AWS EC2, private S3 and RDS PostgreSQL. Docker Compose is used for local development and integration tests.
 - `ALC-60` minimal CI should begin with lint/contract validation and unit/integration-test scaffolding early; it must run build and tests on every push once application source exists.
 - The critical PostgreSQL concurrency/integration tests under `ALC-63` must be developed with Sprint 2 Booking Engine work, not deferred until feature behavior is unverified. The existing Sprint 3 issue remains the tracking issue; its acceptance work begins in Sprint 2.
 - CSV is optional P2 priority. PDF export is out of Phase 1; `ALC-53` must not promise PDF.
@@ -62,14 +62,14 @@ For every issue: validation and negative cases exist; backend performs authoriza
 
 ### Interactive floor map — ALC-54, ALC-55, ALC-56, ALC-57
 
-- **ALC-54 Upload:** Admin only; PNG/JPEG content verification and10MiB maximum; use R2 durable storage, not Render disk. Replacing image rejects/forces repair of marker outside new dimensions. Trace: FR-MAP-01, TC-MAP-01.
+- **ALC-54 Upload:** Require admin access, verify PNG/JPEG content, and enforce a 10 MiB limit. Store maps in private S3 and serve them through the Worker and EC2. Replacing an image requires repairing markers outside its new dimensions. Trace FR-MAP-01 and TC-MAP-01.
 - **ALC-55 Positioning:** Admin PATCHes a resource map position; rectangle has positive size and stays within original image. Frontend scales using original dimensions. Trace: FR-MAP-02, TC-MAP-02.
 - **ALC-56 Two-stage display:** daily state: green all valid slots free, yellow partly, red none, gray suspended, deleted hidden. After exact interval selection, marker is binary green/red; booking still revalidates. Trace: FR-MAP-03, TC-MAP-03/04.
 - **ALC-57 Map booking:** opens prefilled booking form, does not hold a slot, and handles POST409 gracefully. Trace: FR-MAP-04, TC-MAP-04.
 
 ### DevOps & documentation — ALC-58, ALC-59, ALC-60, ALC-61, ALC-62, ALC-63
 
-- **ALC-58 Deployment:** Vercel frontend, Render Spring backend, Supabase PostgreSQL TLS/session pooler, R2 map upload, optional HTTPS email. Document secrets/CORS, persistent data behavior, health/redeploy, Render sleep and catch-up limitation. Compose remains local/test only. Trace: deployment.mmd, TC-DEPLOY-01.
+- **ALC-58 Deployment:** Workers Static Assets frontend, Tunnel to EC2, private RDS PostgreSQL over TLS and private S3 map storage. GitHub Actions publishes the backend using OIDC, ECR and Systems Manager, then publishes the Worker. Verify secrets, same-origin auth, persistent data, redeploy, restart and catch-up. Trace deployment.mmd and TC-DEPLOY-01.
 - **ALC-59 Git:** repository, branch convention, `.gitignore` for secrets/build artifacts and policy for generated diagrams; no credentials committed.
 - **ALC-60 CI:** on push, validate OpenAPI/examples, compile/test when source exists, unit coverage measurement, PostgreSQL integration stage, and Mermaid/SRS documentation checks. Initial docs-only repo may implement lint validation first.
 - **ALC-61 OpenAPI:** `/api/v1` contract covers all Phase1 modules, error code shape, object scopes and examples; implementation SpringDoc stays aligned in CI. Trace: NFR-MAIN-02.

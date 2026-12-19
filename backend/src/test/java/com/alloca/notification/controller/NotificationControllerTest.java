@@ -16,6 +16,8 @@ import com.alloca.notification.service.NotificationSettingsService;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -43,6 +45,16 @@ class NotificationControllerTest {
         mvc.perform(patch("/api/v1/notifications/read-all").with(employee())).andExpect(status().isNoContent());
         verify(notifications).markAllRead(any());
     }
+    @ParameterizedTest
+    @ValueSource(strings = {"1.9", "1440.9"})
+    void fractionalReminderDoesNotChangeSettings(String minutes) throws Exception {
+        mvc.perform(patch("/api/v1/system/settings").with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reminderMinutesBefore\":" + minutes + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        verifyNoInteractions(settings);
+    }
+
     @Test void settingsRequireAdminAndValidateBounds() throws Exception {
         mvc.perform(get("/api/v1/system/settings").with(employee())).andExpect(status().isForbidden());
         mvc.perform(patch("/api/v1/system/settings").with(admin()).contentType(MediaType.APPLICATION_JSON)
