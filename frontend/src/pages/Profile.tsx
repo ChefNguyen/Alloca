@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
+import { AccountAvatar } from '@/components/layout/AccountAvatar';
+import { Reveal } from '@/components/layout/WorkspaceMotion';
+import { WorkspaceSelection } from '@/components/layout/WorkspaceSelection';
+import { useWorkspaceTheme } from '@/lib/workspaceTheme';
 import { ApiError } from '@/lib/api';
+import { BUSINESS_ZONE } from '@/lib/bookingTime';
+import { setWorkspaceMotionPreference, useWorkspaceMotionPreference } from '@/lib/workspaceMotionPreference';
 import { useAuth } from '@/context/AuthContext';
 import type { User } from '@/types/api';
 
-const inputCls =
-  'w-full h-10 px-3 rounded-[6px] bg-[#F0EDE8]/60 text-sm text-[#242424] border border-transparent focus:outline-none focus:border-[#D97757]';
-const labelCls = 'text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block mb-1.5';
+const inputCls = 'workspace-settings-input';
+const labelCls = 'workspace-settings-label';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const formatError = (err: unknown, fallback: string) => {
@@ -17,7 +22,7 @@ const formatError = (err: unknown, fallback: string) => {
 
 const Msg = ({ m }: { m: { ok: boolean; text: string } | null }) =>
   m ? (
-    <p className={`text-xs font-medium ${m.ok ? 'text-[#2E7D32]' : 'text-[#C62828]'}`} role="status">
+    <p className={`text-xs font-medium ${m.ok ? 'text-[color:var(--theme-success)]' : 'text-[color:var(--theme-danger)]'}`} role="status">
       {m.text}
     </p>
   ) : null;
@@ -36,6 +41,8 @@ const ProfileContent: React.FC<{
   const [fullName, setFullName] = useState(user.fullName);
   const [email, setEmail] = useState(user.email);
   const [profileMsg, setProfileMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const reduceMotion = useWorkspaceMotionPreference();
+  const [theme, selectTheme] = useWorkspaceTheme();
 
   const [currentPw, setCurrentPw] = useState('');
   const [newPw, setNewPw] = useState('');
@@ -74,75 +81,103 @@ const ProfileContent: React.FC<{
   };
 
   return (
-    <div className="flex flex-col w-full p-6 lg:p-8 space-y-6 bg-[#F0EDE8] min-h-screen max-w-3xl">
-      <div>
-        <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">Account</span>
-        <h1 className="text-2xl font-light text-[#242424] font-editorial">My Profile</h1>
+    <section className="planner-page workspace-settings" aria-label="Personal settings">
+      <Reveal className="planner-surface workspace-panel">
+        <h2>Profile</h2>
+        <div className="workspace-settings-profile">
+          <div className="workspace-profile-preview">
+            <AccountAvatar name={user.fullName} />
+            <strong>{user.fullName}</strong>
+            <span>{user.department?.name || user.username}</span>
+          </div>
+          <form onSubmit={saveProfile} className="workspace-settings-form" aria-label="Edit profile">
+            <div className="workspace-settings-fields">
+              <div>
+                <label className={labelCls} htmlFor="fullName">Full name</label>
+                <input id="fullName" className={inputCls} value={fullName} onChange={(e) => { setFullName(e.target.value); setProfileMsg(null); }} />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="email">Email</label>
+                <input id="email" type="email" className={inputCls} value={email} onChange={(e) => { setEmail(e.target.value); setProfileMsg(null); }} />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="profileUsername">Username</label>
+                <input id="profileUsername" className={inputCls} value={user.username} readOnly />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="profileRole">Role</label>
+                <input id="profileRole" className={inputCls} value={user.role} readOnly />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="profileDepartment">Department</label>
+                <input id="profileDepartment" className={inputCls} value={user.department?.name ?? '—'} readOnly />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="profileStatus">Status</label>
+                <input id="profileStatus" className={inputCls} value={user.isActive ? 'Active' : 'Inactive'} readOnly />
+              </div>
+            </div>
+            <p className="workspace-settings-note">Role, department and status are managed by an administrator.</p>
+            <div className="workspace-settings-actions">
+              <Msg m={profileMsg} />
+              <button
+                type="submit"
+                disabled={!dirty}
+                className="workspace-primary"
+              >
+                Save changes
+              </button>
+            </div>
+          </form>
+        </div>
+      </Reveal>
+
+      <div className="workspace-settings-grid">
+        <Reveal index={1} className="planner-surface workspace-panel">
+          <h2>Appearance</h2>
+          <div className="workspace-theme-option">
+            <div><strong>Theme</strong><p className="workspace-settings-note">Applies across Alloca and is saved in this browser.</p></div>
+            <WorkspaceSelection label="Theme" value={theme} onChange={selectTheme}
+              options={[{ key: 'system', label: 'System' }, { key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }]} />
+          </div>
+          <label className="workspace-motion-option">
+            <span><strong>Reduce motion</strong><small>Use brief fades across Alloca. Saved in this browser.</small></span>
+            <input type="checkbox" role="switch" aria-label="Reduce motion" checked={reduceMotion}
+              onChange={event => setWorkspaceMotionPreference(event.currentTarget.checked)} />
+          </label>
+        </Reveal>
+        <Reveal index={2} className="planner-surface workspace-panel">
+          <h2>Region</h2>
+          <p className="workspace-settings-note">Booking time zone</p>
+          <p>Indochina Time <span className="workspace-settings-note">(UTC+7 · {BUSINESS_ZONE})</span></p>
+        </Reveal>
       </div>
 
-      <form onSubmit={saveProfile} className="bg-[#FAFAF8] p-6 rounded-[8px] shadow-card space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className={labelCls} htmlFor="fullName">Full name</label>
-            <input id="fullName" className={inputCls} value={fullName} onChange={(e) => { setFullName(e.target.value); setProfileMsg(null); }} />
+      <Reveal index={3} className="planner-surface workspace-panel">
+        <form onSubmit={changePassword} className="workspace-settings-form" aria-label="Change password">
+          <h2>Change password</h2>
+          <div className="workspace-settings-fields workspace-settings-password">
+            <div>
+              <label className={labelCls} htmlFor="currentPw">Current password</label>
+              <input id="currentPw" type="password" autoComplete="current-password" className={inputCls} value={currentPw} onChange={(e) => { setCurrentPw(e.target.value); setPwMsg(null); }} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="newPw">New password</label>
+              <input id="newPw" type="password" autoComplete="new-password" className={inputCls} value={newPw} onChange={(e) => { setNewPw(e.target.value); setPwMsg(null); }} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="confirmPw">Confirm new password</label>
+              <input id="confirmPw" type="password" autoComplete="new-password" className={inputCls} value={confirmPw} onChange={(e) => { setConfirmPw(e.target.value); setPwMsg(null); }} />
+            </div>
           </div>
-          <div>
-            <label className={labelCls} htmlFor="email">Email</label>
-            <input id="email" type="email" className={inputCls} value={email} onChange={(e) => { setEmail(e.target.value); setProfileMsg(null); }} />
+          <div className="workspace-settings-actions">
+            <Msg m={pwMsg} />
+            <button type="submit" className="workspace-primary">
+              Update password
+            </button>
           </div>
-          <div>
-            <label className={labelCls}>Username</label>
-            <input className={`${inputCls} opacity-60`} value={user.username} disabled />
-          </div>
-          <div>
-            <label className={labelCls}>Role</label>
-            <input className={`${inputCls} opacity-60`} value={user.role} disabled />
-          </div>
-          <div>
-            <label className={labelCls}>Department</label>
-            <input className={`${inputCls} opacity-60`} value={user.department?.name ?? '—'} disabled />
-          </div>
-          <div>
-            <label className={labelCls}>Status</label>
-            <input className={`${inputCls} opacity-60`} value={user.isActive ? 'Active' : 'Inactive'} disabled />
-          </div>
-        </div>
-        <p className="text-[11px] text-[#8A8070]">Role, department and status are managed by an administrator.</p>
-        <div className="flex items-center gap-4">
-          <button
-            type="submit"
-            disabled={!dirty}
-            className="px-5 py-2 rounded-[20px] bg-[#D97757] text-white text-xs font-medium hover:bg-[#C56546] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          >
-            Save changes
-          </button>
-          <Msg m={profileMsg} />
-        </div>
-      </form>
-
-      <form onSubmit={changePassword} className="bg-[#FAFAF8] p-6 rounded-[8px] shadow-card space-y-4">
-        <h2 className="text-base font-bold text-[#242424] font-editorial">Change password</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className={labelCls} htmlFor="currentPw">Current password</label>
-            <input id="currentPw" type="password" autoComplete="current-password" className={inputCls} value={currentPw} onChange={(e) => { setCurrentPw(e.target.value); setPwMsg(null); }} />
-          </div>
-          <div>
-            <label className={labelCls} htmlFor="newPw">New password</label>
-            <input id="newPw" type="password" autoComplete="new-password" className={inputCls} value={newPw} onChange={(e) => { setNewPw(e.target.value); setPwMsg(null); }} />
-          </div>
-          <div>
-            <label className={labelCls} htmlFor="confirmPw">Confirm new password</label>
-            <input id="confirmPw" type="password" autoComplete="new-password" className={inputCls} value={confirmPw} onChange={(e) => { setConfirmPw(e.target.value); setPwMsg(null); }} />
-          </div>
-        </div>
-        <div className="flex items-center gap-4">
-          <button type="submit" className="px-5 py-2 rounded-[20px] bg-[#242424] text-white text-xs font-medium hover:bg-black cursor-pointer">
-            Update password
-          </button>
-          <Msg m={pwMsg} />
-        </div>
-      </form>
-    </div>
+        </form>
+      </Reveal>
+    </section>
   );
 };

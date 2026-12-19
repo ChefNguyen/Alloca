@@ -1,16 +1,18 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { SidebarProvider } from '@/context/SidebarContext';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Login } from '@/pages/Login';
-import { Dashboard } from '@/pages/Dashboard';
-import { FindResource } from '@/pages/FindResource';
+import { Schedule } from '@/pages/Schedule';
+import { MyCalendar } from '@/pages/MyCalendar';
 import { ResourceDetail } from '@/pages/ResourceDetail';
 import { MyBookings } from '@/pages/MyBookings';
-import { Analytics } from '@/pages/Analytics';
-import { Administration } from '@/pages/Administration';
 import { Profile } from '@/pages/Profile';
+import { HelpCenter } from '@/pages/HelpCenter';
+
+const Dashboard = lazy(() => import('@/pages/Dashboard').then(module => ({ default: module.Dashboard })));
+const Analytics = lazy(() => import('@/pages/Analytics').then(module => ({ default: module.Analytics })));
+const Administration = lazy(() => import('@/pages/Administration').then(module => ({ default: module.Administration })));
 
 // Role-protected route wrapper
 const RoleRoute: React.FC<{
@@ -43,10 +45,16 @@ export const AppRoutes: React.FC = () => {
           </RequireAuth>
         }
       >
-        <Route index element={<Dashboard />} />
-        <Route path="find-resource" element={<FindResource />} />
+        <Route index element={<Schedule />} />
+        <Route path="schedule" element={<Navigate to="/" replace />} />
+        <Route path="my-calendar" element={<MyCalendar />} />
+        <Route path="overview" element={
+          <Suspense fallback={<p className="planner-message" role="status">Loading overview…</p>}><Dashboard /></Suspense>
+        } />
+        <Route path="find-resource" element={<Navigate to="/" replace />} />
         <Route path="resources/:id" element={<ResourceDetail />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="help" element={<HelpCenter />} />
         <Route path="my-bookings" element={<MyBookings />} />
 
         {/* Manager & Admin Only */}
@@ -54,7 +62,7 @@ export const AppRoutes: React.FC = () => {
           path="analytics"
           element={
             <RoleRoute allowedRoles={['MANAGER', 'ADMIN']}>
-              <Analytics />
+              <Suspense fallback={<p className="planner-message" role="status">Loading analytics…</p>}><Analytics /></Suspense>
             </RoleRoute>
           }
         />
@@ -64,7 +72,7 @@ export const AppRoutes: React.FC = () => {
           path="administration"
           element={
             <RoleRoute allowedRoles={['ADMIN']}>
-              <Administration />
+              <Suspense fallback={<p className="planner-message" role="status">Loading administration…</p>}><Administration /></Suspense>
             </RoleRoute>
           }
         />
@@ -78,11 +86,9 @@ export const AppRoutes: React.FC = () => {
 export default function App() {
   return (
     <AuthProvider>
-      <SidebarProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
-      </SidebarProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
     </AuthProvider>
   );
 }

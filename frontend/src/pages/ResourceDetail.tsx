@@ -48,17 +48,17 @@ export const ResourceDetail: React.FC = () => {
   if (result?.id !== id || !result.resource) {
     const error = result?.id === id ? result.error : null;
     return (
-      <div className="flex flex-col w-full p-6 lg:p-8 space-y-6 bg-[#F0EDE8] min-h-screen">
-        <div className="bg-[#FAFAF8] p-8 rounded-[8px] shadow-card text-center space-y-4">
-          <p className={`text-sm ${error ? 'text-[#C62828] font-semibold' : 'text-[#8A8070]'}`} role={error ? 'alert' : 'status'}>
+      <div className="flex flex-col w-full p-6 lg:p-8 space-y-6 bg-[var(--theme-page)] min-h-screen">
+        <div className="bg-[var(--theme-card)] p-8 rounded-[8px] shadow-card text-center space-y-4">
+          <p className={`text-sm ${error ? 'text-[color:var(--theme-danger)] font-semibold' : 'text-[color:var(--theme-secondary)]'}`} role={error ? 'alert' : 'status'}>
             {error ?? 'Loading resource…'}
           </p>
           {error && (
             <button
-              onClick={() => navigate('/find-resource')}
-              className="px-4 py-2 rounded-[6px] bg-[#242424] text-white text-xs font-semibold hover:bg-black cursor-pointer"
+              onClick={() => navigate('/')}
+              className="px-4 py-2 rounded-[6px] bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)] text-xs font-semibold hover:bg-black cursor-pointer"
             >
-              Back to resource list
+              Back to Schedule
             </button>
           )}
         </div>
@@ -70,30 +70,30 @@ export const ResourceDetail: React.FC = () => {
   const bookable = resource.status === 'AVAILABLE';
 
   return (
-    <div className="flex flex-col w-full p-6 lg:p-8 space-y-6 bg-[#F0EDE8] min-h-screen">
+    <div className="flex flex-col w-full p-6 lg:p-8 space-y-6 bg-[var(--theme-page)] min-h-screen">
       {/* Header with Back Button */}
-      <div className="flex items-center justify-between pb-4 border-b border-[#E5E0D8]/60">
+      <div className="flex items-center justify-between pb-4 border-b border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)]">
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate(-1)}
-            className="w-9 h-9 rounded-[6px] bg-[#FAFAF8] shadow-card flex items-center justify-center hover:bg-white transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-[6px] bg-[var(--theme-card)] shadow-card flex items-center justify-center hover:bg-[var(--theme-input)] transition-colors cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[20px] text-[#242424]">arrow_back</span>
+            <span className="material-symbols-outlined text-[20px] text-[color:var(--theme-ink)]">arrow_back</span>
           </button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-light text-[#242424] font-editorial">{resource.name}</h1>
+              <h1 className="text-2xl font-light text-[color:var(--theme-ink)] font-editorial">{resource.name}</h1>
               <span
                 className={`text-xs font-bold px-2 py-0.5 rounded-[4px] ${
                   resource.status === 'AVAILABLE'
-                    ? 'bg-[#22C55E]/10 text-[#22C55E]'
-                    : 'bg-[#F59E0B]/15 text-[#B45309]'
+                    ? 'bg-[#22C55E]/10 text-[color:var(--theme-success)]'
+                    : 'bg-[#F59E0B]/15 text-[color:var(--theme-warning)]'
                 }`}
               >
                 {resource.status}
               </span>
             </div>
-            <p className="text-xs text-[#8A8070] mt-0.5">
+            <p className="text-xs text-[color:var(--theme-secondary)] mt-0.5">
               {resource.zone
                 ? `${resource.zone.building} · ${resource.zone.floor} · ${resource.zone.name} · `
                 : ''}
@@ -108,8 +108,8 @@ export const ResourceDetail: React.FC = () => {
           onClick={() => setIsBookingOpen(true)}
           className={`px-4 py-2 rounded-[6px] font-semibold text-xs flex items-center gap-1.5 transition-all shadow-card cursor-pointer ${
             !bookable
-              ? 'bg-[#F0EDE8] text-[#8A8070] cursor-not-allowed'
-              : 'bg-[#242424] text-white hover:bg-black'
+              ? 'bg-[var(--theme-page)] text-[color:var(--theme-secondary)] cursor-not-allowed'
+              : 'bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)] hover:bg-[var(--theme-solid-hover)]'
           }`}
         >
           <span className="material-symbols-outlined text-[18px]">add_circle</span>
@@ -118,7 +118,7 @@ export const ResourceDetail: React.FC = () => {
       </div>
 
       {!bookable && (
-        <div role="status" className="p-4 rounded-[6px] bg-[#F59E0B]/15 text-[#B45309] text-xs font-semibold">
+        <div role="status" className="p-4 rounded-[6px] bg-[#F59E0B]/15 text-[color:var(--theme-warning)] text-xs font-semibold">
           This resource is temporarily suspended. Existing reservations are kept, but new bookings are not accepted.
         </div>
       )}
@@ -128,28 +128,28 @@ export const ResourceDetail: React.FC = () => {
         {/* Left Column (8 cols): Specifications & Operating Hours */}
         <div className="col-span-12 lg:col-span-8 space-y-6">
           {/* Card 1: Overview & Amenities */}
-          <div className="bg-[#FAFAF8] p-6 rounded-[8px] shadow-card space-y-4 border-0">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
+          <div className="bg-[var(--theme-card)] p-6 rounded-[8px] shadow-card space-y-4 border-0">
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--theme-secondary)] block">
               Resource Overview
             </span>
-            <p className="text-xs text-[#242424]/90 leading-relaxed bg-[#F0EDE8]/60 p-4 rounded-[6px]">
+            <p className="text-xs text-[color:color-mix(in_srgb,var(--theme-ink)_90%,transparent)] leading-relaxed bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] p-4 rounded-[6px]">
               {resource.description || 'No description provided.'}
             </p>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-[6px] bg-[#F0EDE8]/60">
-                <span className="text-[10px] font-semibold text-[#8A8070] uppercase block">Capacity</span>
-                <span className="text-sm font-bold text-[#242424] mt-0.5 block">{resource.capacity} seats</span>
+              <div className="p-3.5 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)]">
+                <span className="text-[10px] font-semibold text-[color:var(--theme-secondary)] uppercase block">Capacity</span>
+                <span className="text-sm font-bold text-[color:var(--theme-ink)] mt-0.5 block">{resource.capacity} seats</span>
               </div>
-              <div className="p-3.5 rounded-[6px] bg-[#F0EDE8]/60">
-                <span className="text-[10px] font-semibold text-[#8A8070] uppercase block">Department Scope</span>
-                <span className="text-sm font-bold text-[#242424] mt-0.5 block truncate">
+              <div className="p-3.5 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)]">
+                <span className="text-[10px] font-semibold text-[color:var(--theme-secondary)] uppercase block">Department Scope</span>
+                <span className="text-sm font-bold text-[color:var(--theme-ink)] mt-0.5 block truncate">
                   {resource.department?.name || 'Shared'}
                 </span>
               </div>
-              <div className="p-3.5 rounded-[6px] bg-[#F0EDE8]/60">
-                <span className="text-[10px] font-semibold text-[#8A8070] uppercase block">Alert Threshold</span>
-                <span className="text-sm font-bold text-[#242424] mt-0.5 block">
+              <div className="p-3.5 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)]">
+                <span className="text-[10px] font-semibold text-[color:var(--theme-secondary)] uppercase block">Alert Threshold</span>
+                <span className="text-sm font-bold text-[color:var(--theme-ink)] mt-0.5 block">
                   {resource.utilizationThreshold}%
                 </span>
               </div>
@@ -157,31 +157,31 @@ export const ResourceDetail: React.FC = () => {
           </div>
 
           {/* Card 2: Operating Schedule Windows */}
-          <div className="bg-[#FAFAF8] p-6 rounded-[8px] shadow-card space-y-4 border-0">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
+          <div className="bg-[var(--theme-card)] p-6 rounded-[8px] shadow-card space-y-4 border-0">
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--theme-secondary)] block">
               Weekly Operating Windows
             </span>
-            <p className="text-xs text-[#8A8070]">
+            <p className="text-xs text-[color:var(--theme-secondary)]">
               Bookings must fall strictly within operating windows and follow 30-minute slot intervals.
             </p>
 
-            <div className="divide-y divide-[#E5E0D8]/40 border border-[#E5E0D8]/60 rounded-[6px] overflow-hidden">
+            <div className="divide-y divide-[color-mix(in_srgb,var(--theme-border)_40%,transparent)] border border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)] rounded-[6px] overflow-hidden">
               {WEEKDAYS.map((day) => {
                 // A day can have several windows, e.g. a lunch break; the API returns them sorted.
                 const windows = resource.schedules.filter((s) => s.dayOfWeek === day.key);
                 return (
-                  <div key={day.key} className="p-3 flex items-center justify-between text-xs hover:bg-[#F0EDE8]/40">
-                    <span className="font-semibold text-[#242424]">{day.label}</span>
+                  <div key={day.key} className="p-3 flex items-center justify-between text-xs hover:bg-[color-mix(in_srgb,var(--theme-page)_40%,transparent)]">
+                    <span className="font-semibold text-[color:var(--theme-ink)]">{day.label}</span>
                     {windows.length > 0 ? (
                       <span className="flex flex-wrap justify-end gap-1.5">
                         {windows.map((w) => (
-                          <span key={w.id} className="font-medium text-[#242424] bg-[#F0EDE8] px-2.5 py-1 rounded-[4px]">
+                          <span key={w.id} className="font-medium text-[color:var(--theme-ink)] bg-[var(--theme-page)] px-2.5 py-1 rounded-[4px]">
                             {formatTime(w.startTime)} – {formatTime(w.endTime)}
                           </span>
                         ))}
                       </span>
                     ) : (
-                      <span className="text-[#8A8070] font-medium bg-[#F0EDE8] px-2.5 py-1 rounded-[4px]">
+                      <span className="text-[color:var(--theme-secondary)] font-medium bg-[var(--theme-page)] px-2.5 py-1 rounded-[4px]">
                         Closed
                       </span>
                     )}
@@ -194,12 +194,12 @@ export const ResourceDetail: React.FC = () => {
 
         {/* Right Column (4 cols): Active Bookings Timeline on this Resource */}
         <div className="col-span-12 lg:col-span-4 space-y-6">
-          <div className="bg-[#FAFAF8] p-6 rounded-[8px] shadow-card space-y-4 border-0">
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
+          <div className="bg-[var(--theme-card)] p-6 rounded-[8px] shadow-card space-y-4 border-0">
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--theme-secondary)] block">
               Scheduled Reservations
             </span>
 
-            <p className="text-xs text-[#8A8070] py-6 text-center">
+            <p className="text-xs text-[color:var(--theme-secondary)] py-6 text-center">
               Reservations and free slots for this resource will appear here once booking is available.
             </p>
           </div>

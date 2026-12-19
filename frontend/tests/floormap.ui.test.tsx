@@ -196,9 +196,9 @@ describe('FloorMapViewer SVG & Interaction (ALC-56, ALC-57)', () => {
     await userEvent.click(screen.getByRole('button', { name: '2D Floor Map' }));
     await screen.findByRole('button', { name: 'Room Green — Available' });
 
-    fireEvent.change(screen.getByLabelText('Map date'), { target: { value: tomorrow } });
-    fireEvent.change(screen.getByLabelText('Map start time'), { target: { value: '09:00' } });
-    fireEvent.change(screen.getByLabelText('Map end time'), { target: { value: '10:00' } });
+    fireEvent.change(screen.getByLabelText('Map date', { selector: 'input' }), { target: { value: tomorrow } });
+    fireEvent.change(screen.getByLabelText('Map start time', { selector: 'select' }), { target: { value: '09:00' } });
+    fireEvent.change(screen.getByLabelText('Map end time', { selector: 'select' }), { target: { value: '10:00' } });
 
     await waitFor(() =>
       expect(resourceApi.checkZoneMapIntervalAvailability).toHaveBeenCalledWith(
@@ -212,11 +212,11 @@ describe('FloorMapViewer SVG & Interaction (ALC-56, ALC-57)', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'New reservation' });
     expect(dialog).toBeTruthy();
-    expect((screen.getByLabelText('Resource') as HTMLSelectElement).value).toBe('r-green');
-    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe(tomorrow);
+    expect((screen.getByLabelText('Resource', { selector: 'select' }) as HTMLSelectElement).value).toBe('r-green');
+    expect((screen.getByLabelText('Date', { selector: 'input' }) as HTMLInputElement).value).toBe(tomorrow);
     await waitFor(() => {
-      expect((screen.getByLabelText('Start time') as HTMLSelectElement).value).toBe(slotIso('09:00'));
-      expect((screen.getByLabelText('End time') as HTMLSelectElement).value).toBe(slotIso('10:00'));
+      expect((screen.getByLabelText('Start time', { selector: 'select' }) as HTMLSelectElement).value).toBe(slotIso('09:00'));
+      expect((screen.getByLabelText('End time', { selector: 'select' }) as HTMLSelectElement).value).toBe(slotIso('10:00'));
     });
   });
 });

@@ -1,3 +1,5 @@
+import { WorkspaceSelection } from '@/components/layout/WorkspaceSelection';
+import { Reveal } from '@/components/layout/WorkspaceMotion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FloorMapEditorModal } from '@/components/admin/FloorMapEditorModal';
 import { ResourceFormModal, ResourceFormValues } from '@/components/admin/ResourceFormModal';
@@ -7,6 +9,7 @@ import { SimpleField, SimpleFormModal } from '@/components/admin/SimpleFormModal
 import { UserFormModal, UserFormValues } from '@/components/admin/UserFormModal';
 import { ApiError } from '@/lib/api';
 import { BUSINESS_ZONE } from '@/lib/bookingTime';
+import { collectPages } from '@/lib/collectPages';
 import { notificationApi } from '@/services/notificationApi';
 import {
   createDepartment,
@@ -112,6 +115,8 @@ export const Administration: React.FC = () => {
   const [editing, setEditing] = useState<Resource | null | undefined>(undefined);
   const [schedulingResource, setSchedulingResource] = useState<Resource | null>(null);
   const [mappingZone, setMappingZone] = useState<Zone | null>(null);
+  const [mappingResources, setMappingResources] = useState<Resource[] | null>(null);
+  const [mappingError, setMappingError] = useState<string | null>(null);
   const [uploadingZoneId, setUploadingZoneId] = useState<string | null>(null);
   const floorMapInputRef = useRef<HTMLInputElement | null>(null);
   const uploadTargetZoneRef = useRef<Zone | null>(null);
@@ -119,6 +124,15 @@ export const Administration: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<Record<string, string>>({});
   const [entityForm, setEntityForm] = useState<EntityForm | null>(null);
+
+  useEffect(() => {
+    if (!mappingZone) return;
+    let current = true;
+    collectPages(page => listResources({ zoneId: mappingZone.id, page, size: 100, sort: 'name,asc' }), () => current)
+      .then(items => { if (current) setMappingResources(items); })
+      .catch(error => { if (current) setMappingError(describeError(error)); });
+    return () => { current = false; };
+  }, [mappingZone]);
 
   const loadResources = useCallback(async () => {
     const page = await listResources({ size: 100, sort: 'name,asc' });
@@ -256,6 +270,10 @@ export const Administration: React.FC = () => {
     event.target.value = '';
     if (!file || !targetZone) return;
 
+    if (file.type && file.type !== 'image/png' && file.type !== 'image/jpeg') {
+      showNotice('Choose a PNG or JPEG floor map.', 'error');
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) {
       showNotice('Floor map image must not exceed 10 MiB.', 'error');
       return;
@@ -443,52 +461,34 @@ export const Administration: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#F0EDE8] p-6 lg:p-8 space-y-6">
-      {/* Top Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#E5E0D8]/60">
-        <div>
-          <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block mb-1">
-            Governance & Enterprise Configuration
-          </span>
-          <h1 className="text-[48px] font-[300] text-[#242424] tracking-[0.06em] leading-none font-editorial">
-            Administration
-          </h1>
-        </div>
-
-        {/* Administration Menu Tabs */}
-        <div className="inline-flex p-1 bg-[#FAFAF8] shadow-card rounded-[6px] gap-1 overflow-x-auto max-w-full">
-          {[
-            { key: 'resources', label: 'Resources & Schedules', icon: 'desk' },
-            { key: 'zones', label: 'Zones & Floor Maps', icon: 'layers' },
-            { key: 'users', label: 'Users & Roles', icon: 'group' },
-            { key: 'departments', label: 'Departments', icon: 'corporate_fare' },
-            { key: 'settings', label: 'System Settings', icon: 'tune' },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key as any)}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-[4px] text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                activeTab === tab.key
-                  ? 'bg-[#242424] text-white shadow-xs'
-                  : 'text-[#8A8070] hover:text-[#242424]'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">{tab.icon}</span>
-              <span>{tab.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="administration-layout">
+      <nav className="administration-nav" aria-label="Administration">
+        <WorkspaceSelection label="Administration sections" value={activeTab}
+          onChange={tab => {
+            setMappingZone(null);
+            setMappingResources(null);
+            setMappingError(null);
+            setActiveTab(tab);
+          }}
+          options={[
+            { key: 'resources', label: 'Resources & Schedules' },
+            { key: 'zones', label: 'Zones & Floor Maps' },
+            { key: 'users', label: 'Users & Roles' },
+            { key: 'departments', label: 'Departments' },
+            { key: 'settings', label: 'System Settings' },
+          ]} />
+      </nav>
+      <div className="administration-content">
 
       {feedback && (
         <div
           role={feedback.kind === 'error' ? 'alert' : 'status'}
           // Fixed so the notice is visible however far the page is scrolled.
-          className="fixed top-4 right-4 z-[60] max-w-md p-4 rounded-[6px] bg-[#FAFAF8] shadow-xl border border-[#E5E0D8] text-[#242424] text-xs font-semibold flex items-center gap-2"
+          className="fixed top-4 right-4 z-[60] max-w-md p-4 rounded-[6px] bg-[var(--theme-card)] shadow-xl border border-[var(--theme-border)] text-[color:var(--theme-ink)] text-xs font-semibold flex items-center gap-2"
         >
           <span
             className={`material-symbols-outlined text-[18px] ${
-              feedback.kind === 'error' ? 'text-[#E05252]' : 'text-[#22C55E]'
+              feedback.kind === 'error' ? 'text-[color:var(--theme-danger)]' : 'text-[color:var(--theme-success)]'
             }`}
           >
             {feedback.kind === 'error' ? 'error' : 'check_circle'}
@@ -499,28 +499,25 @@ export const Administration: React.FC = () => {
 
       {/* Tab 1: Resources & Schedules */}
       {activeTab === 'resources' && (
-        <div className="bg-[#FAFAF8] rounded-[8px] p-6 shadow-card space-y-4 border-0">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E5E0D8]/60">
+        <Reveal className="administration-panel">
+          <div className="administration-panel-header">
             <div>
-              <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-                Resource Asset Catalog
-              </span>
-              <h2 className="text-lg font-light text-[#242424] font-editorial mt-0.5">
-                Workplace Assets & Policies
+              <h2 className="administration-section-title">
+                Resources and schedules
               </h2>
             </div>
             <button
               onClick={() => openForm(null)}
               disabled={zones.length === 0}
               title={zones.length === 0 ? 'Create a zone first — resources must belong to a zone' : undefined}
-              className="px-4 py-2.5 rounded-[6px] bg-[#D97757] text-white text-xs font-bold shadow-card hover:opacity-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="workspace-primary administration-primary hover:opacity-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               + Add Resource
             </button>
           </div>
 
           {loadError && (
-            <div role="alert" className="p-3 rounded-[6px] bg-[#FFEBEE] text-[#C62828] text-xs font-semibold">
+            <div role="alert" className="p-3 rounded-[6px] bg-[var(--theme-danger-wash)] text-[color:var(--theme-danger)] text-xs font-semibold">
               Could not load data: {loadError}
             </div>
           )}
@@ -528,7 +525,7 @@ export const Administration: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#E5E0D8]/60 bg-[#F0EDE8]/50 text-[#8A8070] uppercase font-bold text-[10px] tracking-wider">
+                <tr className="border-b border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)] bg-[color-mix(in_srgb,var(--theme-page)_50%,transparent)] text-[color:var(--theme-secondary)] font-semibold text-xs">
                   <th className="py-3 px-3 rounded-l-[4px]">Name</th>
                   <th className="py-3 px-3">Type</th>
                   <th className="py-3 px-3">Zone</th>
@@ -538,36 +535,36 @@ export const Administration: React.FC = () => {
                   <th className="py-3 px-3 text-right rounded-r-[4px]">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E0D8]/40">
+              <tbody className="divide-y divide-[color-mix(in_srgb,var(--theme-border)_40%,transparent)]">
                 {!loading && !loadError && resources.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-8 px-3 text-center text-[#8A8070]">
+                    <td colSpan={7} className="py-8 px-3 text-center text-[color:var(--theme-secondary)]">
                       No resources yet. Use “Add Resource” to create the first one.
                     </td>
                   </tr>
                 )}
                 {loading && (
                   <tr>
-                    <td colSpan={7} className="py-8 px-3 text-center text-[#8A8070]">
+                    <td colSpan={7} className="py-8 px-3 text-center text-[color:var(--theme-secondary)]">
                       Loading resources…
                     </td>
                   </tr>
                 )}
                 {resources.map((res) => (
-                  <tr key={res.id} className="hover:bg-[#F0EDE8]/30 transition-colors">
-                    <td className="py-3.5 px-3 font-bold text-[#242424]">{res.name}</td>
+                  <tr key={res.id} className="hover:bg-[color-mix(in_srgb,var(--theme-page)_30%,transparent)] transition-colors">
+                    <td className="py-3.5 px-3 font-bold text-[color:var(--theme-ink)]">{res.name}</td>
                     <td className="py-3.5 px-3">{res.type}</td>
-                    <td className="py-3.5 px-3 text-[#8A8070] min-w-[9rem]">
+                    <td className="py-3.5 px-3 text-[color:var(--theme-secondary)] min-w-[9rem]">
                       {res.zone ? `${res.zone.building} · ${res.zone.floor} · ${res.zone.name}` : '—'}
                     </td>
-                    <td className="py-3.5 px-3 text-[#8A8070]">{res.department?.name ?? 'Shared'}</td>
+                    <td className="py-3.5 px-3 text-[color:var(--theme-secondary)]">{res.department?.name ?? 'Shared'}</td>
                     <td className="py-3.5 px-3">{res.capacity}</td>
                     <td className="py-3.5 px-3">
                       <span
                         className={`px-2.5 py-0.5 rounded-[4px] text-[10px] font-bold ${
                           res.status === 'AVAILABLE'
-                            ? 'bg-[#22C55E]/10 text-[#22C55E]'
-                            : 'bg-[#F59E0B]/15 text-[#B45309]'
+                            ? 'bg-[#22C55E]/10 text-[color:var(--theme-success)]'
+                            : 'bg-[#F59E0B]/15 text-[color:var(--theme-warning)]'
                         }`}
                       >
                         {res.status}
@@ -588,11 +585,11 @@ export const Administration: React.FC = () => {
             </table>
           </div>
           {totalResources > resources.length && (
-            <p className="text-[11px] text-[#8A8070]">
+            <p className="text-[11px] text-[color:var(--theme-secondary)]">
               Showing the first {resources.length} of {totalResources} resources.
             </p>
           )}
-        </div>
+        </Reveal>
       )}
 
       {editing !== undefined && (
@@ -652,13 +649,14 @@ export const Administration: React.FC = () => {
         />
       )}
 
-      {mappingZone && (
+      {mappingZone && mappingResources && activeTab === 'zones' && (
         <FloorMapEditorModal
           key={mappingZone.id}
           zone={mappingZone}
-          resources={resources}
+          resources={mappingResources}
           onClose={() => setMappingZone(null)}
           onUpdated={(updated) => {
+            setMappingResources(current => current?.map(r => r.id === updated.id ? updated : r) ?? null);
             setResources((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
           }}
         />
@@ -666,7 +664,7 @@ export const Administration: React.FC = () => {
 
       {/* Tab 2: Zones & Floor Maps */}
       {activeTab === 'zones' && (
-        <div className="bg-[#FAFAF8] rounded-[8px] p-6 shadow-card space-y-4 border-0">
+        <Reveal className="administration-panel">
           <input
             ref={floorMapInputRef}
             type="file"
@@ -675,121 +673,83 @@ export const Administration: React.FC = () => {
             className="hidden"
             onChange={handleFloorMapFileSelected}
           />
-          <div className="flex items-center justify-between pb-3 border-b border-[#E5E0D8]/60">
+          <div className="administration-panel-header">
             <div>
-              <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-                Zones & Floor Maps
-              </span>
-              <h2 className="text-lg font-light text-[#242424] font-editorial mt-0.5">
-                Floor Blueprints & Boundaries
+              <h2 className="administration-section-title">
+                Zones and floor maps
               </h2>
             </div>
             <button
               onClick={() => openEntityForm({ kind: 'zone', target: null })}
-              className="px-4 py-2.5 rounded-[6px] bg-[#D97757] text-white text-xs font-bold shadow-card hover:opacity-95 transition-all cursor-pointer"
+              className="workspace-primary administration-primary hover:opacity-95 transition-all cursor-pointer"
             >
               + Add Zone
             </button>
           </div>
 
-          {!loading && zones.length === 0 && (
-            <p className="py-8 text-center text-xs text-[#8A8070]">
-              No zones yet. Create a zone (building + floor) before adding resources to it.
-            </p>
+          {loading && <p role="status" className="zone-card-note">Loading zones?</p>}
+          {loadError && <p role="alert" className="zone-card-note">Could not load zones: {loadError}</p>}
+          {mappingError && <p role="alert" className="zone-card-note">Could not load map resources: {mappingError}</p>}
+          {!loading && !loadError && zones.length === 0 && (
+            <p className="zone-card-note">No zones yet. Add a building and floor to start grouping resources.</p>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {zones.map((z) => {
-              const isUploading = uploadingZoneId === z.id;
-              return (
-                <div
-                  key={z.id}
-                  className="p-5 rounded-[8px] bg-[#F0EDE8]/40 space-y-3.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-[#242424]">{z.name}</span>
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-[4px] bg-[#FAFAF8] shadow-card text-[#242424]">
-                      {z.floor}
-                    </span>
+          <div className="admin-zone-grid">
+            {zones.map(zone => {
+              const isUploading = uploadingZoneId === zone.id;
+              const isOpening = mappingZone?.id === zone.id && !mappingResources && !mappingError;
+              const busy = uploadingZoneId !== null || (mappingZone !== null && !mappingResources && !mappingError);
+              return <article key={zone.id} className="administration-zone admin-zone-card" aria-busy={isUploading || isOpening}>
+                <header>
+                  <h3>{zone.name}</h3>
+                  <p className="zone-card-note">{zone.building} ? {zone.floor}</p>
+                </header>
+                {zone.floorMapUrl ? (
+                  <a className="admin-zone-preview" href={zone.floorMapUrl} target="_blank" rel="noopener noreferrer"
+                    aria-label={`Open floor map for ${zone.name} in a new tab`}>
+                    <img src={zone.floorMapUrl} alt={`Floor map for ${zone.name}`} loading="lazy" />
+                  </a>
+                ) : (
+                  <div className="admin-zone-preview admin-zone-empty">
+                    <strong>No floor map</strong>
+                    <span className="zone-card-note">PNG or JPEG, up to 10 MiB</span>
                   </div>
-
-                  <div className="aspect-[16/9] rounded-[6px] overflow-hidden relative bg-[#F0EDE8]">
-                    {z.floorMapUrl ? (
-                      <>
-                        <img src={z.floorMapUrl} alt={z.name} className="w-full h-full object-contain bg-[#F0EDE8]" />
-                        <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-[4px] bg-[#242424]/80 text-white text-[10px] font-mono backdrop-blur-sm">
-                          {z.floorMapWidth} × {z.floorMapHeight} px
-                        </div>
-                      </>
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-xs text-[#8A8070]">
-                        No floor map uploaded (PNG/JPEG, max 10 MiB)
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-                    <span className="text-[#8A8070]">Building: {z.building}</span>
-                    <button
-                      type="button"
-                      disabled={isUploading}
-                      onClick={() => triggerFloorMapUpload(z)}
-                      className="text-[#242424] font-semibold hover:underline cursor-pointer disabled:opacity-50"
-                    >
-                      {isUploading ? 'Uploading blueprint…' : z.floorMapUrl ? 'Replace blueprint →' : 'Upload blueprint →'}
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-end gap-4 pt-2.5 border-t border-[#E5E0D8]/60 text-xs">
-                    {z.floorMapUrl && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setMappingZone(z)}
-                          className="text-[#D97757] font-bold hover:underline cursor-pointer mr-auto"
-                        >
-                          Map resources ({resources.filter((r) => r.zone?.id === z.id && r.mapPosition).length}/
-                          {resources.filter((r) => r.zone?.id === z.id).length})
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isUploading}
-                          onClick={() => handleDeleteFloorMap(z)}
-                          className="text-[#8A8070] font-semibold hover:text-[#242424] hover:underline cursor-pointer disabled:opacity-50"
-                        >
-                          Remove map
-                        </button>
-                      </>
-                    )}
-                    <button
-                      onClick={() => openEntityForm({ kind: 'zone', target: z })}
-                      className="text-[#242424] font-semibold hover:underline cursor-pointer"
-                    >
-                      Edit zone
-                    </button>
-                    <button
-                      onClick={() => handleDeleteZone(z)}
-                      className="text-[#E05252] font-semibold hover:underline cursor-pointer"
-                    >
-                      Delete
-                    </button>
-                  </div>
+                )}
+                {zone.floorMapUrl && zone.floorMapWidth && zone.floorMapHeight && (
+                  <p className="zone-card-note">{zone.floorMapWidth} ? {zone.floorMapHeight} px</p>
+                )}
+                <div className="admin-zone-actions">
+                  {zone.floorMapUrl && <button type="button" className="workspace-primary administration-primary" disabled={busy}
+                    onClick={() => {
+                      setMappingResources(null);
+                      setMappingError(null);
+                      setMappingZone({ ...zone });
+                    }}>
+                    {isOpening ? 'Loading resources?' : 'Map resources'}
+                  </button>}
+                  <button type="button" className={zone.floorMapUrl ? 'planner-button' : 'workspace-primary administration-primary'}
+                    disabled={busy} onClick={() => triggerFloorMapUpload(zone)}>
+                    {isUploading ? 'Updating map?' : zone.floorMapUrl ? 'Replace map' : 'Upload map'}
+                  </button>
                 </div>
-              );
+                <footer className="admin-zone-actions admin-zone-footer">
+                  <button type="button" disabled={busy} onClick={() => openEntityForm({ kind: 'zone', target: zone })}>Edit zone</button>
+                  {zone.floorMapUrl && <button type="button" disabled={busy} onClick={() => handleDeleteFloorMap(zone)}>Remove map</button>}
+                  <button type="button" className="admin-zone-danger" disabled={busy} onClick={() => handleDeleteZone(zone)}>Delete zone</button>
+                </footer>
+              </article>;
             })}
           </div>
-        </div>
+        </Reveal>
       )}
 
       {/* Tab 3: Users & Roles */}
       {activeTab === 'users' && (
-        <div className="bg-[#FAFAF8] rounded-[8px] p-6 shadow-card space-y-4 border-0">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E5E0D8]/60">
+        <Reveal className="administration-panel">
+          <div className="administration-panel-header">
             <div>
-              <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-                Directory & Access Control
-              </span>
-              <h2 className="text-lg font-light text-[#242424] font-editorial mt-0.5">
-                User Management & RBAC Roles
+              <h2 className="administration-section-title">
+                Users and roles
               </h2>
             </div>
             <button
@@ -798,14 +758,14 @@ export const Administration: React.FC = () => {
                 setUserFormFieldErrors({});
                 setEditingUser(null);
               }}
-              className="px-4 py-2.5 rounded-[6px] bg-[#D97757] text-white text-xs font-bold shadow-card hover:opacity-95 transition-all cursor-pointer"
+              className="workspace-primary administration-primary hover:opacity-95 transition-all cursor-pointer"
             >
               + Add User
             </button>
           </div>
 
           {usersError && (
-            <div role="alert" className="p-3 rounded-[6px] bg-[#FFEBEE] text-[#C62828] text-xs font-semibold">
+            <div role="alert" className="p-3 rounded-[6px] bg-[var(--theme-danger-wash)] text-[color:var(--theme-danger)] text-xs font-semibold">
               Could not load users: {usersError}
             </div>
           )}
@@ -813,7 +773,7 @@ export const Administration: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-[#E5E0D8]/60 bg-[#F0EDE8]/50 text-[#8A8070] uppercase font-bold text-[10px] tracking-wider">
+                <tr className="border-b border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)] bg-[color-mix(in_srgb,var(--theme-page)_50%,transparent)] text-[color:var(--theme-secondary)] font-semibold text-xs">
                   <th className="py-3 px-4 rounded-l-[4px]">Full Name</th>
                   <th className="py-3 px-4">Username / Email</th>
                   <th className="py-3 px-4">Department</th>
@@ -822,31 +782,31 @@ export const Administration: React.FC = () => {
                   <th className="py-3 px-4 text-right rounded-r-[4px]">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E0D8]/40">
+              <tbody className="divide-y divide-[color-mix(in_srgb,var(--theme-border)_40%,transparent)]">
                 {usersLoading && (
                   <tr>
-                    <td colSpan={6} className="py-8 px-4 text-center text-[#8A8070]">
+                    <td colSpan={6} className="py-8 px-4 text-center text-[color:var(--theme-secondary)]">
                       Loading users from database...
                     </td>
                   </tr>
                 )}
                 {!usersLoading && users.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-8 px-4 text-center text-[#8A8070]">
+                    <td colSpan={6} className="py-8 px-4 text-center text-[color:var(--theme-secondary)]">
                       No users found. Use “+ Add User” to create the first user.
                     </td>
                   </tr>
                 )}
                 {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-[#F0EDE8]/30 transition-colors">
-                    <td className="py-3.5 px-4 font-bold text-[#242424]">{u.fullName}</td>
-                    <td className="py-3.5 px-4 text-[#8A8070]">
+                  <tr key={u.id} className="hover:bg-[color-mix(in_srgb,var(--theme-page)_30%,transparent)] transition-colors">
+                    <td className="py-3.5 px-4 font-bold text-[color:var(--theme-ink)]">{u.fullName}</td>
+                    <td className="py-3.5 px-4 text-[color:var(--theme-secondary)]">
                       <div>@{u.username}</div>
                       <div className="text-[11px]">{u.email}</div>
                     </td>
-                    <td className="py-3.5 px-4 font-medium text-[#242424]">{u.department?.name || '—'}</td>
+                    <td className="py-3.5 px-4 font-medium text-[color:var(--theme-ink)]">{u.department?.name || '—'}</td>
                     <td className="py-3.5 px-4">
-                      <span className="font-bold text-[#242424] px-2.5 py-0.5 rounded-[4px] bg-[#F0EDE8]">
+                      <span className="font-bold text-[color:var(--theme-ink)] px-2.5 py-0.5 rounded-[4px] bg-[var(--theme-page)]">
                         {u.role}
                       </span>
                     </td>
@@ -854,8 +814,8 @@ export const Administration: React.FC = () => {
                       <span
                         className={`px-2.5 py-0.5 rounded-[4px] text-[10px] font-bold ${
                           u.isActive
-                            ? 'bg-[#22C55E]/10 text-[#22C55E]'
-                            : 'bg-[#F0EDE8] text-[#8A8070]'
+                            ? 'bg-[#22C55E]/10 text-[color:var(--theme-success)]'
+                            : 'bg-[var(--theme-page)] text-[color:var(--theme-secondary)]'
                         }`}
                       >
                         {u.isActive ? 'Active' : 'Deactivated'}
@@ -868,7 +828,7 @@ export const Administration: React.FC = () => {
                           setUserFormFieldErrors({});
                           setEditingUser(u);
                         }}
-                        className="px-2.5 py-1.5 rounded-[6px] text-xs font-semibold bg-[#F0EDE8] text-[#242424] hover:bg-[#E5E0D8] transition-colors cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-[6px] text-xs font-semibold bg-[var(--theme-page)] text-[color:var(--theme-ink)] hover:bg-[var(--theme-border)] transition-colors cursor-pointer"
                       >
                         Edit
                       </button>
@@ -876,8 +836,8 @@ export const Administration: React.FC = () => {
                         onClick={() => handleToggleUserActive(u)}
                         className={`px-3 py-1.5 rounded-[6px] text-xs font-semibold transition-colors cursor-pointer ${
                           u.isActive
-                            ? 'bg-[#242424] text-white hover:bg-black'
-                            : 'bg-[#4CAF7D] text-white hover:bg-[#3D8B64]'
+                            ? 'bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)] hover:bg-[var(--theme-solid-hover)]'
+                            : 'bg-[#4CAF7D] text-white hover:bg-[var(--theme-success)]'
                         }`}
                       >
                         {u.isActive ? 'Deactivate' : 'Activate'}
@@ -889,11 +849,11 @@ export const Administration: React.FC = () => {
             </table>
           </div>
           {totalUsers > users.length && (
-            <p className="text-[11px] text-[#8A8070]">
+            <p className="text-[11px] text-[color:var(--theme-secondary)]">
               Showing the first {users.length} of {totalUsers} users.
             </p>
           )}
-        </div>
+        </Reveal>
       )}
 
       {editingUser !== undefined && (
@@ -911,49 +871,45 @@ export const Administration: React.FC = () => {
 
       {/* Tab 4: Departments */}
       {activeTab === 'departments' && (
-        <div className="bg-[#FAFAF8] rounded-[8px] p-6 shadow-card space-y-4 border-0">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E5E0D8]/60">
+        <Reveal className="administration-panel">
+          <div className="administration-panel-header">
             <div>
-              <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-                Organizational Structure
-              </span>
-              <h2 className="text-lg font-light text-[#242424] font-editorial mt-0.5">
-                Departments & Allocation Budgets
+              <h2 className="administration-section-title">
+                Departments
               </h2>
             </div>
             <button
               onClick={() => openEntityForm({ kind: 'department', target: null })}
-              className="px-4 py-2.5 rounded-[6px] bg-[#D97757] text-white text-xs font-bold shadow-card hover:opacity-95 transition-all cursor-pointer"
+              className="workspace-primary administration-primary hover:opacity-95 transition-all cursor-pointer"
             >
               + Add Department
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--ws-section-gap)]">
             {departments.map((dept) => (
               <div
                 key={dept.id}
-                className="p-5 rounded-[8px] bg-[#F0EDE8]/40 space-y-2.5"
+                className="administration-zone space-y-2.5"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-[#242424]">{dept.name}</span>
-                  <span className="text-[11px] text-[#8A8070] font-mono">{dept.id}</span>
+                  <span className="font-bold text-sm text-[color:var(--theme-ink)]">{dept.name}</span>
                 </div>
-                <p className="text-xs text-[#8A8070]">
+                <p className="text-xs text-[color:var(--theme-secondary)]">
                   Created: {new Date(dept.createdAt).toLocaleDateString(undefined, { timeZone: BUSINESS_ZONE })}
                 </p>
-                <div className="pt-2.5 border-t border-[#E5E0D8]/60 flex items-center justify-between text-xs">
-                  <span className="font-medium text-[#22C55E]">● Active department</span>
+                <div className="pt-2.5 border-t border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)] flex items-center justify-between text-xs">
+                  <span className="font-medium text-[color:var(--theme-success)]">● Active department</span>
                   <div className="flex items-center gap-4">
                     <button
                       onClick={() => openEntityForm({ kind: 'department', target: dept })}
-                      className="text-[#242424] font-semibold hover:underline cursor-pointer"
+                      className="text-[color:var(--theme-ink)] font-semibold hover:underline cursor-pointer"
                     >
                       Edit department →
                     </button>
                     <button
                       onClick={() => handleDeleteDepartment(dept)}
-                      className="text-[#E05252] font-semibold hover:underline cursor-pointer"
+                      className="text-[color:var(--theme-danger)] font-semibold hover:underline cursor-pointer"
                     >
                       Delete
                     </button>
@@ -962,18 +918,15 @@ export const Administration: React.FC = () => {
               </div>
             ))}
           </div>
-        </div>
+        </Reveal>
       )}
 
       {/* Tab 5: System Settings */}
       {activeTab === 'settings' && (
-        <div className="bg-[#FAFAF8] rounded-[8px] p-6 shadow-card space-y-6 max-w-2xl border-0">
+        <Reveal className="administration-panel administration-settings">
           <div>
-            <span className="text-[10px] uppercase tracking-widest font-semibold text-[#8A8070] block">
-              Engine Parameters
-            </span>
-            <h2 className="text-lg font-light text-[#242424] font-editorial mt-0.5">
-              System Settings & Background Automations
+            <h2 className="administration-section-title">
+              System settings
             </h2>
           </div>
 
@@ -981,11 +934,11 @@ export const Administration: React.FC = () => {
           {settingsLoading && <p role="status" className="text-sm">Loading settings…</p>}
           <div className="space-y-4">
             {/* Reminder Lead Time */}
-            <div className="p-4 rounded-[6px] bg-[#F0EDE8]/40 space-y-2">
-              <label htmlFor="reminder-lead-time" className="block text-xs font-bold text-[#242424]">
+            <div className="p-4 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_40%,transparent)] space-y-2">
+              <label htmlFor="reminder-lead-time" className="block text-xs font-bold text-[color:var(--theme-ink)]">
                 Booking Reminder Lead Time (Minutes)
               </label>
-              <p className="text-xs text-[#8A8070]">
+              <p className="text-xs text-[color:var(--theme-secondary)]">
                 System rule BR-JOB-01: Admin configurable lead time (1–1440 minutes). Default is 15 minutes.
               </p>
               <div className="flex items-center gap-3 pt-1">
@@ -997,29 +950,29 @@ export const Administration: React.FC = () => {
                   disabled={settingsLoading || !settingsReady}
                   value={reminderLeadTime}
                   onChange={(e) => setReminderLeadTime(Number(e.target.value))}
-                  className="w-28 h-10 px-3 rounded-[6px] bg-[#FAFAF8] shadow-card text-sm font-bold text-[#242424] border-0 focus:ring-1 focus:ring-[#8A8070] focus:outline-none"
+                  className="w-28 h-10 px-3 rounded-[6px] bg-[var(--theme-card)] shadow-card text-sm font-bold text-[color:var(--theme-ink)] border-0 focus:ring-1 focus:ring-[var(--theme-secondary)] focus:outline-none"
                 />
-                <span className="text-xs text-[#8A8070] font-medium">
+                <span className="text-xs text-[color:var(--theme-secondary)] font-medium">
                   Minutes before start_time (Current: {reminderLeadTime} min)
                 </span>
               </div>
             </div>
 
             {/* Threshold */}
-            <div className="p-4 rounded-[6px] bg-[#F0EDE8]/40 space-y-2">
-              <label className="block text-xs font-bold text-[#242424]">
+            <div className="p-4 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_40%,transparent)] space-y-2">
+              <label className="block text-xs font-bold text-[color:var(--theme-ink)]">
                 Default Space Utilization Alert Threshold (%)
               </label>
-              <p className="text-xs text-[#8A8070]">
+              <p className="text-xs text-[color:var(--theme-secondary)]">
                 Evaluated daily across rolling 7-day windows. Resources exceeding this rate trigger alerts.
               </p>
               <input
                 type="number"
                 disabled
                 value="85"
-                className="w-28 h-10 px-3 rounded-[6px] bg-[#F0EDE8] text-sm font-bold text-[#8A8070] border-0"
+                className="w-28 h-10 px-3 rounded-[6px] bg-[var(--theme-page)] text-sm font-bold text-[color:var(--theme-secondary)] border-0"
               />
-              <span className="text-xs text-[#8A8070] font-medium ml-3">
+              <span className="text-xs text-[color:var(--theme-secondary)] font-medium ml-3">
                 Locked baseline threshold: 85.0%
               </span>
             </div>
@@ -1027,13 +980,14 @@ export const Administration: React.FC = () => {
             <button
               onClick={() => void saveSettings()}
               disabled={settingsLoading || !settingsReady}
-              className="px-5 py-2.5 rounded-[6px] bg-[#242424] hover:bg-black text-white text-xs font-bold shadow-card transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-[6px] bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)] hover:bg-[var(--theme-solid-hover)] text-xs font-bold shadow-card transition-colors cursor-pointer"
             >
               Save Settings
             </button>
           </div>
-        </div>
+        </Reveal>
       )}
+      </div>
     </div>
   );
 };

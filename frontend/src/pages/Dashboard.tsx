@@ -1,17 +1,23 @@
+import { WorkspaceSelect } from '@/components/layout/WorkspaceFields';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import { useWorkspaceReducedMotion } from '@/lib/workspaceMotionPreference';
 import { Link, useOutletContext } from 'react-router-dom';
 import type { Booking, BookingTrendPoint, Resource, ResourceType } from '@/types/api';
 import { listResources } from '@/services/resourceApi';
 import { listBookings } from '@/services/bookingApi';
 import { analyticsApi } from '@/services/analyticsApi';
 import { BookingModal } from '@/components/booking/BookingModal';
+import { Reveal } from '@/components/layout/WorkspaceMotion';
 import { businessDate, businessTime, dateAfter, localBookingInstant } from '@/lib/bookingTime';
 import { useAuth } from '@/context/AuthContext';
 import { collectPages } from '@/lib/collectPages';
+import { workspaceMotion } from '@/lib/workspaceMotion';
 
 export const Dashboard: React.FC = () => {
   const { bookingRevision = 0 } = useOutletContext<{ bookingRevision?: number }>();
   const { user } = useAuth();
+  const reduced = useWorkspaceReducedMotion();
   const canViewReports = user?.role === 'ADMIN' || (user?.role === 'MANAGER' && !!user.department);
   const [localRevision, setLocalRevision] = useState(0);
 
@@ -37,6 +43,7 @@ export const Dashboard: React.FC = () => {
   // State: Analytics
   const [utilizationPercent, setUtilizationPercent] = useState<number>(0);
   const [trendPoints, setTrendPoints] = useState<BookingTrendPoint[]>([]);
+  const [trendsLoaded, setTrendsLoaded] = useState(false);
 
   // State: Local Booking Modal for preselected space
   const [reservation, setReservation] = useState<{
@@ -132,6 +139,9 @@ export const Dashboard: React.FC = () => {
       })
       .catch(() => {
         if (active) setTrendPoints([]);
+      })
+      .finally(() => {
+        if (active) setTrendsLoaded(true);
       });
 
     return () => {
@@ -246,8 +256,8 @@ export const Dashboard: React.FC = () => {
     switch (status) {
       case 'AVAILABLE':
         return {
-          bg: 'bg-[#E8F5EE]',
-          text: 'text-[#2E7D32]',
+          bg: 'bg-[var(--theme-success-wash)]',
+          text: 'text-[color:var(--theme-success)]',
           dot: 'bg-[#4CAF7D]',
           label: 'Available',
         };
@@ -256,8 +266,8 @@ export const Dashboard: React.FC = () => {
       case 'OCCUPIED':
       default:
         return {
-          bg: 'bg-[#FFEBEE]',
-          text: 'text-[#C62828]',
+          bg: 'bg-[var(--theme-danger-wash)]',
+          text: 'text-[color:var(--theme-danger)]',
           dot: 'bg-[#E05252]',
           label: status === 'SUSPENDED' ? 'Suspended' : 'Booked',
         };
@@ -349,31 +359,31 @@ export const Dashboard: React.FC = () => {
   }, [trendPoints]);
 
   return (
-    <div className="w-full min-h-screen bg-[#F0EDE8] px-8 py-6 space-y-6">
+    <div className="w-full min-h-screen bg-[var(--theme-page)] px-8 py-6 space-y-6">
       {/* Top Editorial Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#E5E0D8]/60">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)]">
         <div>
-          <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em] block mb-1">
+          <span className="text-[10px] uppercase font-[500] text-[color:var(--theme-secondary)] tracking-[0.08em] block mb-1">
             Spatial Management & Architectural Grid
           </span>
-          <h1 className="text-[48px] font-[300] text-[#242424] tracking-[0.06em] leading-none font-editorial">
+          <h1 className="text-[48px] font-[300] text-[color:var(--theme-ink)] tracking-[0.06em] leading-none font-editorial">
             Office space
           </h1>
         </div>
 
         {/* Date & Location Badges */}
-        <div className="flex items-center gap-3 text-[13px] font-[400] text-[#6B6560]">
-          <span className="bg-[#FAFAF8] px-3.5 py-1.5 rounded-[4px] shadow-sm text-[#242424] font-medium border-0">
+        <div className="flex items-center gap-3 text-[13px] font-[400] text-[color:var(--theme-muted)]">
+          <span className="bg-[var(--theme-card)] px-3.5 py-1.5 rounded-[4px] shadow-sm text-[color:var(--theme-ink)] font-medium border-0">
             {headerDateStr}
           </span>
-          <span className="bg-[#FAFAF8] px-3.5 py-1.5 rounded-[4px] shadow-sm text-[#242424] font-medium border-0">
+          <span className="bg-[var(--theme-card)] px-3.5 py-1.5 rounded-[4px] shadow-sm text-[color:var(--theme-ink)] font-medium border-0">
             {headerLocationStr}
           </span>
         </div>
       </div>
 
       {resourceError && (
-        <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-md">
+        <div className="p-3 bg-[var(--theme-danger-wash)] border border-[var(--theme-border)] text-[color:var(--theme-danger)] text-xs rounded-md">
           {resourceError}
         </div>
       )}
@@ -385,25 +395,25 @@ export const Dashboard: React.FC = () => {
         {/* ========================================================= */}
         <div className="w-full xl:w-[320px] 2xl:w-[340px] shrink-0 flex flex-col gap-6">
           {/* 1. Quick Reservation Form Card */}
-          <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-4 border-0">
+          <div className="bg-[var(--theme-card)] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-4 border-0">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em]">
+              <span className="text-[10px] uppercase font-[500] text-[color:var(--theme-secondary)] tracking-[0.08em]">
                 Quick Reservation
               </span>
-              <span className="w-2 h-2 rounded-[2px] bg-[#A8A29E]" />
+              <span className="w-2 h-2 rounded-[2px] bg-[var(--theme-secondary)]" />
             </div>
 
             <div className="space-y-3.5">
               {/* Space Selector */}
               <div>
-                <label className="block text-[11px] font-[400] text-[#6B6560] mb-1">
+                <label className="block text-[11px] font-[400] text-[color:var(--theme-muted)] mb-1">
                   Selected Space
                 </label>
-                <select
+                <WorkspaceSelect aria-label="Selected space"
                   value={selectedSpaceId}
                   onChange={(e) => setSelectedSpaceId(e.target.value)}
                   disabled={loadingResources || resources.length === 0}
-                  className="w-full h-10 px-3 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-semibold text-[#242424] border-0 focus:ring-1 focus:ring-[#8A8070] focus:outline-none disabled:opacity-50"
+                  className="w-full h-10 px-3 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] text-xs font-semibold text-[color:var(--theme-ink)] border-0 focus:ring-1 focus:ring-[var(--theme-secondary)] focus:outline-none disabled:opacity-50"
                 >
                   {resources.length === 0 ? (
                     <option value="">{loadingResources ? 'Loading spaces...' : 'No spaces available'}</option>
@@ -414,36 +424,36 @@ export const Dashboard: React.FC = () => {
                       </option>
                     ))
                   )}
-                </select>
+                </WorkspaceSelect>
               </div>
 
               {/* Day & Time Row */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-[400] text-[#6B6560] mb-1">
+                  <label className="block text-[11px] font-[400] text-[color:var(--theme-muted)] mb-1">
                     Day
                   </label>
-                  <select
+                  <WorkspaceSelect aria-label="Start date"
                     value={quickDate < today ? today : quickDate}
                     onChange={(e) => setQuickDate(e.target.value)}
-                    className="w-full h-10 px-2.5 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-medium text-[#242424] border-0 focus:ring-1 focus:ring-[#8A8070] focus:outline-none"
+                    className="w-full h-10 px-2.5 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] text-xs font-medium text-[color:var(--theme-ink)] border-0 focus:ring-1 focus:ring-[var(--theme-secondary)] focus:outline-none"
                   >
                     {quickDays.map((d) => (
                       <option key={d.value} value={d.value}>
                         {d.label}
                       </option>
                     ))}
-                  </select>
+                  </WorkspaceSelect>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-[400] text-[#6B6560] mb-1">
+                  <label className="block text-[11px] font-[400] text-[color:var(--theme-muted)] mb-1">
                     Time Window
                   </label>
-                  <select
+                  <WorkspaceSelect aria-label="Start time"
                     value={quickTime}
                     onChange={(e) => setQuickTime(e.target.value)}
-                    className="w-full h-10 px-2.5 rounded-[6px] bg-[#F0EDE8]/60 text-xs font-medium text-[#242424] border-0 focus:ring-1 focus:ring-[#8A8070] focus:outline-none"
+                    className="w-full h-10 px-2.5 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] text-xs font-medium text-[color:var(--theme-ink)] border-0 focus:ring-1 focus:ring-[var(--theme-secondary)] focus:outline-none"
                   >
                     <option value="08:00">08:00 AM</option>
                     <option value="09:00">09:00 AM</option>
@@ -454,13 +464,13 @@ export const Dashboard: React.FC = () => {
                     <option value="15:00">03:00 PM</option>
                     <option value="16:00">04:00 PM</option>
                     <option value="17:00">05:00 PM</option>
-                  </select>
+                  </WorkspaceSelect>
                 </div>
               </div>
 
               {/* Duration Buttons */}
               <div>
-                <label className="block text-[11px] font-[400] text-[#6B6560] mb-1.5">
+                <label className="block text-[11px] font-[400] text-[color:var(--theme-muted)] mb-1.5">
                   Duration
                 </label>
                 <div className="grid grid-cols-4 gap-2">
@@ -471,8 +481,8 @@ export const Dashboard: React.FC = () => {
                       onClick={() => setSelectedDuration(d)}
                       className={`py-1.5 rounded-[6px] text-xs font-semibold transition-all cursor-pointer ${
                         selectedDuration === d
-                          ? 'bg-[#242424] text-white shadow-xs'
-                          : 'bg-[#F0EDE8]/60 text-[#6B6560] hover:text-[#242424]'
+                          ? 'bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)] shadow-xs'
+                          : 'bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] text-[color:var(--theme-muted)] hover:text-[color:var(--theme-ink)]'
                       }`}
                     >
                       {d}
@@ -487,7 +497,7 @@ export const Dashboard: React.FC = () => {
                   type="button"
                   onClick={() => handleOpenBooking(selectedSpaceId, true)}
                   disabled={!selectedSpaceId || selectedSpace?.status !== 'AVAILABLE'}
-                  className="w-auto px-8 py-2.5 rounded-full bg-[#D97757] text-white text-xs font-[500] hover:bg-[#C56546] shadow-sm hover:shadow transition-all cursor-pointer disabled:opacity-50"
+                  className="w-auto px-8 py-2.5 rounded-full bg-[#D97757] text-[#242424] text-xs font-[500] hover:bg-[#C56546] shadow-sm hover:shadow transition-all cursor-pointer disabled:opacity-50"
                 >
                   Confirm Allocation
                 </button>
@@ -496,34 +506,34 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* 2. Stacked Metric Card: Available Spaces */}
-          <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3 border-0">
+          <div className="bg-[var(--theme-card)] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3 border-0">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em]">
+              <span className="text-[10px] uppercase font-[500] text-[color:var(--theme-secondary)] tracking-[0.08em]">
                 Available Spaces
               </span>
-              <span className="text-[13px] font-[400] text-[#6B6560]">
+              <span className="text-[13px] font-[400] text-[color:var(--theme-muted)]">
                 {readyPercent}% ready
               </span>
             </div>
 
             <div className="flex items-baseline gap-2">
-              <span className="text-[56px] font-bold text-[#242424] leading-none tracking-tight">
+              <span className="text-[56px] font-bold text-[color:var(--theme-ink)] leading-none tracking-tight">
                 {availableCount}
               </span>
-              <span className="text-[13px] font-[400] text-[#6B6560]">
+              <span className="text-[13px] font-[400] text-[color:var(--theme-muted)]">
                 / {totalCount} workspaces
               </span>
             </div>
 
             {/* Warm Gray Progress Bar: #D4CFC9 */}
             <div className="pt-2">
-              <div className="w-full h-2 bg-[#F0EDE8] rounded-[4px] overflow-hidden flex">
+              <div className="w-full h-2 bg-[var(--theme-page)] rounded-[4px] overflow-hidden flex">
                 <div
-                  className="h-full bg-[#D4CFC9] rounded-[4px] transition-all duration-500"
+                  className="h-full bg-[var(--theme-track)] rounded-[4px]"
                   style={{ width: `${readyPercent}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[13px] font-[400] text-[#6B6560] mt-2">
+              <div className="flex items-center justify-between text-[13px] font-[400] text-[color:var(--theme-muted)] mt-2">
                 <span>Free: {availableCount} units</span>
                 <span>Unavailable: {Math.max(0, totalCount - availableCount)} units</span>
               </div>
@@ -533,16 +543,16 @@ export const Dashboard: React.FC = () => {
           {/* 3. Stacked Metric Card: Utilization Rate */}
           {canViewReports && <Link
             to="/analytics"
-            className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm flex items-center justify-between border-0 hover:bg-[#F5F2EB] transition-colors group cursor-pointer"
+            className="bg-[var(--theme-card)] rounded-[8px] p-4 sm:p-5 shadow-sm flex items-center justify-between border-0 hover:bg-[var(--theme-subtle)] transition-colors group cursor-pointer"
           >
             <div className="space-y-2">
-              <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em] block group-hover:text-[#D97757] transition-colors">
+              <span className="text-[10px] uppercase font-[500] text-[color:var(--theme-secondary)] tracking-[0.08em] block group-hover:text-[#D97757] transition-colors">
                 Utilization Rate →
               </span>
-              <div className="text-[52px] font-bold text-[#242424] leading-none tracking-tight">
+              <div className="text-[52px] font-bold text-[color:var(--theme-ink)] leading-none tracking-tight">
                 {utilizationPercent}%
               </div>
-              <p className="text-[13px] font-[400] text-[#6B6560] flex items-center gap-1">
+              <p className="text-[13px] font-[400] text-[color:var(--theme-muted)] flex items-center gap-1">
                 <span>Past 7 days avg</span>
               </p>
             </div>
@@ -565,7 +575,7 @@ export const Dashboard: React.FC = () => {
                   strokeWidth="3.8"
                 />
               </svg>
-              <span className="absolute text-[11px] font-bold text-[#242424]">
+              <span className="absolute text-[11px] font-bold text-[color:var(--theme-ink)]">
                 {selectedSpace?.zone?.floor ? selectedSpace.zone.floor.replace('Level ', 'L') : 'L1'}
               </span>
             </div>
@@ -576,27 +586,27 @@ export const Dashboard: React.FC = () => {
         {/* CENTER PANEL: REFINED RESOURCE CARD DIRECTORY             */}
         {/* ========================================================= */}
         <div className="w-full xl:flex-1 min-w-0 shrink-0 flex flex-col">
-          <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm h-full flex flex-col justify-between border-0 min-h-[660px] space-y-4">
+          <div className="bg-[var(--theme-card)] rounded-[8px] p-4 sm:p-5 shadow-sm h-full flex flex-col justify-between border-0 min-h-[660px] space-y-4">
             {/* Header: Title and Type Filter Segmented Control */}
             <div>
-              <div className="flex items-center justify-between pb-3 border-b border-[#E5E0D8]/60">
+              <div className="flex items-center justify-between pb-3 border-b border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)]">
                 <div>
-                  <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em] block">
+                  <span className="text-[10px] uppercase font-[500] text-[color:var(--theme-secondary)] tracking-[0.08em] block">
                     Workplace Directory
                   </span>
-                  <h2 className="text-xl font-light text-[#242424] tracking-wide mt-0.5 font-editorial">
+                  <h2 className="text-xl font-light text-[color:var(--theme-ink)] tracking-wide mt-0.5 font-editorial">
                     Available Workspaces
                   </h2>
                 </div>
 
-                <span className="text-[12px] font-[500] text-[#6B6560] bg-[#F0EDE8] px-2.5 py-1 rounded-[6px]">
+                <span className="text-[12px] font-[500] text-[color:var(--theme-muted)] bg-[var(--theme-page)] px-2.5 py-1 rounded-[6px]">
                   {filteredResources.length} {filteredResources.length === 1 ? 'space' : 'spaces'}
                 </span>
               </div>
 
               {/* Segmented Filter Control */}
               <div className="pt-3">
-                <div className="inline-flex p-1 bg-[#F0EDE8] rounded-[8px] gap-1">
+                <div className="inline-flex p-1 bg-[var(--theme-page)] rounded-[8px] gap-1">
                   {[
                     { key: 'ALL', label: 'All Spaces' },
                     { key: 'ROOM', label: 'Meeting Rooms' },
@@ -608,8 +618,8 @@ export const Dashboard: React.FC = () => {
                       onClick={() => setFilterType(tab.key)}
                       className={`px-3 py-1.5 rounded-[6px] text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                         filterType === tab.key
-                          ? 'bg-white text-[#242424] shadow-xs'
-                          : 'text-[#6B6560] hover:text-[#242424] hover:bg-white/50'
+                          ? 'bg-[var(--theme-input)] text-[color:var(--theme-ink)] shadow-xs'
+                          : 'text-[color:var(--theme-muted)] hover:text-[color:var(--theme-ink)] hover:bg-white/50'
                       }`}
                     >
                       {tab.label}
@@ -630,10 +640,10 @@ export const Dashboard: React.FC = () => {
                   <div
                     key={resource.id}
                     onClick={() => setSelectedSpaceId(resource.id)}
-                    className={`p-4 min-w-0 min-h-[145px] rounded-[8px] bg-white transition-all duration-150 flex flex-col justify-between border cursor-pointer ${
+                    className={`p-4 min-w-0 min-h-[145px] rounded-[8px] bg-[var(--theme-input)] transition-all duration-150 flex flex-col justify-between border cursor-pointer ${
                       isSelected
-                        ? 'border-[#242424] ring-1 ring-[#242424] shadow-sm'
-                        : 'border-[#E5E0D8]/80 hover:border-[#C5C0B8] hover:shadow-xs'
+                        ? 'border-[var(--theme-ink)] ring-1 ring-[var(--theme-ink)] shadow-sm'
+                        : 'border-[color-mix(in_srgb,var(--theme-border)_80%,transparent)] hover:border-[var(--theme-track)] hover:shadow-xs'
                     }`}
                   >
                     <div className="space-y-2">
@@ -641,7 +651,7 @@ export const Dashboard: React.FC = () => {
                       <div className="flex items-start justify-between gap-2 min-w-0">
                         <h3
                           title={resource.name}
-                          className="text-[14px] font-[600] text-[#242424] leading-snug line-clamp-2 break-words flex-1 min-w-0"
+                          className="text-[14px] font-[600] text-[color:var(--theme-ink)] leading-snug line-clamp-2 break-words flex-1 min-w-0"
                         >
                           {resource.name}
                         </h3>
@@ -655,15 +665,15 @@ export const Dashboard: React.FC = () => {
                       </div>
 
                       {/* Card Action Row */}
-                      <div className="pt-3 mt-2 border-t border-[#E5E0D8]/40 flex items-center justify-between">
-                        <span className="text-[11px] text-[#A8A29E] font-normal truncate max-w-[130px]">
+                      <div className="pt-3 mt-2 border-t border-[color-mix(in_srgb,var(--theme-border)_40%,transparent)] flex items-center justify-between">
+                        <span className="text-[11px] text-[color:var(--theme-secondary)] font-normal truncate max-w-[130px]">
                           {getZoneInfo(resource)}
                         </span>
                         {!isAvailable ? (
                           <button
                             disabled
                             onClick={(e) => e.stopPropagation()}
-                            className="px-3.5 py-1.5 rounded-[6px] bg-[#F5F2ED] text-[#A8A29E] border border-[#E5E0D8]/60 text-xs font-normal cursor-not-allowed"
+                            className="px-3.5 py-1.5 rounded-[6px] bg-[var(--theme-subtle)] text-[color:var(--theme-secondary)] border border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)] text-xs font-normal cursor-not-allowed"
                           >
                             {badge.label}
                           </button>
@@ -673,7 +683,7 @@ export const Dashboard: React.FC = () => {
                               e.stopPropagation();
                               handleOpenBooking(resource.id);
                             }}
-                            className="px-3.5 py-1.5 rounded-[6px] bg-[#D97757] text-white hover:bg-[#C56546] text-xs font-medium transition-all shadow-xs cursor-pointer"
+                            className="px-3.5 py-1.5 rounded-[6px] bg-[#D97757] text-[#242424] hover:bg-[#C56546] text-xs font-medium transition-all shadow-xs cursor-pointer"
                           >
                             Book now
                           </button>
@@ -683,7 +693,7 @@ export const Dashboard: React.FC = () => {
                               e.stopPropagation();
                               handleOpenBooking(resource.id);
                             }}
-                            className="px-3.5 py-1.5 rounded-[6px] bg-white hover:bg-[#242424] text-[#242424] hover:text-white border border-[#E5E0D8] hover:border-[#242424] text-xs font-medium transition-all shadow-xs cursor-pointer"
+                            className="px-3.5 py-1.5 rounded-[6px] bg-[var(--theme-input)] hover:bg-[#242424] text-[color:var(--theme-ink)] hover:text-white border border-[var(--theme-border)] hover:border-[var(--theme-ink)] text-xs font-medium transition-all shadow-xs cursor-pointer"
                           >
                             Book now
                           </button>
@@ -696,12 +706,12 @@ export const Dashboard: React.FC = () => {
             </div>
 
             {/* Bottom Summary Bar */}
-            <div className="pt-3 border-t border-[#E5E0D8]/60 flex items-center justify-between text-[12px] font-[400] text-[#6B6560]">
+            <div className="pt-3 border-t border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)] flex items-center justify-between text-[12px] font-[400] text-[color:var(--theme-muted)]">
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#242424]"></span>
                 <span>
                   Selected:{' '}
-                  <strong className="text-[#242424] font-medium">
+                  <strong className="text-[color:var(--theme-ink)] font-medium">
                     {selectedSpace ? selectedSpace.name : 'None'}
                   </strong>
                 </span>
@@ -719,24 +729,24 @@ export const Dashboard: React.FC = () => {
         {/* ========================================================= */}
         <div className="w-full xl:w-[320px] 2xl:w-[340px] shrink-0 flex flex-col gap-6">
           {/* 1. Live Occupancy Card */}
-          <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-2 border-0">
-            <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em] block">
+          <div className="bg-[var(--theme-card)] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-2 border-0">
+            <span className="text-[10px] uppercase font-[500] text-[color:var(--theme-secondary)] tracking-[0.08em] block">
               Reserved capacity · {user?.role === 'ADMIN' ? 'All' : user?.role === 'MANAGER' && user.department ? 'Department' : 'Mine'}
             </span>
             <div className="flex items-baseline gap-2">
-              <span className="text-[56px] font-bold text-[#242424] leading-none tracking-tight">
+              <span className="text-[56px] font-bold text-[color:var(--theme-ink)] leading-none tracking-tight">
                 {activeOccupants}
               </span>
-              <span className="text-[13px] font-[400] text-[#6B6560]">reserved seats</span>
+              <span className="text-[13px] font-[400] text-[color:var(--theme-muted)]">reserved seats</span>
             </div>
-            <p className="text-[13px] font-[400] text-[#6B6560]">
-              Active reservations: <span className="font-bold text-[#242424]">{activeReservationsCount}</span> ({occupancyPercent}% capacity)
+            <p className="text-[13px] font-[400] text-[color:var(--theme-muted)]">
+              Active reservations: <span className="font-bold text-[color:var(--theme-ink)]">{activeReservationsCount}</span> ({occupancyPercent}% capacity)
             </p>
             {/* Capacity Gauge */}
             <div className="pt-2">
-              <div className="w-full h-1.5 bg-[#F0EDE8] rounded-[4px] overflow-hidden">
+              <div className="w-full h-1.5 bg-[var(--theme-page)] rounded-[4px] overflow-hidden">
                 <div
-                  className="h-full bg-[#D4CFC9] rounded-[4px] transition-all duration-500"
+                  className="h-full bg-[var(--theme-track)] rounded-[4px]"
                   style={{ width: `${occupancyPercent}%` }}
                 />
               </div>
@@ -744,21 +754,21 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* 2. Space Telemetry Panel */}
-          <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3.5 border-0">
-            <div className="flex items-center justify-between pb-2 border-b border-[#E5E0D8]/60">
-              <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em]">
+          <div className="bg-[var(--theme-card)] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3.5 border-0">
+            <div className="flex items-center justify-between pb-2 border-b border-[color-mix(in_srgb,var(--theme-border)_60%,transparent)]">
+              <span className="text-[10px] uppercase font-[500] text-[color:var(--theme-secondary)] tracking-[0.08em]">
                 Space Telemetry
               </span>
-              <span className="text-xs font-semibold text-[#242424] px-2.5 py-0.5 rounded-[4px] bg-[#F0EDE8]">
+              <span className="text-xs font-semibold text-[color:var(--theme-ink)] px-2.5 py-0.5 rounded-[4px] bg-[var(--theme-page)]">
                 {selectedSpace ? selectedSpace.type : 'NONE'}
               </span>
             </div>
 
             <div>
-              <h3 className="text-[15px] font-[600] text-[#242424]">
+              <h3 className="text-[15px] font-[600] text-[color:var(--theme-ink)]">
                 {selectedSpace ? selectedSpace.name : 'Select a workspace'}
               </h3>
-              <p className="text-[13px] font-[400] text-[#6B6560] mt-0.5">
+              <p className="text-[13px] font-[400] text-[color:var(--theme-muted)] mt-0.5">
                 Capacity: {selectedSpace ? selectedSpace.capacity : 0}{' '}
                 {selectedSpace?.capacity === 1 ? 'seat' : 'seats'} ·{' '}
                 {selectedSpace?.zone?.building || 'Main'}
@@ -768,30 +778,30 @@ export const Dashboard: React.FC = () => {
             {/* Operational Telemetry Fields */}
             <div className="space-y-2 pt-1">
               {/* Next Booking */}
-              <div className="p-3 rounded-[6px] bg-[#F0EDE8]/60">
-                <span className="text-[11px] font-[400] text-[#6B6560] block">
+              <div className="p-3 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)]">
+                <span className="text-[11px] font-[400] text-[color:var(--theme-muted)] block">
                   Next booking
                 </span>
-                <span className="text-[13px] font-[500] text-[#242424] mt-0.5 block truncate">
+                <span className="text-[13px] font-[500] text-[color:var(--theme-ink)] mt-0.5 block truncate">
                   {currentTelemetry.nextBooking}
                 </span>
               </div>
 
               {/* Row: Today's bookings count & Last booked */}
               <div className="grid grid-cols-2 gap-2">
-                <div className="p-3 rounded-[6px] bg-[#F0EDE8]/60">
-                  <span className="text-[11px] font-[400] text-[#6B6560] block">
+                <div className="p-3 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)]">
+                  <span className="text-[11px] font-[400] text-[color:var(--theme-muted)] block">
                     Today's bookings
                   </span>
-                  <span className="text-[13px] font-[600] text-[#242424] mt-0.5 block">
+                  <span className="text-[13px] font-[600] text-[color:var(--theme-ink)] mt-0.5 block">
                     {currentTelemetry.todayCount} reservations
                   </span>
                 </div>
-                <div className="p-3 rounded-[6px] bg-[#F0EDE8]/60">
-                  <span className="text-[11px] font-[400] text-[#6B6560] block">
+                <div className="p-3 rounded-[6px] bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)]">
+                  <span className="text-[11px] font-[400] text-[color:var(--theme-muted)] block">
                     Last booked
                   </span>
-                  <span className="text-[13px] font-[500] text-[#242424] mt-0.5 block truncate">
+                  <span className="text-[13px] font-[500] text-[color:var(--theme-ink)] mt-0.5 block truncate">
                     {currentTelemetry.lastBooked}
                   </span>
                 </div>
@@ -809,19 +819,20 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* 3. Frequency Chart */}
-          {canViewReports && <div className="bg-[#FAFAF8] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3 border-0">
+          {canViewReports && <Reveal index={2} className="bg-[var(--theme-card)] rounded-[8px] p-4 sm:p-5 shadow-sm space-y-3 border-0">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase font-[500] text-[#A8A29E] tracking-[0.08em]">
+              <span className="text-[10px] uppercase font-[500] text-[color:var(--theme-secondary)] tracking-[0.08em]">
                 Weekly Frequency
               </span>
-              <span className="text-[13px] font-[400] text-[#6B6560]">
-                Avg {avgFrequency} / day
+              <span className="text-[13px] font-[400] text-[color:var(--theme-muted)]">
+                {trendsLoaded ? <>Avg {avgFrequency} / day</> : 'Loading trends'}
               </span>
             </div>
 
             {/* Smooth SVG Line Chart */}
-            <div className="h-32 w-full pt-2">
-              <svg viewBox="0 0 220 85" className="w-full h-full overflow-visible">
+            <div className="h-32 w-full pt-2" aria-busy={!trendsLoaded}>
+              {!trendsLoaded ? <div aria-hidden="true" className="h-full rounded-lg bg-[var(--theme-page)]" /> :
+              <svg key={chartPath} viewBox="0 0 220 85" className="w-full h-full overflow-visible">
                 <defs>
                   <linearGradient id="warmBrownGrad" x1="0%" y1="0%" x2="0%" y2="100%">
                     <stop offset="0%" stopColor="#A89880" stopOpacity="0.25" />
@@ -829,25 +840,29 @@ export const Dashboard: React.FC = () => {
                   </linearGradient>
                 </defs>
                 {/* Area under curve */}
-                <path d={chartAreaPath} fill="url(#warmBrownGrad)" />
+                <motion.path d={chartAreaPath} fill="url(#warmBrownGrad)"
+                  initial={reduced || !trendPoints.length ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+                  transition={{ duration: workspaceMotion.micro, delay: workspaceMotion.card + workspaceMotion.chart, ease: workspaceMotion.enterEase }} />
                 {/* Smooth Curve */}
-                <path
+                <motion.path
                   d={chartPath}
+                  initial={reduced || !trendPoints.length ? false : { pathLength: 0 }} animate={{ pathLength: 1 }}
+                  transition={{ duration: workspaceMotion.chart, delay: workspaceMotion.card, ease: workspaceMotion.enterEase }}
                   fill="none"
                   stroke="#A89880"
                   strokeWidth="2.8"
                   strokeLinecap="round"
                 />
-              </svg>
+              </svg>}
             </div>
 
-            <div className="flex items-center justify-between text-[10px] uppercase font-bold text-[#8A8070] pt-2 border-t border-[#E5E0D8]/40 tracking-wider">
+            <div className="flex items-center justify-between text-[10px] uppercase font-bold text-[color:var(--theme-secondary)] pt-2 border-t border-[color-mix(in_srgb,var(--theme-border)_40%,transparent)] tracking-wider">
               {trendPoints.slice(-7).map(point => (
                 <span key={point.date}>{new Date(point.date + 'T00:00:00+07:00')
                   .toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Ho_Chi_Minh' })}</span>
               ))}
             </div>
-          </div>}
+          </Reveal>}
         </div>
       </div>
 

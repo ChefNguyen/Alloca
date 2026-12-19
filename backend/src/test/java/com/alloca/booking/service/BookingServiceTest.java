@@ -141,6 +141,10 @@ class BookingServiceTest {
         assertThat(response.operatingWindows()).hasSize(1);
         assertThat(response.operatingWindows().get(0).startTime()).isEqualTo(instantAt(FIXED_DATE, LocalTime.of(8, 0)));
         assertThat(response.operatingWindows().get(0).endTime()).isEqualTo(instantAt(FIXED_DATE, LocalTime.of(12, 0)));
+        assertThat(response.reservedSlots()).singleElement().satisfies(slot -> {
+            assertThat(slot.startTime()).isEqualTo(confirmedBookings.get(0).startTime());
+            assertThat(slot.endTime()).isEqualTo(confirmedBookings.get(0).endTime());
+        });
 
         // 8 slots total (4 hours = 8 * 30 min), 3 slots booked (09:00-09:30, 09:30-10:00, 10:00-10:30)
         // 5 available slots remaining
@@ -208,6 +212,7 @@ class BookingServiceTest {
         assertThat(response.resourceStatus()).isEqualTo(ResourceStatus.SUSPENDED);
         assertThat(response.operatingWindows()).hasSize(1);
         assertThat(response.availableSlots()).isEmpty();
+        assertThat(response.reservedSlots()).isEmpty();
         verifyNoInteractions(bookingRepository);
     }
 

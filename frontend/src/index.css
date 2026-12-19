@@ -3,12 +3,16 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --app-font-family: 'Plus Jakarta Sans', system-ui, 'Segoe UI', sans-serif;
+  }
+
   html, body {
     margin: 0;
     padding: 0;
-    font-family: 'Outfit', sans-serif;
-    background-color: #F0EDE8;
-    color: #242424;
+    font-family: var(--app-font-family);
+    background-color: var(--theme-page);
+    color: var(--theme-ink);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -18,10 +22,10 @@
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #F0EDE8;
+    background: var(--theme-page);
   }
   ::-webkit-scrollbar-thumb {
-    background: #D8D2C8;
+    background: var(--theme-border);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {

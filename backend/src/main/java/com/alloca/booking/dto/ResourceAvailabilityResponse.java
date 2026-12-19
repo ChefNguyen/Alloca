@@ -11,7 +11,8 @@ public record ResourceAvailabilityResponse(
         String timezone,
         ResourceStatus resourceStatus,
         List<TimeSlotResponse> operatingWindows,
-        List<TimeSlotResponse> availableSlots
+        List<TimeSlotResponse> availableSlots,
+        List<TimeSlotResponse> reservedSlots
 ) {
 }
 

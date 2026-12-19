@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { Bell, X } from 'lucide-react';
+import { Bell, CalendarCheck, CalendarClock, CalendarX, Gauge } from 'lucide-react';
+import { motion } from 'motion/react';
+import { useWorkspaceReducedMotion } from '@/lib/workspaceMotionPreference';
 import { useAuth } from '@/context/AuthContext';
 import { getSessionVersion } from '@/lib/authStorage';
 import { businessTime, formatBookingDate } from '@/lib/bookingTime';
+import { popoverMotion } from '@/lib/workspaceMotion';
 import { notificationApi } from '@/services/notificationApi';
 import type { NotificationRecord } from '@/services/notificationApi';
 
@@ -16,9 +19,28 @@ const displayMessage = (item: NotificationRecord): string => {
   });
 };
 
+const notificationIcons = {
+  BOOKING_CONFIRMED: CalendarCheck,
+  BOOKING_REMINDER: CalendarClock,
+  BOOKING_CANCELLED: CalendarX,
+  UTILIZATION_ALERT: Gauge,
+} satisfies Record<NotificationRecord['type'], typeof Bell>;
+
+const timeAgo = (instant: string) => {
+  const age = Math.floor((Date.now() - Date.parse(instant)) / 60000);
+  if (!Number.isFinite(age)) return '';
+  if (age < 0) return formatBookingDate(instant);
+  if (age < 1) return 'Just now';
+  if (age < 60) return `${age}m ago`;
+  if (age < 1440) return `${Math.floor(age / 60)}h ago`;
+  return `${Math.floor(age / 1440)}d ago`;
+};
+
 export const NotificationBell: React.FC = () => {
+  const reduced = useWorkspaceReducedMotion();
   const { user } = useAuth();
   const userId = user?.id;
+
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState<number | null>(null);
   const [countError, setCountError] = useState(false);
@@ -93,12 +115,63 @@ export const NotificationBell: React.FC = () => {
   };
 
   return <Popover.Root open={open} onOpenChange={setOpen}>
-    <Popover.Trigger asChild><button type="button" aria-label={countError ? 'Notifications, unread count unavailable' : count ? `Notifications, ${count} unread` : 'Notifications'} className="relative flex h-11 w-11 items-center justify-center rounded-full border border-[#D7D1C8] bg-[#FAFAF8] text-[#242424] hover:bg-white"><Bell aria-hidden="true" size={20} />{count !== null && count > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 min-w-4 h-4 rounded-full bg-[#B95739] px-1 text-[10px] font-bold leading-4 text-white">{count}</span>}</button></Popover.Trigger>
-    <Popover.Portal><Popover.Content align="end" sideOffset={10} collisionPadding={12} aria-label="Notifications" className="z-[70] w-[390px] max-w-[calc(100vw-24px)] overflow-hidden rounded-[10px] border border-[#DED8CE] bg-[#FAFAF8] shadow-xl">
-      <div className="flex justify-between px-5 pt-5"><div><p className="text-[10px] font-semibold tracking-[0.14em] text-[#756B60]">YOUR ACTIVITY</p><h2 className="mt-1 font-editorial text-2xl">Notifications</h2></div><Popover.Close aria-label="Close notifications" className="flex h-11 w-11 items-center justify-center"><X size={18} /></Popover.Close></div>
-      <div className="flex items-center justify-between border-b border-[#E7E1D8] px-5"><label className="text-xs"><input type="checkbox" checked={unreadOnly} onChange={e => { setUnreadOnly(e.target.checked); setPage(0); }} /> Unread only</label><button type="button" disabled={loading || count === 0} onClick={() => void mutate()} className="min-h-11 text-xs font-semibold text-[#97432A] disabled:opacity-50">Mark all as read</button></div>
-      <div className="max-h-80 overflow-y-auto px-5">{loading && <p role="status" className="py-4 text-xs">Loading…</p>}{error && <p role="alert" className="py-4 text-xs">{error} <button type="button" onClick={() => setRevision(v => v + 1)}>Retry</button></p>}{!loading && !error && !items.length && <p className="py-6 text-sm">No notifications yet.</p>}{!error && items.map(item => <article key={item.id} className="border-b border-[#E7E1D8] py-4"><div className="flex justify-between gap-3"><strong className="text-xs">{item.title}</strong>{!item.isRead && <button type="button" disabled={loading} onClick={() => void mutate(item.id)} className="text-xs text-[#97432A]">Mark read</button>}</div><p className="mt-1 text-xs text-[#514A43]">{displayMessage(item)}</p><span className="text-[11px] text-[#756B60]">{item.isRead ? 'Read' : 'Unread'}</span></article>)}</div>
-      <div className="flex justify-between border-t border-[#E7E1D8] px-5 py-3 text-xs"><button type="button" disabled={page === 0 || loading} onClick={() => setPage(p => p - 1)}>Previous</button><span>Page {page + 1}</span><button type="button" disabled={last || loading} onClick={() => setPage(p => p + 1)}>Next</button></div>
-    </Popover.Content></Popover.Portal>
+    <Popover.Trigger asChild>
+      <button type="button" className="notification-trigger"
+        aria-label={countError ? 'Notifications, unread count unavailable' : count ? `Notifications, ${count} unread` : 'Notifications'}>
+        <Bell aria-hidden="true" size={20} />
+        {count !== null && count > 0 && <span aria-hidden="true" className="notification-badge">{count > 99 ? '99+' : count}</span>}
+      </button>
+    </Popover.Trigger>
+    <Popover.Portal>
+      <Popover.Content asChild align="end" sideOffset={10} collisionPadding={12} aria-label="Notifications"
+        className="workspace-popover notification-popover">
+        <motion.div {...popoverMotion(Boolean(reduced))}>
+          <header className="notification-header">
+            <h2>Notifications</h2>
+            <button type="button" disabled={loading || count === 0} onClick={() => void mutate()}>Mark all as read</button>
+          </header>
+          <div className="notification-scroll" aria-busy={loading}>
+            {loading && <p className="notification-message" role="status">Loading?</p>}
+            {error && <p className="notification-message" role="alert">
+              {error} <button type="button" onClick={() => setRevision(value => value + 1)}>Retry</button>
+            </p>}
+            {!loading && !error && !items.length && <p className="notification-message">
+              {unreadOnly ? 'No unread notifications.' : 'No notifications yet.'}
+            </p>}
+            {!error && <ul className="notification-list">
+              {items.map(item => {
+                const Icon = notificationIcons[item.type] ?? Bell;
+                const message = displayMessage(item);
+                const content = <>
+                  <span className="notification-icon"><Icon aria-hidden="true" size={18} /></span>
+                  <span className="notification-copy">
+                    <strong>{item.title}</strong>
+                    <span className="notification-description" title={message}>{message}</span>
+                  </span>
+                  <time dateTime={item.createdAt}>{timeAgo(item.createdAt)}</time>
+                </>;
+                return <li key={item.id}>
+                  {item.isRead ? <div className="notification-row">{content}</div> :
+                    <button type="button" className="notification-row" data-unread disabled={loading}
+                      aria-label={`Mark ${item.title} as read`} onClick={() => void mutate(item.id)}>
+                      <span className="sr-only">Unread</span>
+                      {content}
+                    </button>}
+                </li>;
+              })}
+            </ul>}
+          </div>
+          <footer className="notification-footer">
+            <label><input type="checkbox" checked={unreadOnly}
+              onChange={event => { setUnreadOnly(event.target.checked); setPage(0); }} /> Unread only</label>
+            {(page > 0 || !last) && <div className="notification-pages">
+              <button type="button" disabled={page === 0 || loading} onClick={() => setPage(p => p - 1)}>Previous</button>
+              <span>Page {page + 1}</span>
+              <button type="button" disabled={last || loading} onClick={() => setPage(p => p + 1)}>Next</button>
+            </div>}
+          </footer>
+        </motion.div>
+      </Popover.Content>
+    </Popover.Portal>
   </Popover.Root>;
 };
