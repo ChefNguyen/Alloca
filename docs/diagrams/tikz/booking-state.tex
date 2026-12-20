@@ -1,0 +1,17 @@
+% Máy trạng thái UML 2.x của lượt đặt (Booking).
+\input{state-common}
+\begin{document}
+\fontsize{10}{12}\selectfont
+\begin{tikzpicture}
+\node[init] (i) at (0,0) {};
+\node[st, below=13mm of i] (c) {CONFIRMED};
+\node[st, below left=24mm and 14mm of c] (d) {COMPLETED};
+\node[st, below right=24mm and 14mm of c] (x) {CANCELLED};
+\node[fin, below=8mm of d] (fd) {};
+\node[fin, below=8mm of x] (fx) {};
+\draw[->] (i)--node[lb,right]{tạo lượt đặt hợp lệ}(c);
+\draw[->] ([xshift=-6mm]c.south) -- ++(0,-8mm) -| node[lb,pos=0.3,above]{hết \texttt{end\_time}\\(job hoàn tất)}(d.north);
+\draw[->] ([xshift=6mm]c.south) -- ++(0,-8mm) -| node[lb,pos=0.3,above]{hủy trước \texttt{start\_time}\\(chủ, quản lý, admin)}(x.north);
+\draw[->] (d)--(fd); \draw[->] (x)--(fx);
+\end{tikzpicture}
+\end{document}

@@ -3,13 +3,20 @@
 Phần này mô hình hóa chi tiết các luồng xử lý bên trong từng phân hệ cùng các quyết định kỹ thuật trọng yếu do nhóm thiết kế nhằm giải quyết triệt để các bài toán hóc búa về đồng bộ, bảo mật và tính nhất quán dữ liệu.
 
 \subsubsection{Luồng xác thực, kiểm soát trạng thái động và vô hiệu hóa phiên}
-Hình~\ref{fig:auth_sequence} mô tả ba kịch bản cốt lõi trong phân hệ bảo mật: (1) đăng nhập bằng mật khẩu BCrypt, (2) xác thực mọi yêu cầu bảo vệ kèm kiểm tra thời gian thực trạng thái \texttt{is\_active} từ PostgreSQL, và (3) cơ chế làm mới phiên kết hợp vô hiệu hóa Refresh Token tức thì khi đổi mật khẩu nhờ bộ đếm đơn điệu \texttt{credentials\_version}.
+Hình~\ref{fig:auth_sequence} và Hình~\ref{fig:auth_session} mô tả ba kịch bản cốt lõi trong phân hệ bảo mật: (1) đăng nhập bằng mật khẩu BCrypt, (2) xác thực mọi yêu cầu bảo vệ kèm kiểm tra thời gian thực trạng thái \texttt{is\_active} từ PostgreSQL, và (3) cơ chế làm mới phiên kết hợp vô hiệu hóa Refresh Token tức thì khi đổi mật khẩu nhờ bộ đếm đơn điệu \texttt{credentials\_version}.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\textwidth,height=0.72\textheight,keepaspectratio]{Images/diagrams/auth-sequence.png}
-\caption{Sơ đồ tuần tự cơ chế Xác thực, kiểm tra trạng thái thực và \texttt{credentials\_version}}
+\includegraphics{Images/diagrams/seq-auth-login.pdf}
+\caption{Sơ đồ tuần tự đăng nhập và kiểm tra access token trên mỗi yêu cầu}
 \label{fig:auth_sequence}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics{Images/diagrams/seq-auth-session.pdf}
+\caption{Sơ đồ tuần tự làm mới phiên và đổi mật khẩu với \texttt{credentials\_version}}
+\label{fig:auth_session}
 \end{figure}
 
 \textbf{Giải pháp kỹ thuật cho phiên trình duyệt an toàn (\texttt{browser-auth}):}
@@ -24,14 +31,14 @@ Hình~\ref{fig:booking_activity} trình bày luồng hoạt động đầy đủ
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.95\textwidth,height=0.84\textheight,keepaspectratio]{Images/diagrams/booking-activity.png}
+\includegraphics[width=\textwidth]{Images/diagrams/booking-activity.pdf}
 \caption{Sơ đồ hoạt động xử lý yêu cầu đặt chỗ trong Alloca}
 \label{fig:booking_activity}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\textwidth,height=0.68\textheight,keepaspectratio]{Images/diagrams/booking-concurrency-sequence.png}
+\includegraphics{Images/diagrams/seq-concurrency.pdf}
 \caption{Sơ đồ tuần tự kiểm soát tương tranh bằng \texttt{SELECT ... FOR UPDATE}}
 \label{fig:booking_concurrency}
 \end{figure}
@@ -43,16 +50,16 @@ Vòng đời chuyển trạng thái của đặt chỗ và tài nguyên được
 
 \begin{figure}[htbp]
 \centering
-\begin{subfigure}[t]{0.48\textwidth}
+\begin{subfigure}[t]{\textwidth}
   \centering
-  \includegraphics[width=\textwidth,height=0.52\textheight,keepaspectratio]{Images/diagrams/booking-status-state.png}
+  \includegraphics{Images/diagrams/booking-state.pdf}
   \caption{Vòng đời trạng thái Booking}
   \label{fig:booking_state}
 \end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.48\textwidth}
+\par\bigskip
+\begin{subfigure}[t]{\textwidth}
   \centering
-  \includegraphics[width=\textwidth,height=0.52\textheight,keepaspectratio]{Images/diagrams/resource-status-state.png}
+  \includegraphics{Images/diagrams/resource-state.pdf}
   \caption{Vòng đời trạng thái Resource}
   \label{fig:resource_state}
 \end{subfigure}
@@ -60,18 +67,18 @@ Vòng đời chuyển trạng thái của đặt chỗ và tài nguyên được
 \end{figure}
 
 \subsubsection{Thông báo bền vững, cơ chế tự phục hồi và phân tích sử dụng}
-Hình~\ref{fig:notification_sequence} thể hiện cách hệ thống kết hợp bảng \texttt{notifications} và \texttt{notification\_outbox} với các job chạy nền có tính lũy thừa (\textit{idempotent}) và cửa sổ quét bù khi ứng dụng khởi động lại. Hình~\ref{fig:utilization_flow} minh họa luồng đánh giá tỷ lệ sử dụng 7 ngày và vòng đời cảnh báo \texttt{OPEN} $\leftrightarrow$ \texttt{ACKNOWLEDGED} $\to$ \texttt{RESOLVED}.
+Hình~\ref{fig:notification_sequence} cho thấy thông báo được ghi vào bảng \texttt{notifications} trong cùng giao dịch với lượt đặt, nên lượt đặt và thông báo cùng được commit hoặc cùng bị rollback. Các job nhắc lịch và tự động hoàn tất xử lý mỗi lượt đặt trong một giao dịch riêng và quét bù khi ứng dụng khởi động lại. Hình~\ref{fig:utilization_flow} minh họa luồng đánh giá tỷ lệ sử dụng 7 ngày và vòng đời cảnh báo \texttt{OPEN} $\leftrightarrow$ \texttt{ACKNOWLEDGED} $\to$ \texttt{RESOLVED}.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\textwidth,height=0.58\textheight,keepaspectratio]{Images/diagrams/notification-sequence.png}
-\caption{Sơ đồ tuần tự xử lý thông báo bền vững và các tiến trình nền}
+\includegraphics{Images/diagrams/seq-notification.pdf}
+\caption{Sơ đồ tuần tự ghi thông báo, nhắc lịch và tự động hoàn tất lượt đặt}
 \label{fig:notification_sequence}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\textwidth,height=0.64\textheight,keepaspectratio]{Images/diagrams/utilization-alert-flow.png}
+\includegraphics{Images/diagrams/seq-alert.pdf}
 \caption{Sơ đồ tuần tự đánh giá tỷ lệ sử dụng và vòng đời cảnh báo 7 ngày}
 \label{fig:utilization_flow}
 \end{figure}

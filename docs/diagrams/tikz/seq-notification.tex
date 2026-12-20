@@ -1,0 +1,39 @@
+% Sơ đồ tuần tự: thông báo trong ứng dụng, nhắc lịch và tự động hoàn tất.
+\input{seq-common}
+\begin{document}
+\begin{tikzpicture}
+\actor{U}{0}{Người dùng\\(React App)}
+\participant{B}{3.3}{BookingService}
+\participant{J}{6.6}{Job nền\\(Spring Scheduler)}
+\participant{N}{9.9}{Notification\\Service}
+\database{D}{13.4}{PostgreSQL}
+\down{0.95}
+\fragstart{g1}{group}{[Tạo hoặc hủy lượt đặt]}{-0.95}{14.6}
+\msg{U}{B}{tạo hoặc hủy lượt đặt}
+\msg{B}{D}{ghi lượt đặt và lịch sử trạng thái}
+\msg[2]{B}{N}{\texttt{confirmBooking} / \texttt{cancelBooking}\\(cùng giao dịch)}
+\msg[2]{N}{D}{\texttt{INSERT} thông báo cho chủ lượt đặt\\và người đặt hộ, chống trùng theo \texttt{dedup\_key}}
+\msg{B}{D}{\texttt{COMMIT} lượt đặt cùng thông báo}
+\fragend{g1}
+\fragstart{g2}{group}{[Nhắc lịch: mỗi phút và khi ứng dụng khởi động]}{-0.95}{14.6}
+\msg[2]{J}{D}{tìm lượt đặt \texttt{CONFIRMED} đến hạn nhắc\\trong 5 phút, \texttt{reminder\_sent\_at} còn trống}
+\fragstart{l1}{loop}{[mỗi lượt đặt, trong giao dịch riêng]}{2.0}{14.3}
+\msg{J}{D}{khóa tài nguyên và lượt đặt, kiểm tra lại điều kiện}
+\msg{J}{N}{\texttt{remindBooking}}
+\msg{N}{D}{\texttt{INSERT} thông báo nhắc lịch}
+\msg{J}{D}{ghi \texttt{reminder\_sent\_at}, \texttt{COMMIT}}
+\fragend{l1}
+\fragend{g2}
+\fragstart{g3}{group}{[Tự động hoàn tất: lượt đặt đã qua \texttt{end\_time}]}{-0.95}{14.6}
+\msg[2]{J}{D}{mỗi lượt đặt một giao dịch: chuyển \texttt{COMPLETED},\\ghi lịch sử với \texttt{changed\_by = null}}
+\fragend{g3}
+\fragstart{g4}{group}{[Đọc thông báo]}{-0.95}{14.6}
+\msg{U}{N}{\texttt{GET /api/v1/notifications}}
+\msg{N}{D}{truy vấn thông báo của người dùng hiện tại}
+\ret{D}{N}{danh sách thông báo}
+\ret{N}{U}{\textbf{200 OK}}
+\fragend{g4}
+\seqnote[2]{-0.95}{14.6}{Job nền chỉ chạy khi máy chủ hoạt động. Sau khi khởi động lại, lượt nhắc đã trễ quá 5 phút được bỏ qua. Lượt đặt tạo sau mốc nhắc không nhận nhắc hồi tố.}
+\lifelines
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,35 @@
+% Sơ đồ tuần tự: đánh giá tỷ lệ sử dụng 7 ngày và vòng đời cảnh báo (AlertEvaluationWorker).
+\input{seq-common}
+\begin{document}
+\begin{tikzpicture}
+\participant{J}{0.3}{AlertEvaluation\\Job}
+\participant{A}{3.5}{Analytics\\Service}
+\participant{W}{6.7}{AlertEvaluation\\Worker}
+\participant{N}{10.0}{Notification\\Service}
+\database{D}{13.4}{PostgreSQL}
+\down{0.5}
+\msg[2]{J}{A}{đánh giá kỳ 7 ngày\\(00:05 hằng ngày, khi khởi động)}
+\fragstart{l}{loop}{[mỗi tài nguyên, trong giao dịch riêng]}{-1.0}{14.6}
+\msg{A}{W}{\texttt{evaluate(resourceId)}}
+\msg[2]{W}{D}{khóa tài nguyên \texttt{FOR UPDATE}, đọc cảnh báo\\\texttt{OPEN} hoặc \texttt{ACKNOWLEDGED}}
+\fragstart{a}{alt}{[tài nguyên khác \texttt{AVAILABLE}]}{-0.7}{14.3}
+\msg{W}{D}{đóng cảnh báo: \texttt{RESOLVED} (\texttt{RESOURCE\_UNAVAILABLE})}
+\fragelse{a}{[\texttt{AVAILABLE}]}
+\msg[2]{W}{D}{tính phút mở cửa và phút đã đặt\\(\texttt{CONFIRMED}, \texttt{COMPLETED}) trong kỳ}
+\fragstart{b}{alt}{[phút mở cửa = 0]}{-0.4}{14.0}
+\self{W}{bỏ qua, giữ nguyên cảnh báo}
+\fragelse{b}{[tỷ lệ $\le$ ngưỡng]}
+\msg{W}{D}{đóng cảnh báo: \texttt{RESOLVED} (\texttt{RATE\_NORMALIZED})}
+\fragelse{b}{[vượt ngưỡng, đã có cảnh báo]}
+\msg{W}{D}{cập nhật số liệu, không gửi thông báo mới}
+\fragelse{b}{[vượt ngưỡng, chưa có cảnh báo]}
+\msg{W}{D}{\texttt{INSERT} cảnh báo \texttt{OPEN}}
+\msg[2]{W}{N}{gửi Admin (tài nguyên dùng chung)\\hoặc Manager của phòng ban sở hữu}
+\msg{N}{D}{\texttt{INSERT} thông báo}
+\fragend{b}
+\fragend{a}
+\fragend{l}
+\seqnote[2]{-1.0}{14.6}{Ngưỡng lấy theo từng tài nguyên, mặc định 85\%. Chỉ mục V5 giữ tối đa một cảnh báo đang mở cho mỗi tài nguyên, nên lần chạy lại không tạo cảnh báo trùng.}
+\lifelines
+\end{tikzpicture}
+\end{document}

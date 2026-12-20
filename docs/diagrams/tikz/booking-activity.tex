@@ -1,0 +1,87 @@
+% Sơ đồ hoạt động UML 2.x: xử lý POST /api/v1/bookings
+% (BookingController -> BookingService.createBooking, nhánh main).
+% Biên dịch: tectonic booking-activity.tex, rồi chép PDF sang docs/report/Images/diagrams/
+\documentclass[border=3pt]{standalone}
+\usepackage[no-math]{fontspec}
+\setmainfont{Times New Roman}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, UprightFont=*, BoldFont=* Bold, ItalicFont=* Italic, BoldItalicFont=* Bold Italic]
+\setmonofont{Courier New}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, Scale=0.88]
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,backgrounds,fit,calc}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\begin{document}
+\fontsize{10}{12}\selectfont
+\begin{tikzpicture}[
+  >={Stealth[length=2.2mm]}, line width=0.55pt, node distance=7mm,
+  act/.style={draw, rounded corners=3.5mm, align=center, text width=38.5mm, minimum height=8.5mm, inner sep=3pt},
+  err/.style={draw, rounded corners=3mm, align=center, text width=21mm, minimum height=8mm, inner sep=2.5pt},
+  dec/.style={draw, diamond, aspect=1.5, minimum width=9mm, minimum height=6mm, inner sep=0pt},
+  init/.style={circle, fill=black, minimum size=3.8mm, inner sep=0pt},
+  fin/.style={circle, draw, minimum size=3.8mm, inner sep=0pt, path picture={\fill (path picture bounding box.center) circle (1.2mm);}},
+  conn/.style={circle, draw, minimum size=6.5mm, inner sep=0pt, font=\bfseries},
+  g/.style={font=\fontsize{9}{10.5}\selectfont\itshape, inner sep=2pt, align=center},
+  head/.style={font=\bfseries\fontsize{10.5}{12}\selectfont},
+]
+% ================= Cột 1: kiểm tra trước khi khóa =================
+\node[init] (s) at (0,0) {};
+\node[act, below=6mm of s] (a1) {Nhận yêu cầu \texttt{POST}\\\texttt{/api/v1/bookings}};
+\node[dec, below=of a1] (d1) {};
+\node[act, below=9mm of d1] (a2) {Kiểm tra khung giờ: lưới 30~phút, dài 30~phút đến 8~giờ, trong một ngày, ở tương lai, đặt trước tối đa 30~ngày};
+\node[dec, below=of a2] (d2) {};
+\node[act, below=9mm of d2] (a3) {Xác định chủ lượt đặt và quyền đặt hộ};
+\node[dec, below=of a3] (d3) {};
+\node[conn, below=9mm of d3] (ca) {A};
+\node[head, above=5mm of s] (h1) {Kiểm tra yêu cầu};
+
+\foreach \d/\e/\t in {d1/e1/{401\\Unauthorized}, d2/e2/{400\\Bad Request}, d3/e3/{403\\Forbidden}}{
+  \node[err, right=26mm of \d] (\e) {\t};
+  \node[fin, right=5mm of \e] (f\e) {};
+  \draw[->] (\e)--(f\e);
+}
+\draw[->] (s)--(a1); \draw[->] (a1)--(d1); \draw[->] (a2)--(d2); \draw[->] (a3)--(d3);
+\draw[->] (d1)--node[g,left]{[hợp lệ]}(a2);
+\draw[->] (d2)--node[g,left]{[hợp lệ]}(a3);
+\draw[->] (d3)--node[g,left]{[đủ quyền]}(ca);
+\draw[->] (d1)--node[g,above]{[token không\\hợp lệ]}(e1);
+\draw[->] (d2)--node[g,above]{[vi phạm\\quy tắc]}(e2);
+\draw[->] (d3)--node[g,above]{[không có quyền\\hoặc bị khóa]}(e3);
+
+% ================= Cột 2: giữ khóa dòng tài nguyên =================
+\node[conn] (cb) at (8.9,0) {A};
+\node[head] at (cb|-h1) {Giữ khóa dòng tài nguyên};
+\node[act, below=6mm of cb] (b1) {Khóa tài nguyên\\\texttt{SELECT \dots{} FOR UPDATE}};
+\node[dec, below=of b1] (t1) {};
+\node[dec, below=9mm of t1] (t2) {};
+\node[dec, below=9mm of t2] (t3) {};
+\node[dec, below=9mm of t3] (t4) {};
+\node[dec, below=9mm of t4] (t5) {};
+\node[act, below=9mm of t5] (b2) {Lưu lượt đặt \texttt{CONFIRMED},\\lịch sử trạng thái,\\thông báo và outbox};
+\node[act, below=of b2] (b3) {Commit giao dịch,\\giải phóng khóa};
+\node[act, below=11mm of b3] (b4) {Trả \textbf{201 Created}};
+\node[fin, below=6mm of b4] (fe) {};
+
+\foreach \d/\e/\t in {t1/r1/{400\\Bad Request}, t2/r2/{404\\Not Found}, t3/r3/{400 Resource\\not available}, t4/r4/{400 Outside\\operating hours}, t5/r5/{409 Booking\\time conflict}}{
+  \node[err, right=26mm of \d] (\e) {\t};
+  \node[fin, right=5mm of \e] (f\e) {};
+  \draw[->] (\e)--(f\e);
+}
+\draw[->] (cb)--(b1); \draw[->] (b1)--(t1);
+\draw[->] (t1)--node[g,left]{[còn hạn]}(t2);
+\draw[->] (t2)--node[g,left]{[tồn tại]}(t3);
+\draw[->] (t3)--node[g,left]{[\texttt{AVAILABLE}]}(t4);
+\draw[->] (t4)--node[g,left]{[trong giờ]}(t5);
+\draw[->] (t5)--node[g,left]{[không trùng]}(b2);
+\draw[->] (b2)--(b3); \draw[->] (b3)--(b4); \draw[->] (b4)--(fe);
+\draw[->] (t1)--node[g,above]{[đã qua giờ bắt đầu\\trong lúc chờ khóa]}(r1);
+\draw[->] (t2)--node[g,above]{[không có hoặc\\\texttt{DELETED}]}(r2);
+\draw[->] (t3)--node[g,above]{[\texttt{SUSPENDED}]}(r3);
+\draw[->] (t4)--node[g,above]{[ngoài giờ\\hoạt động]}(r4);
+\draw[->] (t5)--node[g,above]{[trùng lượt đặt\\\texttt{CONFIRMED}]}(r5);
+
+\begin{scope}[on background layer]
+  \node[draw, dashed, rounded corners=2.5mm, inner xsep=4mm, inner ysep=3.5mm, fit={(b1) (b3) (fr1) (fr5)}] (tx) {};
+\end{scope}
+\node[anchor=south east, font=\fontsize{9}{10.5}\selectfont\itshape, align=right, inner sep=2.5mm] at (tx.south east) {Lỗi trong vùng nét đứt\\đều rollback giao dịch};
+\path (fe1.east) -- (tx.west) coordinate[pos=0.5] (mid);
+\draw[gray, line width=0.4pt] (mid|-h1.north) -- (mid|-fe.south);
+\end{tikzpicture}
+\end{document}

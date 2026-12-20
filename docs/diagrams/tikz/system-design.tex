@@ -1,0 +1,47 @@
+% Sơ đồ C4 mức Container của Alloca (đối chiếu nhánh main). Không vẽ hệ thống email vì chưa được hiện thực.
+\documentclass[border=3pt]{standalone}
+\usepackage[no-math]{fontspec}
+\setmainfont{Times New Roman}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, UprightFont=*, BoldFont=* Bold, ItalicFont=* Italic, BoldItalicFont=* Bold Italic]
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.geometric,backgrounds}
+\hyphenpenalty=10000 \frenchspacing
+\newcommand\tp[1]{{\fontsize{8}{9.4}\selectfont[#1]}}
+\newcommand\ds[1]{{\fontsize{8.4}{9.8}\selectfont #1}}
+\tikzset{
+  every picture/.append style={line width=0.5pt, font=\fontsize{9.4}{11}\selectfont},
+  ct/.style={draw, fill=white, rounded corners=2mm, align=center, inner sep=4pt, text width=#1},
+  ct/.default=50mm,
+  cdb/.style={draw, fill=white, cylinder, shape border rotate=90, aspect=0.16, align=center, inner sep=3pt, text width=#1},
+  pbody/.style={draw, fill=white, rounded corners=3.5mm, align=center, inner sep=4pt, text width=36mm, minimum height=16mm},
+  a/.style={-{Stealth[length=2.2mm]}},
+  l/.style={font=\fontsize{8.4}{9.8}\selectfont, fill=white, inner sep=1.2pt, align=center},
+}
+\newcommand\person[4]{% id, x, tên, mô tả
+  \node[pbody] (#1) at (#2,0) {\textbf{#3}\\\tp{Person}\\\ds{#4}};
+  \draw[fill=white] ([yshift=4.2mm]#1.north) circle (4.2mm);}
+\begin{document}
+\begin{tikzpicture}
+\person{emp}{2.2}{Nhân viên}{Tra cứu, đặt và hủy lượt đặt cá nhân}
+\person{mgr}{8.1}{Quản lý phòng ban}{Quản lý lượt đặt phòng ban, xử lý cảnh báo}
+\person{adm}{14.0}{Quản trị viên}{Quản trị tài khoản, tài nguyên, sơ đồ tầng}
+% ---------------- Container ----------------
+\node[ct=56mm] (spa) at (8.1,-4.1) {\textbf{Ứng dụng web (SPA)}\\\tp{Container: React 19, TypeScript, Vite}\\\ds{Giao diện đặt chỗ, quản trị và sơ đồ tầng SVG; chạy trong trình duyệt}};
+\node[ct=66mm] (edge) at (8.1,-7.6) {\textbf{Edge Proxy \& Tunnel}\\\tp{Container: Cloudflare Worker, cloudflared, Caddy}\\\ds{Phục vụ gói SPA; chuyển \texttt{/api/*} và \texttt{/maps/*} về EC2 trên cùng nguồn gốc}};
+\node[ct=54mm] (api) at (3.6,-12.0) {\textbf{Backend API \& Scheduler}\\\tp{Container: Spring Boot 3.5.7, Java 17}\\\ds{REST API, JWT và phân quyền theo vai trò; 7 mô-đun nghiệp vụ; tác vụ nền nhắc lịch, hoàn tất lượt đặt, đánh giá cảnh báo}};
+\node[cdb=50mm] (s3) at (12.9,-12.0) {\textbf{Kho ảnh mặt bằng}\\\tp{Container: Amazon S3, bucket riêng tư}\\\ds{Ảnh PNG/JPEG đã kiểm tra magic bytes}};
+\node[cdb=54mm] (db) at (3.6,-16.1) {\textbf{Cơ sở dữ liệu}\\\tp{Container: Amazon RDS PostgreSQL 16}\\\ds{13 bảng, Flyway V1--V8; khóa dòng \texttt{SELECT \dots{} FOR UPDATE}}};
+\begin{scope}[on background layer]
+  \node[draw, densely dashed, fit=(spa)(edge)(api)(s3)(db), inner xsep=5mm, inner ysep=4mm, yshift=-2mm] (bd) {};
+\end{scope}
+\node[anchor=south west, inner sep=2pt] at ([xshift=1mm,yshift=1mm]bd.south west) {\textbf{Hệ thống Alloca} \tp{Software System}};
+% ---------------- Quan hệ ----------------
+\draw[a] (mgr.south) -- node[l]{sử dụng, HTTPS} (spa.north);
+\draw[a] (emp.south) |- node[l,pos=0.2]{sử dụng, HTTPS} (spa.west);
+\draw[a] (adm.south) |- node[l,pos=0.2]{sử dụng, HTTPS} (spa.east);
+\draw[a] (spa.south) -- node[l]{gọi REST API và tải ảnh, JSON/HTTPS} (edge.north);
+\draw[a] ([xshift=-23mm]edge.south) -- node[l]{\texttt{/api/*}\\Tunnel, HTTP} ([xshift=-23mm]edge.south |- api.north);
+\draw[a] ([xshift=29mm]edge.south) -- node[l]{\texttt{/maps/*}\\Mountpoint, chỉ đọc} ([xshift=29mm]edge.south |- s3.north);
+\draw[a] (api.east |- s3) -- node[l]{tải ảnh lên\\S3 API, IAM role} (s3.west);
+\draw[a] (api.south) -- node[l]{đọc/ghi theo giao dịch\\JPA, JDBC TLS} (db.north);
+\end{tikzpicture}
+\end{document}

@@ -1,41 +1,42 @@
 \subsection{Kiến trúc tổng thể và Phân rã thành phần}
 
-Hệ thống Alloca được thiết kế theo kiến trúc phân lớp rõ ràng kết hợp tổ chức mã nguồn theo miền chức năng (\textit{package-by-feature}). Hình~\ref{fig:system_design} thể hiện sơ đồ mức Container theo chuẩn mô hình \textbf{C4 Model} (từ tác nhân người dùng, ứng dụng React SPA, cổng Edge Proxy/Tunnel, dịch vụ Backend Spring Boot cho tới cơ sở dữ liệu PostgreSQL, kho ảnh S3 và Email API). Hình~\ref{fig:component_arch} chi tiết hóa mức Component theo chuẩn \textbf{C4 Model} cho cấu trúc thành phần logic bên trong ứng dụng Backend Spring Boot.
+Hệ thống Alloca được thiết kế theo kiến trúc phân lớp rõ ràng kết hợp tổ chức mã nguồn theo miền chức năng (\textit{package-by-feature}). Hình~\ref{fig:system_design} thể hiện sơ đồ mức Container theo chuẩn mô hình \textbf{C4 Model} (từ tác nhân người dùng, ứng dụng React SPA, cổng Edge Proxy/Tunnel, dịch vụ Backend Spring Boot cho tới cơ sở dữ liệu PostgreSQL và kho ảnh S3). Hình~\ref{fig:component_arch} chi tiết hóa mức Component theo chuẩn \textbf{C4 Model} cho cấu trúc thành phần logic bên trong ứng dụng Backend Spring Boot.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.94\textwidth,height=0.72\textheight,keepaspectratio]{Images/diagrams/system-design.png}
+\includegraphics[width=\textwidth]{Images/diagrams/system-design.pdf}
 \caption{Sơ đồ kiến trúc tổng quan hệ thống Alloca theo chuẩn C4 Model (Container Diagram)}
 \label{fig:system_design}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.94\textwidth,height=0.72\textheight,keepaspectratio]{Images/diagrams/component.png}
+\includegraphics[width=\textwidth]{Images/diagrams/component.pdf}
 \caption{Sơ đồ cấu trúc thành phần logic ứng dụng Backend theo chuẩn C4 Model (Component Diagram)}
 \label{fig:component_arch}
 \end{figure}
 
 \subsubsection{Tổ chức gói Backend theo quy ước Feature-based}
-Thay vì gom toàn bộ controller vào một gói và entity vào một gói lớn (dễ gây phụ thuộc chéo khi 3 thành viên cùng phát triển), Backend tổ chức sáu module nghiệp vụ độc lập dưới \texttt{com.alloca}:
+Thay vì gom toàn bộ controller vào một gói và entity vào một gói lớn (dễ gây phụ thuộc chéo khi 3 thành viên cùng phát triển), Backend tổ chức bảy module nghiệp vụ độc lập dưới \texttt{com.alloca}:
 \begin{itemize}[leftmargin=1.5em]
   \item \texttt{com.alloca.auth}: Quản lý xác thực, JWT, cookie phiên, CSRF origin filter, User và Department.
   \item \texttt{com.alloca.resource}: Quản lý Zone (xóa mềm), Resource, vòng đời trạng thái và lịch hoạt động tuần.
   \item \texttt{com.alloca.booking}: Động cơ đặt chỗ, tính slot trống, khóa bi quan, hủy, lịch sử trạng thái và job hoàn tất.
-  \item \texttt{com.alloca.notification}: Lưu trữ thông báo, outbox, cấu hình hệ thống (\texttt{app\_settings}) và job nhắc lịch.
+  \item \texttt{com.alloca.notification}: Lưu trữ thông báo (ghi cùng giao dịch nghiệp vụ), cấu hình hệ thống (\texttt{app\_settings}) và job nhắc lịch.
   \item \texttt{com.alloca.analytics}: Thống kê tỷ lệ sử dụng, xu hướng, xuất CSV, đánh giá cảnh báo 7 ngày và xác nhận cảnh báo.
   \item \texttt{com.alloca.floormap}: Kiểm định ảnh PNG/JPEG, lưu trữ lai (Local/S3), tọa độ marker và trạng thái bản đồ 2 bước.
+  \item \texttt{com.alloca.idempotency}: Lưu khóa \texttt{Idempotency-Key} (bảng \texttt{idempotency\_keys}) để yêu cầu tạo hoặc hủy lượt đặt bị gửi lại nhận đúng phản hồi cũ thay vì xử lý lần hai.
   \item \texttt{com.alloca.common} và \texttt{com.alloca.config}: Định nghĩa bao bọc lỗi chuẩn \texttt{ErrorResponse} (\texttt{application/problem+json}), bảng mã lỗi tập trung \texttt{ErrorCode} (24 mã lỗi chuẩn), trình xử lý ngoại lệ toàn cục \texttt{GlobalExceptionHandler}, cấu hình bảo mật \texttt{SecurityConfig}, múi giờ \texttt{TimeConfig} và tài liệu API \texttt{OpenApiConfig}.
 \end{itemize}
 
 Mỗi module đều tuân theo cấu trúc gói đồng nhất gồm các gói ngang hàng: \texttt{controller}, \texttt{dto}, \texttt{service}, \texttt{domain}, \texttt{repository} và \texttt{exception} (khi cần ngoại lệ riêng), được kiểm chứng cấu trúc qua bộ test kiến trúc và phản ánh đối xứng sang cây kiểm thử \texttt{backend/src/test/java/com/alloca}.
 
 \subsubsection{Biểu đồ lớp miền nghiệp vụ (Domain Class Diagram)}
-Để tách bạch rõ giữa mô hình dữ liệu quan hệ (ERD) và thiết kế hướng đối tượng tầng ứng dụng, Hình~\ref{fig:domain_class_diagram} trình bày biểu đồ lớp miền nghiệp vụ (UML Class Diagram) tương ứng trực tiếp với các thực thể JPA, kiểu liệt kê (\texttt{enum}), đối tượng giá trị (\texttt{TimeSlot}, \texttt{OperatingSchedule}) và lớp quy tắc thời gian (\texttt{BookingTimeRules}) trong 5 gói \texttt{com.alloca.*.domain}.
+Để tách bạch rõ giữa mô hình dữ liệu quan hệ (ERD) và thiết kế hướng đối tượng tầng ứng dụng, Hình~\ref{fig:domain_class_diagram} trình bày biểu đồ lớp miền nghiệp vụ (UML Class Diagram) tương ứng trực tiếp với các thực thể JPA, kiểu liệt kê (\texttt{enum}), đối tượng giá trị (\texttt{TimeSlot}, \texttt{OperatingSchedule}) và lớp quy tắc thời gian (\texttt{BookingTimeRules}) trong 6 gói \texttt{com.alloca.*.domain} (sơ đồ lược bỏ các lớp hỗ trợ của \texttt{floormap}).
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{Images/diagrams/class-diagram.png}
+\includegraphics[width=\textwidth]{Images/diagrams/class-diagram.pdf}
 \caption{Biểu đồ lớp miền nghiệp vụ (UML Class Diagram) tầng Backend Alloca}
 \label{fig:domain_class_diagram}
 \end{figure}

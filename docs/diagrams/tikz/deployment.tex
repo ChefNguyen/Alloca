@@ -1,0 +1,67 @@
+% Sơ đồ triển khai UML 2.x: Cloudflare Edge + AWS ap-southeast-2 + GitHub Actions (đối chiếu deploy/ và .github/workflows trên main).
+\documentclass[border=3pt]{standalone}
+\usepackage[no-math]{fontspec}
+\setmainfont{Times New Roman}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, UprightFont=*, BoldFont=* Bold, ItalicFont=* Italic, BoldItalicFont=* Bold Italic]
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.geometric,backgrounds}
+\hyphenpenalty=10000
+\newcommand\st[1]{{\fontsize{8}{9}\selectfont\itshape\guillemotleft #1\guillemotright}}
+\tikzset{
+  every picture/.append style={line width=0.5pt, font=\fontsize{9}{10.8}\selectfont},
+  box/.style={draw, fill=white, align=center, inner sep=3pt, minimum height=11mm, text width=#1},
+  box/.default=44mm,
+  db/.style={draw, fill=white, cylinder, shape border rotate=90, aspect=0.18, align=center, inner sep=2pt, minimum height=14mm, text width=#1},
+  db/.default=32mm,
+  frm/.style={draw, inner sep=4mm},
+  nd/.style={draw, inner sep=3mm},
+  ttl/.style={anchor=north west, inner sep=2pt, font=\fontsize{9}{10.8}\selectfont\bfseries},
+  a/.style={-{Stealth[length=2.2mm]}},
+  d/.style={-{Stealth[length=2.2mm]}, densely dashed},
+  l/.style={font=\fontsize{8.3}{9.6}\selectfont, fill=white, inner sep=1.2pt, align=center},
+}
+\begin{document}
+\begin{tikzpicture}
+% ---------------- Ngoài cùng ----------------
+\node[box=40mm] (br) at (6.6,0) {\st{device}\\\textbf{Trình duyệt người dùng}};
+\node[box=38mm] (gha) at (13.4,0) {\st{CI/CD}\\\textbf{GitHub Actions}\\(nhánh \texttt{main})};
+% ---------------- Cloudflare ----------------
+\node[box=42mm] (wk) at (6.6,-2.9) {\st{executionEnvironment}\\\textbf{Cloudflare Worker}\\\texttt{alloca.hcmut.workers.dev}};
+\node[box=36mm] (as) at (1.9,-4.9) {\st{artifact}\\\textbf{Workers Static Assets}\\gói React SPA (\texttt{ASSETS})};
+\node[box=38mm] (vpc) at (12.6,-4.9) {\st{service}\\\textbf{Workers VPC Service}\\binding \texttt{ALLOCA\_ORIGIN}};
+% ---------------- AWS ----------------
+\node[box=46mm] (cfd) at (3.4,-8.7) {\st{process}\\\textbf{cloudflared} (Tunnel client)};
+\node[box=46mm] (cad) at (3.4,-10.6) {\st{process}\\\textbf{Caddy} \texttt{127.0.0.1:8081}};
+\node[box=46mm] (sb) at (3.4,-12.5) {\st{container}\\\textbf{Spring Boot API} \texttt{127.0.0.1:8080}};
+\node[db=30mm] (s3) at (10.2,-10.6) {\textbf{Amazon S3}\\bucket riêng tư\\\texttt{maps/zones/*}};
+\node[db=34mm] (rds) at (3.4,-15.9) {\textbf{Amazon RDS}\\PostgreSQL 16, subnet\\riêng tư, cổng 5432};
+\node[box=34mm] (ecr) at (13.7,-12.5) {\st{registry}\\\textbf{Amazon ECR}\\image gắn tag Git SHA};
+\node[box=34mm] (ssm) at (13.7,-14.6) {\st{service}\\\textbf{AWS SSM}\\Run Command};
+% ---------------- Khung ----------------
+\begin{scope}[on background layer]
+  \node[nd, fit=(cfd)(cad)(sb), inner sep=3mm, inner ysep=3mm, yshift=1.6mm] (ec2) {};
+  \draw (-0.45,-1.55) rectangle (15.95,-5.95);
+  \draw (-0.45,-6.45) rectangle (15.95,-17.0);
+\end{scope}
+\node[ttl] at ([xshift=0.5mm,yshift=-0.5mm]ec2.north west) {\st{node} EC2 instance};
+\coordinate (aws) at (15.95,0);
+\node[ttl] at (-0.4,-1.6) {Cloudflare Edge};
+\node[ttl] at (-0.4,-6.5) {AWS \texttt{ap-southeast-2} (Sydney)};
+% ---------------- Luồng yêu cầu ----------------
+\draw[a] (br) -- node[l,pos=0.3]{HTTPS} (wk);
+\draw[a] ([xshift=-10mm]wk.south) |- node[l,pos=0.3,left=1mm,fill=none]{đường dẫn còn lại\\(gói SPA)} (as.east);
+\draw[a] ([xshift=10mm]wk.south) |- node[l,pos=0.72,above=0.5mm,fill=none]{\texttt{/api/*}, \texttt{/maps/*}} (vpc.west);
+\draw[a] (vpc.south) |- node[l,pos=0.28]{Cloudflare Tunnel riêng\\(cloudflared nối ra, cổng 7844)} (cfd.east);
+\draw[a] (cfd) -- (cad);
+\draw[a] (cad) -- node[l,right=1mm,fill=none]{\texttt{/api/*} (\texttt{no-store})} (sb);
+\draw[a] (cad.east) -- node[l,above=0.6mm,fill=none]{\texttt{/maps/*}}node[l,below=0.6mm,fill=none]{Mountpoint\\(chỉ đọc)} (s3.west);
+\draw[a] ([yshift=2mm]sb.east) -| node[l,pos=0.72,right=0.8mm,fill=none]{tải ảnh lên\\(IAM role)} (s3.south);
+\draw[a] (sb) -- node[l]{JDBC TLS (\texttt{verify-full})} (rds);
+\draw[d] (ecr.west |- 0,-12.7) -- node[l,pos=0.45]{kéo image} ([yshift=-2mm]sb.east);
+\draw[d] (ssm.west) -| node[l,pos=0.25]{cập nhật container} ([xshift=12mm]sb.south);
+% ---------------- Phát hành ----------------
+\draw[a] (gha.south) |- node[l,pos=0.22,right=1mm,fill=none]{triển khai Worker\\và gói SPA} ([yshift=1.5mm]wk.east);
+\coordinate (bus) at ($(aws)+(19mm,0)$);
+\draw[a] (gha.east) -| (bus |- ecr) -- node[l,above=0.5mm,fill=none]{OIDC: đẩy image} (ecr.east);
+\draw[a] (bus |- ecr) |- node[l,pos=0.75,above=0.5mm,fill=none]{OIDC: gửi lệnh} (ssm.east);
+\end{tikzpicture}
+\end{document}

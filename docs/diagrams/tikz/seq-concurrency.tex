@@ -1,0 +1,33 @@
+% Sơ đồ tuần tự: hai yêu cầu đặt cùng tài nguyên và khung giờ (BookingService.createBooking).
+\input{seq-common}
+\begin{document}
+\begin{tikzpicture}
+\actor{A}{0}{Nhân viên A}
+\actor{B}{2.9}{Nhân viên B}
+\participant{TA}{6.4}{BookingService\\(giao dịch A)}
+\participant{TB}{10.0}{BookingService\\(giao dịch B)}
+\database{DB}{13.6}{PostgreSQL}
+\down{0.35}
+\fragstart{p}{par}{[hai yêu cầu gửi gần như đồng thời]}{-0.9}{11.4}
+\msg{A}{TA}{\texttt{POST /bookings} (tài nguyên R, 9:00--10:00)}
+\fragelse{p}{}
+\msg{B}{TB}{\texttt{POST /bookings} (tài nguyên R, 9:00--10:00)}
+\fragend{p}
+\msg{TA}{DB}{\texttt{SELECT R FOR UPDATE}}
+\ret{DB}{TA}{khóa dòng R cho A}
+\msg{TB}{DB}{\texttt{SELECT R FOR UPDATE}}
+\seqnote[2]{10.7}{14.7}{Giao dịch B chờ vì A đang giữ khóa dòng R.}
+\msg[2]{TA}{DB}{kiểm tra trạng thái, giờ hoạt động\\và lượt đặt \texttt{CONFIRMED} trùng giờ}
+\ret{DB}{TA}{không có lượt đặt trùng}
+\msg[2]{TA}{DB}{\texttt{INSERT} lượt đặt A, lịch sử trạng thái\\và thông báo (cùng giao dịch)}
+\msg{TA}{DB}{\texttt{COMMIT}, giải phóng khóa}
+\ret{TA}{A}{\textbf{201 Created}}
+\ret{DB}{TB}{B nhận khóa dòng R}
+\msg{TB}{DB}{kiểm tra lượt đặt \texttt{CONFIRMED} trùng giờ}
+\ret{DB}{TB}{trùng lượt đặt A}
+\msg{TB}{DB}{\texttt{ROLLBACK}}
+\ret{TB}{B}{\textbf{409 Booking time conflict}}
+\seqnote[2]{-0.9}{14.7}{Chỉ một lượt đặt được lưu. Bước kiểm tra trùng chạy sau khi đã giữ khóa, nên B luôn thấy lượt đặt A vừa commit.}
+\lifelines
+\end{tikzpicture}
+\end{document}

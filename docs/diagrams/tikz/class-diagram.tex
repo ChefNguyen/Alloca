@@ -1,0 +1,73 @@
+% Biểu đồ lớp UML 2.x của miền nghiệp vụ backend (đối chiếu nhánh main).
+% Tham chiếu tới thực thể khác được vẽ bằng liên kết; acknowledgedBy, changedBy ghi dạng thuộc tính kiểu User để tránh đường chéo.
+\documentclass[border=3pt]{standalone}
+\usepackage[no-math]{fontspec}
+\setmainfont{Times New Roman}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, UprightFont=*, BoldFont=* Bold, ItalicFont=* Italic, BoldItalicFont=* Bold Italic]
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.multipart,positioning,calc}
+\hyphenpenalty=10000
+\newcommand\cf{\fontsize{8.4}{9.9}\selectfont}
+\tikzset{
+  every picture/.append style={line width=0.5pt},
+  cls/.style 2 args={draw, fill=white, rectangle split, rectangle split parts=#1, rectangle split part align={center,left,left},
+              minimum width=#2, inner sep=2.2pt, font=\cf, anchor=north},
+  en/.style={draw, fill=white, rectangle split, rectangle split parts=2, rectangle split part align={center,left},
+             minimum width=26.5mm, inner sep=2.2pt, font=\cf, anchor=north west},
+  asc/.style={-{Stealth[length=2mm]}},
+  comp/.style={{Diamond[fill=black,length=3mm,width=2mm]}-},
+  dep/.style={-{Stealth[length=2mm]}, densely dashed},
+  m/.style={font=\fontsize{8}{9}\selectfont, inner sep=1.2pt, outer sep=0.5mm},
+}
+\newcommand\hd[2]{\begin{tabular}{@{}c@{}}{\fontsize{7.5}{8.5}\selectfont\itshape #1}\\\textbf{#2}\end{tabular}}
+\newcommand\at[1]{\begin{tabular}{@{}l@{}}#1\end{tabular}}
+\begin{document}
+\begin{tikzpicture}
+% tâm cột (cm) và bề rộng cột
+\def\ca{1.75} \def\cb{6.35} \def\cc{11.45} \def\cd{16.2}
+\def\colwa{35mm} \def\colwb{44mm} \def\colwc{46mm} \def\colwd{37mm}
+% ---------------- Hàng 1 ----------------
+\node[cls={2}{\colwa}] (log) at (\ca,0) {\hd{auth}{ActivityLog}\nodepart{two}\at{- id : UUID\\- userId : UUID\\- action : String\\- entityType : String\\- entityId : UUID\\- metadata : String\\- ipAddress : String\\- createdAt : Instant}};
+\node[cls={3}{\colwb}] (user) at (\cb,0) {\hd{auth}{User}\nodepart{two}\at{- id : UUID\\- username : String\\- email : String\\- passwordHash : String\\- fullname : String\\- role : Role\\- isActive : boolean\\- credentialsVersion : int\\- createdAt, updatedAt : Instant}\nodepart{three}\at{+ incrementCredentialsVersion()\\+ activate(), deactivate()}};
+\node[cls={2}{\colwc}] (dept) at (\cc,0) {\hd{auth}{Department}\nodepart{two}\at{- id : UUID\\- name : String\\- createdAt : Instant}};
+\node[cls={2}{\colwd}] (idem) at (\cd,0) {\hd{idempotency}{IdempotencyKeyRecord}\nodepart{two}\at{- id, actorId : UUID\\- operation : String\\- idempotencyKey : String\\- requestHash : String\\- responseStatus : Integer\\- responseLocation : String\\- responseBody : String\\- createdAt : Instant\\- completedAt : Instant\\- expiresAt : Instant}};
+% ---------------- Hàng 2 ----------------
+\def\rb{-6.4}
+\node[cls={2}{\colwa}] (bsh) at (\ca,\rb) {\hd{booking}{BookingStatusHistory}\nodepart{two}\at{- id : UUID\\- oldStatus : BookingStatus\\- newStatus : BookingStatus\\- changedBy : User [0..1]\\- reason : String\\- changedAt : Instant}};
+\node[cls={3}{\colwb}] (book) at (\cb,\rb) {\hd{booking}{Booking}\nodepart{two}\at{- id : UUID\\- startTime, endTime : Instant\\- status : BookingStatus\\- purpose : String\\- cancelReason : String\\- reminderSentAt : Instant\\- createdAt, updatedAt : Instant}\nodepart{three}\at{+ cancel(actor, reason, now)\\+ toTimeSlot() : TimeSlot}};
+\node[cls={3}{\colwc}] (res) at (\cc,\rb) {\hd{resource}{Resource}\nodepart{two}\at{- id : UUID\\- name, description : String\\- type : ResourceType\\- capacity : int\\- status : ResourceStatus\\- utilizationThreshold : BigDecimal\\- mapX, mapY : Integer\\- mapWidth, mapHeight : Integer\\- deletedAt : Instant}\nodepart{three}\at{+ changeStatus(next)\\+ placeOnMap(x, y, w, h)}};
+\node[cls={3}{\colwd}] (zone) at (\cd,\rb) {\hd{resource}{Zone}\nodepart{two}\at{- id : UUID\\- name : String\\- floor, building : String\\- floorMapUrl : String\\- floorMapWidth : Integer\\- floorMapHeight : Integer\\- deletedAt : Instant}\nodepart{three}\at{+ updateFloorMap(url, w, h)\\+ markDeleted(now)}};
+% ---------------- Hàng 3 ----------------
+\def\rc{-13.6}
+\node[cls={3}{\colwa}] (ts) at (\ca,\rc) {\hd{booking \guillemotleft record\guillemotright}{TimeSlot}\nodepart{two}\at{+ startTime : Instant\\+ endTime : Instant}\nodepart{three}\at{+ overlaps(other) : boolean}};
+\node[cls={2}{\colwa}] (rules) at (\ca,\rc-3.3) {\hd{booking \guillemotleft utility\guillemotright}{BookingTimeRules}\nodepart{two}\at{+ isOnGrid(slot, zone)\\+ isBoundary(time, zone)\\+ hasValidDuration(slot)}};
+\node[cls={2}{\colwb}] (noti) at (\cb,\rc) {\hd{notification}{Notification}\nodepart{two}\at{- id : UUID\\- userId : UUID\\- bookingId, alertId : UUID\\- eventType : NotificationType\\- dedupKey : String\\- title, message : String\\- read : boolean\\- readAt, createdAt : Instant}};
+\node[cls={3}{\colwc}] (alert) at (\cc,\rc) {\hd{analytics}{Alert}\nodepart{two}\at{- id : UUID\\- alertType, dedupKey : String\\- periodStartLocal : LocalDate\\- periodEndLocal : LocalDate\\- thresholdPercent : BigDecimal\\- actualPercent : BigDecimal\\- bookedMinutes : int\\- availableMinutes : int\\- status : AlertStatus\\- acknowledgedBy : User [0..1]\\- triggeredAt : Instant\\- acknowledgedAt : Instant\\- resolvedAt : Instant\\- resolutionReason : String}\nodepart{three}\at{+ updateMetrics(...)\\+ acknowledge(user)\\+ resolve(reason, now)}};
+\node[cls={2}{\colwd}] (sch) at (\cd,\rc) {\hd{resource}{ResourceSchedule}\nodepart{two}\at{- id : UUID\\- resourceId : UUID\\- dayOfWeek : short\\- startTime : LocalTime\\- endTime : LocalTime}};
+\node[cls={3}{\colwd}] (op) at (\cd,\rc-4.1) {\hd{resource \guillemotleft value\guillemotright}{OperatingSchedule}\nodepart{two}\at{- mergedByDay : Map\\- zone : ZoneId}\nodepart{three}\at{+ allows(start, end) : boolean}};
+% ---------------- Liệt kê ----------------
+\def\re{-22.0}
+\coordinate (e0) at (\ca-1.75,\re);
+\foreach \n/\v/\x/\w in {Role/{EMPLOYEE\\MANAGER\\ADMIN}/0/26mm, ResourceType/{ROOM\\EQUIPMENT\\DESK}/2.9/26mm, ResourceStatus/{AVAILABLE\\SUSPENDED\\DELETED}/5.8/26mm, BookingStatus/{CONFIRMED\\CANCELLED\\COMPLETED}/8.7/26mm, AlertStatus/{OPEN\\ACKNOWLEDGED\\RESOLVED}/11.6/26mm, NotificationType/{BOOKING\_CONFIRMED\\BOOKING\_REMINDER\\BOOKING\_CANCELLED\\UTILIZATION\_ALERT}/14.5/35.5mm}
+  \node[en, minimum width=\w] at ($(e0)+(\x,0)$) {\hd{\guillemotleft enumeration\guillemotright}{\n}\nodepart{two}\at{\v}};
+% ---------------- Liên kết ----------------
+\coordinate (y0) at (0,-1.6);
+\coordinate (y1) at (0,-1.0);
+\coordinate (y2) at (0,\rb-1.0);
+\coordinate (y3) at (0,\rc-1.2);
+\draw[asc] (log.east|-y0) -- node[m,pos=0,anchor=south west]{0..*} node[m,pos=1,anchor=north east]{0..1} (user.west|-y0);
+\draw[asc] (user.east|-y1) -- node[m,pos=0,anchor=south west]{0..*} node[m,pos=1,anchor=north east]{0..1} (dept.west|-y1);
+\draw[asc] (res.north) -- node[m,right,pos=0.12]{0..*} node[m,right,pos=0.88]{0..1} (dept.south);
+\draw[asc] (res.east|-y2) -- node[m,pos=0,anchor=south west]{0..*} node[m,pos=1,anchor=north east]{1} (zone.west|-y2);
+\draw[asc] (book.east|-y2) -- node[m,pos=0,anchor=south west]{0..*} node[m,pos=1,anchor=north east]{1} (res.west|-y2);
+\draw[comp] (book.west|-y2) -- node[m,pos=1,anchor=south west]{1..*} (bsh.east|-y2);
+\foreach \dx/\r/\mu/\p in {-1.45/user/1/0.32, 0/createdBy/1/0.62, 1.45/cancelledBy/0..1/0.32}
+  \draw[asc] ([xshift=\dx cm]book.north) -- node[m,fill=white,pos=\p,align=center]{\r\\\mu} ([xshift=\dx cm]user.south);
+\draw[dep] ([xshift=-14mm]book.south) |- ($(ts.north)+(0,0.45)$) -- (ts.north);
+\draw[dep] (rules.north) -- (ts.south);
+\draw[asc] (noti.north) -- node[m,right,pos=0.15]{0..*} node[m,right,pos=0.85]{0..1} (book.south);
+\draw[asc] (noti.east|-y3) -- node[m,pos=0,anchor=south west]{0..*} node[m,pos=1,anchor=north east]{0..1} (alert.west|-y3);
+\draw[asc] (alert.north) -- node[m,right,pos=0.15]{0..*} node[m,right,pos=0.85]{1} (res.south);
+\draw[comp] ([xshift=14mm]res.south) node[m,anchor=north west]{1} |- ($(sch.north)+(0,0.45)$) -- node[m,pos=1,anchor=south west]{0..*} (sch.north);
+\draw[dep] (op.north) -- (sch.south);
+\end{tikzpicture}
+\end{document}

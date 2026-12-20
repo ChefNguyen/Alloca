@@ -1,0 +1,30 @@
+% Sơ đồ tuần tự: làm mới phiên và đổi mật khẩu.
+\input{seq-common}
+\begin{document}
+\begin{tikzpicture}
+\actor{U}{0}{Người dùng}
+\participant{W}{2.55}{React App}
+\participant{F}{5.35}{Bộ lọc bảo mật\\(CSRF, JWT)}
+\participant{C}{8.3}{AuthController\\/ AuthService}
+\participant{J}{11.1}{JwtService}
+\database{D}{13.6}{PostgreSQL}
+\down{0.3}\fragstart{g3}{group}{[Làm mới phiên]}{-0.9}{14.75}
+\msg{W}{F}{\texttt{POST /auth/refresh} (cookie)}
+\msg{F}{C}{chuyển tiếp sau kiểm tra CSRF}
+\msg{C}{J}{kiểm tra refresh token}
+\msg{C}{D}{đọc \texttt{is\_active}, \texttt{credentials\_version}}
+\fragstart{a3}{alt}{[tài khoản bị khóa hoặc lệch \texttt{credentials\_version}]}{-0.6}{14.45}
+\ret{C}{W}{\textbf{401}, xóa cookie refresh}
+\fragelse{a3}{[hợp lệ]}
+\ret{C}{W}{\textbf{200 OK}, access token mới}
+\fragend{a3}
+\fragend{g3}
+\fragstart{g4}{group}{[Đổi mật khẩu]}{-0.9}{14.75}
+\msg{W}{C}{\texttt{POST /auth/change-password}}
+\msg[2]{C}{D}{cập nhật mật khẩu băm,\\tăng \texttt{credentials\_version}}
+\ret{C}{W}{\textbf{204 No Content}}
+\seqnote[2]{5.6}{14.45}{Refresh token cũ bị từ chối vì lệch \texttt{credentials\_version}. Access token còn hạn không bị thu hồi.}
+\fragend{g4}
+\lifelines
+\end{tikzpicture}
+\end{document}

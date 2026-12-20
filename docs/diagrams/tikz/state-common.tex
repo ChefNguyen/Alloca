@@ -1,0 +1,19 @@
+\documentclass[border=3pt]{standalone}
+\usepackage[no-math]{fontspec}
+\setmainfont{Times New Roman}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, UprightFont=*, BoldFont=* Bold, ItalicFont=* Italic, BoldItalicFont=* Bold Italic]
+\setmonofont{Courier New}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, Scale=0.88]
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\tikzset{
+  >={Stealth[length=2.2mm]}, every picture/.append style={line width=0.55pt},
+  st/.style={draw, rounded corners=2.5mm, minimum width=27mm, minimum height=9mm, font=\bfseries\fontsize{10}{12}\selectfont},
+  init/.style={circle, fill=black, minimum size=3.8mm, inner sep=0pt},
+  fin/.style={circle, draw, minimum size=3.8mm, inner sep=0pt, path picture={\fill (path picture bounding box.center) circle (1.2mm);}},
+  ch/.style={draw, diamond, aspect=1.5, minimum width=8mm, minimum height=5.5mm, inner sep=0pt},
+  lb/.style={font=\fontsize{9.5}{11}\selectfont, align=center, inner sep=2pt},
+  note/.style={draw, align=left, font=\fontsize{9}{10.5}\selectfont, text width=#1, inner sep=3pt,
+    append after command={\pgfextra{\draw[fill=white] ($(\tikzlastnode.north east)+(-2mm,0)$)--++(0,-2mm)--++(2mm,0);}}},
+  note/.default=34mm,
+}
+\usetikzlibrary{calc}

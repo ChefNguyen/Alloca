@@ -1,0 +1,69 @@
+% Macro TikZ dùng chung cho sơ đồ tuần tự UML 2.x của báo cáo Alloca.
+\documentclass[border=3pt]{standalone}
+\usepackage[no-math]{fontspec}
+\setmainfont{Times New Roman}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, UprightFont=*, BoldFont=* Bold, ItalicFont=* Italic, BoldItalicFont=* Bold Italic]
+\setmonofont{Courier New}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, Scale=0.88]
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric,backgrounds,calc}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\newcommand\msgfont{\fontsize{9.5}{11}\selectfont}
+\tikzset{
+  >={Stealth[length=2mm]}, every picture/.append style={line width=0.5pt},
+  head/.style={draw, fill=white, align=center, minimum width=23mm, minimum height=9mm, inner sep=2pt, font=\fontsize{9.5}{11}\selectfont\bfseries},
+  ml/.style={font=\msgfont, align=center, inner sep=1.5pt, fill=white, fill opacity=0.9, text opacity=1},
+  tag/.style={draw, fill=white, font=\fontsize{9}{10}\selectfont\bfseries, inner sep=2pt, anchor=north west},
+  guard/.style={font=\fontsize{9}{10.5}\selectfont\itshape, inner sep=2pt, anchor=north west},
+}
+% ---- trạng thái ----
+\newcounter{msgn}
+\def\seqy{0}
+\def\seqlist{}
+\newcommand\down[1]{\pgfmathsetmacro\seqy{\seqy-#1}\xdef\seqy{\seqy}}
+\newcommand\px[1]{\csname px@#1\endcsname}
+% ---- người tham gia ----
+\newcommand\participant[3]{% id, x, nhãn
+  \expandafter\xdef\csname px@#1\endcsname{#2}\xdef\seqlist{\seqlist,#1}%
+  \node[head] (H#1) at (#2,0) {#3};}
+\newcommand\actor[3]{%
+  \expandafter\xdef\csname px@#1\endcsname{#2}\xdef\seqlist{\seqlist,#1}%
+  \begin{scope}[shift={(#2,0.35)}, line width=0.6pt]
+    \draw (0,0.32) circle (0.11); \draw (0,0.21)--(0,-0.05); \draw (-0.16,0.12)--(0.16,0.12);
+    \draw (0,-0.05)--(-0.13,-0.25) (0,-0.05)--(0.13,-0.25);
+  \end{scope}
+  \node[font=\fontsize{9.5}{11}\selectfont\bfseries, align=center, anchor=north] (H#1) at (#2,0.05) {#3};}
+\newcommand\database[3]{%
+  \expandafter\xdef\csname px@#1\endcsname{#2}\xdef\seqlist{\seqlist,#1}%
+  \node[draw, fill=white, cylinder, shape border rotate=90, aspect=0.22, minimum width=20mm, minimum height=10mm, align=center, font=\fontsize{9.5}{11}\selectfont\bfseries] (H#1) at (#2,0) {#3};}
+\newcommand\lifelines{%
+  \down{0.35}%
+  \begin{scope}[on background layer]
+  \foreach \p in \seqlist {\ifx\p\empty\else \draw[densely dashed, gray!70!black] (H\p.south)--(\px{\p},\seqy);\fi}
+  \end{scope}}
+% ---- thông điệp: \msg[số dòng]{từ}{đến}{nội dung}; \ret: nét đứt ----
+\newcommand\msgbase[5]{% style, lines, from, to, text
+  \pgfmathsetmacro\dy{0.36+0.38*#2}\down{\dy}%
+  \stepcounter{msgn}%
+  \draw[#1] (\px{#3},\seqy)--(\px{#4},\seqy) node[ml, midway, above=0.5pt] {\textbf{\arabic{msgn}.}~#5};}
+\newcommand\msg[4][1]{\msgbase{->}{#1}{#2}{#3}{#4}}
+\newcommand\ret[4][1]{\msgbase{->, densely dashed}{#1}{#2}{#3}{#4}}
+\newcommand\self[3][1]{% vòng lặp lên chính nó
+  \pgfmathsetmacro\dy{0.3+0.38*#1}\down{\dy}\stepcounter{msgn}%
+  \draw[->] (\px{#2},\seqy)--++(0.45,0)--++(0,-0.32)--++(-0.45,0);
+  \node[ml, anchor=west] at (\px{#2}+0.55,\seqy-0.16) {\textbf{\arabic{msgn}.}~#3};\down{0.32}}
+% ---- khung kết hợp: \fragstart{khóa}{loại}{điều kiện}{xtrái}{xphải} ----
+\newcommand\fragstart[5]{\down{0.28}%
+  \expandafter\xdef\csname fy@#1\endcsname{\seqy}%
+  \expandafter\xdef\csname fl@#1\endcsname{#4}\expandafter\xdef\csname fr@#1\endcsname{#5}%
+  \node[tag] (T#1) at (#4,\seqy) {#2};
+  \node[guard, anchor=west] at ([xshift=1pt]T#1.east) {#3};
+  \down{0.32}}
+\newcommand\fragelse[2]{\down{0.22}% khóa, điều kiện
+  \draw[densely dashed] (\csname fl@#1\endcsname,\seqy)--(\csname fr@#1\endcsname,\seqy);
+  \node[guard] at (\csname fl@#1\endcsname,\seqy) {#2};\down{0.3}}
+\newcommand\fragend[1]{\down{0.22}%
+  \draw (\csname fl@#1\endcsname,\csname fy@#1\endcsname) rectangle (\csname fr@#1\endcsname,\seqy);}
+% ---- ghi chú: \seqnote[số dòng]{xtrái}{xphải}{nội dung} ----
+\newcommand\seqnote[4][1]{\down{0.22}%
+  \node[draw, fill=white, anchor=north west, align=left, font=\fontsize{9}{10.5}\selectfont, minimum width={(#3-#2)*1cm}, text width={(#3-#2)*1cm-6pt}, inner sep=3pt] (N) at (#2,\seqy) {#4};
+  \draw[fill=white] ($(N.north east)+(-1.8mm,0)$)--++(0,-1.8mm)--++(1.8mm,0);
+  \pgfmathsetmacro\dy{0.18+0.37*#1}\down{\dy}}

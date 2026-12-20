@@ -1,0 +1,57 @@
+% Sơ đồ C4 mức Component của container Backend API & Scheduler (đối chiếu com.alloca trên nhánh main).
+\documentclass[border=3pt]{standalone}
+\usepackage[no-math]{fontspec}
+\setmainfont{Times New Roman}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, UprightFont=*, BoldFont=* Bold, ItalicFont=* Italic, BoldItalicFont=* Bold Italic]
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.geometric,backgrounds}
+\hyphenpenalty=10000 \frenchspacing
+\newcommand\tp[1]{{\fontsize{7.8}{9}\selectfont[#1]}}
+\newcommand\ds[1]{{\fontsize{8.2}{9.4}\selectfont #1}}
+\newcommand\cn[1]{{\fontsize{7.8}{9}\selectfont #1}}
+\tikzset{
+  every picture/.append style={line width=0.5pt, font=\fontsize{9}{10.6}\selectfont},
+  cp/.style={draw, fill=white, rounded corners=2mm, align=center, inner sep=3pt, text width=#1, minimum height=24mm},
+  cp/.default=36mm,
+  ct/.style={draw, fill=white, rounded corners=2mm, align=center, inner sep=4pt, text width=#1},
+  cdb/.style={draw, fill=white, cylinder, shape border rotate=90, aspect=0.16, align=center, inner sep=3pt, text width=#1},
+  a/.style={-{Stealth[length=2.2mm]}},
+  l/.style={font=\fontsize{8.2}{9.4}\selectfont, fill=white, inner sep=1.2pt, align=center},
+}
+\begin{document}
+\begin{tikzpicture}
+\def\ca{1.9} \def\cb{6.2} \def\cc{10.5} \def\cd{14.8}
+\node[ct=64mm] (spa) at (\cb+2.15,0) {\textbf{Ứng dụng web (SPA)}\\\tp{Container: React 19, TypeScript, Vite}};
+% ---------------- Bảo mật ----------------
+\node[cp=150mm, minimum height=0mm] (sec) at (\cb+2.15,-2.9) {\textbf{Bảo mật và xử lý lỗi}\\\tp{Component: config, common, auth.security}\\\ds{\texttt{CookieAuthCsrfFilter} (Origin cho login/refresh/logout), \texttt{JwtAuthenticationFilter} (kiểm tra \texttt{is\_active}),\\\texttt{@EnableMethodSecurity} cho \texttt{@PreAuthorize} ở controller, \texttt{GlobalExceptionHandler} trả \texttt{application/problem+json}}};
+% ---------------- Mô-đun nghiệp vụ ----------------
+\def\ra{-6.7} \def\rb{-10.2}
+\node[cp] (auth) at (\ca,\ra) {\textbf{Xác thực và tổ chức}\\\tp{Component: auth}\\\cn{AuthService, UserService,\\DepartmentService,\\JwtService}\\\ds{\texttt{/auth}, \texttt{/users},\\\texttt{/departments}}};
+\node[cp] (res) at (\cb,\ra) {\textbf{Tài nguyên và lịch}\\\tp{Component: resource}\\\cn{ZoneService, ResourceService,\\ResourceScheduleService}\\\ds{\texttt{/zones}, \texttt{/resources}}};
+\node[cp] (ana) at (\cc,\ra) {\textbf{Phân tích và cảnh báo}\\\tp{Component: analytics}\\\cn{AnalyticsService,\\AlertEvaluationJob,\\AlertEvaluationWorker}\\\ds{\texttt{/analytics}, \texttt{/alerts}}};
+\node[cp] (map) at (\cd,\ra) {\textbf{Sơ đồ tầng 2D}\\\tp{Component: floormap}\\\cn{FloorMapService,\\FloorMapImageValidator,\\HybridFloorMapStorage}\\\ds{\texttt{/zones/\{id\}/floor-map}}};
+\node[cp] (idem) at (\ca,\rb) {\textbf{Idempotency}\\\tp{Component: idempotency}\\\cn{IdempotencyService,\\IdempotencyKeyCleanupJob}\\\ds{khóa giữ 24 giờ}};
+\node[cp] (book) at (\cb,\rb) {\textbf{Đặt chỗ}\\\tp{Component: booking}\\\cn{BookingService (FOR UPDATE),\\BookingQueryService,\\BookingCompletionJob}\\\ds{\texttt{/bookings}}};
+\node[cp] (noti) at (\cc,\rb) {\textbf{Thông báo}\\\tp{Component: notification}\\\cn{NotificationService,\\NotificationDeliveryJob,\\ReminderWorker}\\\ds{\texttt{/notifications},\\\texttt{/system/settings}}};
+% ---------------- Repository ----------------
+\node[cp=120mm, minimum height=0mm] (repo) at (\cb,-14.0) {\textbf{Repository}\\\tp{Component: Spring Data JPA, gói repository của từng mô-đun}\\\ds{Truy vấn JPA và JDBC, khóa dòng \texttt{SELECT \dots{} FOR UPDATE}}};
+\coordinate (mlow) at ($(book.south)+(0,-7mm)$);
+\begin{scope}[on background layer]
+  \node[draw, densely dotted, fit=(auth)(map)(idem)(noti)(mlow), inner xsep=2.5mm, inner ysep=4mm, yshift=1.5mm] (mods) {};
+  \node[draw, densely dashed, fit=(sec)(mods)(repo), inner xsep=3mm, inner ysep=4mm, yshift=2mm] (bd) {};
+\end{scope}
+\node[anchor=north west, inner sep=2pt, font=\fontsize{8.2}{9.4}\selectfont\itshape] at ([xshift=1mm,yshift=-0.5mm]mods.north west) {Mô-đun nghiệp vụ \texttt{com.alloca.*} (controller \(\rightarrow\) service)};
+\node[anchor=north west, inner sep=2pt] at ([xshift=1mm,yshift=-0.5mm]bd.north west) {\textbf{Backend API \& Scheduler} \tp{Container: Spring Boot 3.5.7, Java 17}};
+% ---------------- Bên ngoài ----------------
+\node[cdb=60mm] (db) at (\cb,-17.6) {\textbf{Cơ sở dữ liệu}\\\tp{Container: Amazon RDS PostgreSQL 16}\\\ds{13 bảng, Flyway V1--V8}};
+\node[cdb=34mm] (s3) at (\cd,-17.6) {\textbf{Kho ảnh mặt bằng}\\\tp{Container: Amazon S3}\\\ds{hoặc thư mục cục bộ}};
+% ---------------- Quan hệ ----------------
+\draw[a] (spa) -- node[l]{REST \texttt{/api/v1}, JSON/HTTPS qua Edge Proxy} (sec);
+\draw[a] (sec.south -| \cb+2.15,0) -- node[l]{yêu cầu đã xác thực tới controller} (mods.north -| \cb+2.15,0);
+\draw[a] ([xshift=-8mm]book.south) |- node[l,pos=0.72]{đăng ký khóa} ($(idem.south)+(0,-5.5mm)$) -- (idem.south);
+\draw[a] ([xshift=8mm]book.south) |- node[l,pos=0.72]{ghi cùng giao dịch} ($(noti.south)+(0,-5.5mm)$) -- (noti.south);
+\draw[a] (ana) -- node[l,right=0.8mm,fill=none]{gửi thông báo cảnh báo} (noti);
+\draw[a] (mods.south -| \cb,0) -- node[l,right=0.8mm,fill=none]{đọc/ghi} (repo.north -| \cb,0);
+\draw[a] (repo) -- node[l]{JDBC TLS} (db);
+\draw[a] (map) -- node[l,pos=0.62]{lưu và đọc ảnh} (s3);
+\end{tikzpicture}
+\end{document}

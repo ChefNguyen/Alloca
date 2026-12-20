@@ -1,0 +1,20 @@
+% Máy trạng thái UML 2.x của tài nguyên (Resource).
+\input{state-common}
+\begin{document}
+\fontsize{10}{12}\selectfont
+\begin{tikzpicture}
+\node[init] (i) at (0,0) {};
+\node[ch, below=7mm of i] (k) {};
+\node[st, below=13mm of k] (a) {AVAILABLE};
+\node[st, below=20mm of a] (s) {SUSPENDED};
+\node[st, below=22mm of s] (d) {DELETED};
+\node[fin, below=8mm of d] (f) {};
+\draw[->] (i)--node[lb,right]{tạo mới}(k);
+\draw[->] (k)--node[lb,left]{[mặc định]}(a);
+\draw[->] (k.east) -- ++(24mm,0) |- node[lb,pos=0.25,right,text width=24mm]{[tạo với\\\texttt{SUSPENDED}]}(s.east);
+\draw[->] ([xshift=-5mm]a.south)--node[lb,left]{tạm ngưng}([xshift=-5mm]s.north);
+\draw[->] ([xshift=5mm]s.north)--node[lb,right]{kích hoạt lại}([xshift=5mm]a.south);
+\draw[->] (s)--node[lb,left,text width=33mm,align=right]{xóa mềm [không còn\\lượt đặt \texttt{CONFIRMED}\\chưa kết thúc]}(d);
+\draw[->] (d)--(f);
+\end{tikzpicture}
+\end{document}

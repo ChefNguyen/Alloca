@@ -1,0 +1,38 @@
+% Sơ đồ tuần tự: đăng nhập và kiểm tra Bearer token.
+\input{seq-common}
+\begin{document}
+\begin{tikzpicture}
+\actor{U}{0}{Người dùng}
+\participant{W}{2.55}{React App}
+\participant{F}{5.35}{Bộ lọc bảo mật\\(CSRF, JWT)}
+\participant{C}{8.3}{AuthController\\/ AuthService}
+\participant{J}{11.1}{JwtService}
+\database{D}{13.6}{PostgreSQL}
+\down{0.3}
+\fragstart{g1}{group}{[Đăng nhập]}{-0.9}{14.75}
+\msg{U}{W}{nhập tài khoản}
+\msg[2]{W}{F}{\texttt{POST /auth/login}\\(\texttt{Origin}, \texttt{X-Requested-With})}
+\msg{F}{C}{chuyển tiếp yêu cầu}
+\msg{C}{D}{tìm người dùng theo tên đăng nhập}
+\ret{D}{C}{mật khẩu băm, \texttt{is\_active}, \texttt{credentials\_version}}
+\fragstart{a1}{alt}{[sai mật khẩu hoặc tài khoản bị khóa]}{-0.6}{14.45}
+\ret{C}{W}{\textbf{401 Unauthorized}}
+\fragelse{a1}{[hợp lệ]}
+\msg[2]{C}{J}{ký access token (30 phút) và refresh\\token (7 ngày, kèm \texttt{credentials\_version})}
+\ret[2]{C}{W}{\textbf{200 OK}, access token;\\refresh token trong cookie HttpOnly}
+\fragend{a1}
+\fragend{g1}
+\fragstart{g2}{group}{[Mỗi yêu cầu kèm \texttt{Authorization: Bearer}]}{-0.9}{14.75}
+\msg{W}{F}{gọi API nghiệp vụ}
+\msg{F}{J}{kiểm tra chữ ký, hạn và loại token}
+\msg{F}{D}{tải người dùng, kiểm tra \texttt{is\_active}}
+\fragstart{a2}{alt}{[token sai, hết hạn hoặc tài khoản bị khóa]}{-0.6}{14.45}
+\ret{F}{W}{\textbf{401 Unauthorized}}
+\fragelse{a2}{[hợp lệ]}
+\msg{F}{C}{chuyển yêu cầu kèm principal}
+\ret{C}{W}{phản hồi nghiệp vụ}
+\fragend{a2}
+\fragend{g2}
+\lifelines
+\end{tikzpicture}
+\end{document}
