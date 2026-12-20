@@ -1,111 +1,152 @@
-\clearpage
 \subsection{Giao diện người dùng}
 \subsubsection{Đăng nhập và hồ sơ cá nhân}
-Các ảnh trong mục này được chụp ngày 20/12/2026 trên bản triển khai tại \texttt{alloca.hcmut.workers.dev}. Sau khi đăng nhập (UC-01), người dùng mở hồ sơ để xem thông tin và chọn giao diện sáng (UC-03).\par\medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.35\textheight,keepaspectratio]{Images/ui/login.jpg}\par
-\captionof{figure}{Biểu mẫu đăng nhập Alloca.}\label{fig:ui-login}\par}
+Các ảnh trong mục này được chụp ngày 20/12/2026 trên bản triển khai tại \texttt{alloca.hcmut.workers.dev}.\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/login.jpg}\par
+\caption{Biểu mẫu đăng nhập Alloca.}\label{fig:ui-login}\par
+\end{figure}
 \medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.35\textheight,keepaspectratio]{Images/ui/profile.jpg}\par
-\captionof{figure}{Hồ sơ tài khoản và tùy chọn giao diện.}\label{fig:ui-profile}\par}
+Hình~\ref{fig:ui-login} là biểu mẫu đăng nhập gồm tên đăng nhập và mật khẩu (UC-01).\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/profile.jpg}\par
+\caption{Hồ sơ tài khoản và tùy chọn giao diện.}\label{fig:ui-profile}\par
+\end{figure}
 \medskip
-\clearpage
+Hình~\ref{fig:ui-profile} là trang cài đặt mà người dùng mở sau khi đăng nhập để xem hồ sơ, chọn giao diện sáng hoặc tối và đổi mật khẩu (UC-03). Vai trò, phòng ban và trạng thái tài khoản chỉ được đọc vì do quản trị viên quản lý.\par\medskip
 \subsubsection{Tra cứu và đặt phòng trên lịch chung}
-Trên lịch ngày 21/12, người dùng có thể so sánh giờ trống giữa các phòng (UC-10, UC-11). Khi chọn ô 9 giờ của Lotus B, biểu mẫu điền sẵn phòng và khoảng giờ. Người có quyền đặt hộ có thể đổi người nhận chỗ (UC-12, UC-13).\par\medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/timetable.jpg}\par
-\captionof{figure}{Lịch tài nguyên theo từng khoảng 30 phút.}\label{fig:ui-timetable}\par}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/timetable.jpg}\par
+\caption{Lịch tài nguyên theo từng khoảng 30 phút.}\label{fig:ui-timetable}\par
+\end{figure}
 \medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/reserve.jpg}\par
-\captionof{figure}{Biểu mẫu đặt phòng Lotus B với trường người tham dự.}\label{fig:ui-reserve}\par}
+Hình~\ref{fig:ui-timetable} là lịch chung ngày 21/12. Mỗi hàng là một tài nguyên được nhóm theo khu vực, mỗi cột là một ô 30 phút, chú giải màu phân biệt ô trống, đã đặt, ngoài giờ và tạm ngưng. Người dùng lọc theo khu vực, tên, loại, ngày và sức chứa để so sánh giờ trống giữa các phòng (UC-10, UC-11).\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/reserve.jpg}\par
+\caption{Biểu mẫu đặt phòng Lotus B với trường người tham dự.}\label{fig:ui-reserve}\par
+\end{figure}
 \medskip
-\clearpage
+Hình~\ref{fig:ui-reserve} là hộp thoại đặt chỗ mở ra khi chọn ô 9 giờ của Lotus B; phòng và khoảng giờ đã được điền sẵn. Người có quyền đặt hộ có thể đổi người nhận chỗ ở trường \textit{Book for} (UC-12, UC-13).\par\medskip
 \subsubsection{Lịch và danh sách đặt chỗ cá nhân}
-Lịch tháng ghi nhận hai lượt đặt của tài khoản demo vào ngày 19/12. Cả hai đã bị hủy. Người dùng vẫn có thể tra cứu lý do hủy trong danh sách cá nhân (UC-14, UC-15).\par\medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/calendar.jpg}\par
-\captionof{figure}{Lịch tháng và các lượt đặt trong ngày được chọn.}\label{fig:ui-calendar}\par}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/calendar.jpg}\par
+\caption{Lịch tháng và các lượt đặt trong ngày được chọn.}\label{fig:ui-calendar}\par
+\end{figure}
 \medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/bookings.jpg}\par
-\captionof{figure}{Hai lượt đặt đã hủy trong phạm vi cá nhân.}\label{fig:ui-bookings}\par}
+Hình~\ref{fig:ui-calendar} là lịch tháng của tài khoản demo. Ngày 19/12 có hai lượt đặt; cột bên phải liệt kê giờ, phòng và trạng thái của từng lượt, cả hai đều đã bị hủy.\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/bookings.jpg}\par
+\caption{Hai lượt đặt đã hủy trong phạm vi cá nhân.}\label{fig:ui-bookings}\par
+\end{figure}
 \medskip
-\clearpage
+Hình~\ref{fig:ui-bookings} là danh sách đặt chỗ cá nhân, mỗi dòng ghi lý do hủy và có nút xem chi tiết, lịch sử (UC-14, UC-15).\par\medskip
 \subsubsection{Tra cứu lịch sử theo quyền}
-Khi chuyển sang phạm vi toàn hệ thống, quản trị viên thấy 26 lượt đặt trong dữ liệu demo. Mở lịch sử của lượt đặt Lotus C cho biết thời điểm xác nhận và hoàn tất (UC-14).\par\medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/all.jpg}\par
-\captionof{figure}{Danh sách đặt chỗ trong phạm vi quản trị viên.}\label{fig:ui-all}\par}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/all.jpg}\par
+\caption{Danh sách đặt chỗ trong phạm vi quản trị viên.}\label{fig:ui-all}\par
+\end{figure}
 \medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/history.jpg}\par
-\captionof{figure}{Lịch sử trạng thái của lượt đặt Lotus C.}\label{fig:ui-history}\par}
+Hình~\ref{fig:ui-all} là danh sách đặt chỗ khi quản trị viên chuyển phạm vi sang toàn hệ thống. Dữ liệu demo có 26 lượt đặt, mỗi dòng ghi chủ lượt đặt và người tạo.\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/history.jpg}\par
+\caption{Lịch sử trạng thái của lượt đặt Lotus C.}\label{fig:ui-history}\par
+\end{figure}
 \medskip
-\clearpage
+Hình~\ref{fig:ui-history} là hộp thoại lịch sử của lượt đặt Lotus C, cho biết thời điểm xác nhận và thời điểm hệ thống chuyển lượt đặt sang hoàn tất (UC-14).\par\medskip
 \subsubsection{Thông tin tài nguyên và số liệu sử dụng}
-Từ danh sách đặt chỗ, người dùng có thể mở thông tin và lịch hoạt động của phòng Lotus C (UC-10). Trên trang phân tích, phòng này đứng đầu về tỷ lệ sử dụng. Tổng thời gian đặt của bảy tài nguyên là 72 giờ, tương ứng 21,4\% tổng giờ hoạt động trong kỳ (UC-18).\par\medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/resource.jpg}\par
-\captionof{figure}{Thông tin phòng họp Lotus C và lịch hoạt động.}\label{fig:ui-resource}\par}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/resource.jpg}\par
+\caption{Thông tin phòng họp Lotus C và lịch hoạt động.}\label{fig:ui-resource}\par
+\end{figure}
 \medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/analytics.jpg}\par
-\captionof{figure}{Tỷ lệ đặt chỗ, xu hướng và phân bố theo trạng thái.}\label{fig:ui-analytics}\par}
+Hình~\ref{fig:ui-resource} là trang chi tiết phòng Lotus C, mở từ danh sách đặt chỗ. Trang ghi sức chứa, phạm vi phòng ban, ngưỡng cảnh báo và giờ hoạt động từng ngày trong tuần (UC-10).\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/analytics.jpg}\par
+\caption{Tỷ lệ đặt chỗ, xu hướng và phân bố theo trạng thái.}\label{fig:ui-analytics}\par
+\end{figure}
 \medskip
-\clearpage
+Hình~\ref{fig:ui-analytics} là trang phân tích trong 7 ngày. Các ô chỉ số cho biết tổng thời gian đặt của bảy tài nguyên là 72 giờ, tương ứng 21,4\% tổng giờ hoạt động; biểu đồ đường thể hiện xu hướng đặt theo ngày và biểu đồ vòng thể hiện phân bố trạng thái. Lotus C đứng đầu về tỷ lệ sử dụng (UC-18).\par\medskip
 \subsubsection{Thông báo và trợ giúp}
-Chuông thông báo mở danh sách sự kiện ngay trên lịch (UC-16). Người dùng có thể đánh dấu đã đọc hoặc mở trang trợ giúp để tra cứu cách đặt chỗ và các phím tắt.\par\medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/notifications.jpg}\par
-\captionof{figure}{Thông báo về các lượt đặt trên lịch chung.}\label{fig:ui-notifications}\par}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/notifications.jpg}\par
+\caption{Thông báo về các lượt đặt trên lịch chung.}\label{fig:ui-notifications}\par
+\end{figure}
 \medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/help.jpg}\par
-\captionof{figure}{Hướng dẫn đặt chỗ và phím tắt.}\label{fig:ui-help}\par}
+Hình~\ref{fig:ui-notifications} là danh sách thông báo mở từ biểu tượng chuông trên lịch chung, gồm cảnh báo vượt ngưỡng và các thông báo xác nhận, hủy đặt chỗ. Người dùng có thể chỉ xem thông báo chưa đọc hoặc đánh dấu tất cả đã đọc (UC-16).\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/help.jpg}\par
+\caption{Hướng dẫn đặt chỗ và phím tắt.}\label{fig:ui-help}\par
+\end{figure}
 \medskip
-\clearpage
+Hình~\ref{fig:ui-help} là trang trợ giúp với các câu hỏi thường gặp về đặt chỗ và bảng phím tắt.\par\medskip
 \subsubsection{Quản lý người dùng và phòng ban}
-Quản trị viên kiểm tra vai trò và phòng ban của từng tài khoản (UC-04). Danh sách phòng ban cho phép tra cứu và chỉnh sửa thông tin đơn vị (UC-05).\par\medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/users.jpg}\par
-\captionof{figure}{Tài khoản demo và quyền truy cập.}\label{fig:ui-users}\par}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/users.jpg}\par
+\caption{Tài khoản demo và quyền truy cập.}\label{fig:ui-users}\par
+\end{figure}
 \medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/departments.jpg}\par
-\captionof{figure}{Các phòng ban trong tổ chức.}\label{fig:ui-departments}\par}
+Hình~\ref{fig:ui-users} là danh sách tài khoản trong trang quản trị. Mỗi dòng ghi phòng ban, vai trò, trạng thái và có nút sửa hoặc vô hiệu hóa tài khoản (UC-04).\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/departments.jpg}\par
+\caption{Các phòng ban trong tổ chức.}\label{fig:ui-departments}\par
+\end{figure}
 \medskip
-\clearpage
+Hình~\ref{fig:ui-departments} là danh sách phòng ban, mỗi thẻ ghi ngày tạo và có thao tác sửa, xóa (UC-05).\par\medskip
 \subsubsection{Quản lý tài nguyên}
-Bảng quản trị hiển thị loại, khu vực, sức chứa và trạng thái của từng tài nguyên (UC-08). Khi thêm tài nguyên, quản trị viên khai báo các thông tin này trong biểu mẫu (UC-07).\par\medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/assets.jpg}\par
-\captionof{figure}{Danh mục tài nguyên trong trang quản trị.}\label{fig:ui-assets}\par}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/assets.jpg}\par
+\caption{Danh mục tài nguyên trong trang quản trị.}\label{fig:ui-assets}\par
+\end{figure}
 \medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/asset-form.jpg}\par
-\captionof{figure}{Biểu mẫu thêm tài nguyên.}\label{fig:ui-asset-form}\par}
+Hình~\ref{fig:ui-assets} là danh mục tài nguyên trong trang quản trị, hiển thị loại, khu vực, phòng ban, sức chứa và trạng thái của từng tài nguyên (UC-08).\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/asset-form.jpg}\par
+\caption{Biểu mẫu thêm tài nguyên.}\label{fig:ui-asset-form}\par
+\end{figure}
 \medskip
-\clearpage
+Hình~\ref{fig:ui-asset-form} là biểu mẫu thêm tài nguyên, nơi quản trị viên khai báo tên, loại, sức chứa, khu vực, phòng ban sở hữu, ngưỡng cảnh báo và trạng thái ban đầu (UC-07).\par\medskip
 \subsubsection{Lịch hoạt động và cấu hình chung}
-Giờ mở cửa được đặt riêng cho từng tài nguyên và từng ngày trong tuần (UC-09). Quản trị viên thiết lập thời gian nhắc lịch và ngưỡng cảnh báo mặc định ở cấp hệ thống (UC-17).\par\medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/schedule.jpg}\par
-\captionof{figure}{Giờ hoạt động của Bamboo A theo ngày trong tuần.}\label{fig:ui-schedule}\par}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/schedule.jpg}\par
+\caption{Giờ hoạt động của Bamboo A theo ngày trong tuần.}\label{fig:ui-schedule}\par
+\end{figure}
 \medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/settings.jpg}\par
-\captionof{figure}{Cấu hình nhắc lịch và ngưỡng sử dụng.}\label{fig:ui-settings}\par}
+Hình~\ref{fig:ui-schedule} là hộp thoại giờ hoạt động của Bamboo A. Mỗi ngày trong tuần có thể có một hoặc nhiều khung giờ; ngày không có khung giờ được coi là đóng cửa (UC-09).\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/settings.jpg}\par
+\caption{Cấu hình nhắc lịch và ngưỡng sử dụng.}\label{fig:ui-settings}\par
+\end{figure}
 \medskip
-\clearpage
+Hình~\ref{fig:ui-settings} là trang cấu hình chung, nơi quản trị viên đặt thời gian nhắc lịch (đang là 15 phút) và xem ngưỡng cảnh báo mặc định 85\% (UC-17).\par\medskip
 \subsubsection{Sơ đồ và vị trí tài nguyên}
-Quản trị viên chọn khu vực, tải ảnh mặt bằng rồi đánh dấu vị trí từng tài nguyên (UC-06, UC-19, UC-20). Các vùng đã đánh dấu giúp người dùng nhận ra phòng trên sơ đồ (UC-21).\par\medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/zones.jpg}\par
-\captionof{figure}{Ảnh mặt bằng của các khu vực Lotus và Bamboo.}\label{fig:ui-zones}\par}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/zones.jpg}\par
+\caption{Ảnh mặt bằng của các khu vực Lotus và Bamboo.}\label{fig:ui-zones}\par
+\end{figure}
 \medskip
-{\centering
-\includegraphics[width=\linewidth,height=0.375\textheight,keepaspectratio]{Images/ui/editor.jpg}\par
-\captionof{figure}{Vị trí tài nguyên trên sơ đồ Lotus.}\label{fig:ui-editor}\par}
+Hình~\ref{fig:ui-zones} là danh sách khu vực. Mỗi thẻ hiển thị ảnh mặt bằng 1440$\times$900 px cùng các nút gán vị trí, thay ảnh và xóa (UC-06, UC-19).\par\medskip
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth,height=0.33\textheight,keepaspectratio]{Images/ui/editor.jpg}\par
+\caption{Vị trí tài nguyên trên sơ đồ Lotus.}\label{fig:ui-editor}\par
+\end{figure}
 \medskip
+Hình~\ref{fig:ui-editor} là trình gán tọa độ của khu vực Lotus: quản trị viên chọn tài nguyên ở cột phải rồi kéo vùng trên ảnh, tọa độ được lưu theo pixel của ảnh gốc (UC-20). Các vùng đã đánh dấu giúp người dùng nhận ra phòng trên sơ đồ (UC-21).\par\medskip

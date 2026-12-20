@@ -1,34 +1,42 @@
 \subsection{Thiết kế cơ sở dữ liệu quan hệ PostgreSQL}
 
-Cơ sở dữ liệu của Alloca được thiết kế hướng đến tính toàn vẹn tham chiếu nghiêm ngặt (sử dụng \texttt{ON DELETE RESTRICT} cho hầu hết khóa ngoại nhằm ngăn mất dữ liệu kiểm toán lịch sử), lưu trữ mọi dấu thời gian theo chuẩn UTC (\texttt{TIMESTAMPTZ}) và dùng khóa chính \texttt{UUIDv7} sinh ở tầng ứng dụng. Sơ đồ thực thể -- liên kết mở rộng (\textit{Enhanced Entity-Relationship Diagram -- EER}) theo chuẩn giáo trình Elmasri \& Navathe (gồm thực thể mạnh/yếu, liên kết hình thoi với tỷ số bản số \texttt{1}/\texttt{N}, nét đơn/đôi phân biệt tham gia tùy chọn và bắt buộc, thuộc tính đơn/phức hợp/suy diễn và quan hệ chuyên biệt hóa rời nhau \texttt{(d)} kèm ký hiệu tập con $\subset$ cho \texttt{User} và \texttt{Resource}) được trình bày theo hai mức. Hình~\ref{fig:erd_overview} là sơ đồ tổng quan, gồm đủ 13 thực thể, các liên kết, bản số và ràng buộc tham gia nhưng không vẽ thuộc tính. Thuộc tính được vẽ ở ba hình chi tiết để giữ cỡ chữ đọc được khi in: Hình~\ref{fig:erd_diagram} gồm người dùng, tổ chức, tài nguyên, lịch hoạt động, cấu hình và nhật ký; Hình~\ref{fig:erd_booking} gồm đặt chỗ, lịch sử trạng thái và cảnh báo; Hình~\ref{fig:erd_notification} gồm thông báo và bảng \texttt{notification\_outbox}. Thực thể viền đứt là tham chiếu sang phần khác. Sơ đồ lược bỏ cột thời điểm tạo và cập nhật (\texttt{created\_at}, \texttt{updated\_at}) và khóa ngoại vì đã thể hiện bằng liên kết; chi tiết cột của các bảng chính nằm ở Bảng~\ref{tab:col_users_zones}, Bảng~\ref{tab:col_bookings_alerts} và Bảng~\ref{tab:col_idempotency_keys}.
+Cơ sở dữ liệu của Alloca được thiết kế hướng đến tính toàn vẹn tham chiếu nghiêm ngặt (sử dụng \texttt{ON DELETE RESTRICT} cho hầu hết khóa ngoại nhằm ngăn mất dữ liệu kiểm toán lịch sử), lưu trữ mọi dấu thời gian theo chuẩn UTC (\texttt{TIMESTAMPTZ}) và dùng khóa chính \texttt{UUIDv7} sinh ở tầng ứng dụng. Sơ đồ thực thể -- liên kết mở rộng (\textit{Enhanced Entity-Relationship Diagram -- EER}) theo chuẩn giáo trình Elmasri \& Navathe (gồm thực thể mạnh/yếu, liên kết hình thoi với tỷ số bản số \texttt{1}/\texttt{N}, nét đơn/đôi phân biệt tham gia tùy chọn và bắt buộc, thuộc tính đơn/phức hợp/suy diễn và quan hệ chuyên biệt hóa rời nhau \texttt{(d)} kèm ký hiệu tập con $\subset$ cho \texttt{User} và \texttt{Resource}) được trình bày theo hai mức. Sơ đồ tổng quan chỉ vẽ thực thể và liên kết; thuộc tính được vẽ ở ba sơ đồ chi tiết để giữ cỡ chữ đọc được khi in. Sơ đồ lược bỏ cột thời điểm tạo và cập nhật (\texttt{created\_at}, \texttt{updated\_at}) và khóa ngoại vì đã thể hiện bằng liên kết; chi tiết cột của các bảng chính nằm ở Bảng~\ref{tab:col_users_zones}, Bảng~\ref{tab:col_bookings_alerts} và Bảng~\ref{tab:col_idempotency_keys}.
 
-\begin{figure}[p]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{Images/diagrams/eer-overview.pdf}
+\includegraphics[width=\textwidth,height=\dimexpr\textheight-6.5cm\relax,keepaspectratio]{Images/diagrams/eer-overview.pdf}
 \caption{Sơ đồ EER tổng quan của Alloca (thuộc tính xem Hình~\ref{fig:erd_diagram}--\ref{fig:erd_notification})}
 \label{fig:erd_overview}
 \end{figure}
 
-\begin{figure}[p]
+Hình~\ref{fig:erd_overview} là sơ đồ tổng quan, gồm đủ 13 thực thể và 21 liên kết cùng bản số và ràng buộc tham gia, nhưng không vẽ thuộc tính. \texttt{User} được vẽ thành dải ngang ở trên cùng vì tham gia nhiều liên kết nhất: thuộc một \texttt{Department}, ghi \texttt{ActivityLog}, cập nhật \texttt{AppSettings}, sở hữu \texttt{IdempotencyKey}, đặt, tạo hộ và hủy \texttt{Booking}, xác nhận \texttt{Alert}, nhận thông báo. Phía tài nguyên, \texttt{Resource} thuộc một \texttt{Zone}, có thể thuộc một \texttt{Department} và sở hữu thực thể yếu \texttt{ResourceSchedule}. Mỗi \texttt{Booking} giữ chỗ trên một tài nguyên và có nhiều \texttt{BookingStatusHistory}; tài nguyên vượt ngưỡng sinh \texttt{Alert}. Cuối cùng, \texttt{Notification} và \texttt{NotificationOutbox} cùng trỏ tới một lượt đặt hoặc một cảnh báo. Ở các điểm giao nhau, đường liên kết được ngắt quãng để dễ dò theo.
+
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{Images/diagrams/eer-org.pdf}
+\includegraphics[width=\textwidth,height=\dimexpr\textheight-6.5cm\relax,keepaspectratio]{Images/diagrams/eer-org.pdf}
 \caption{Sơ đồ EER (a): người dùng, tổ chức, tài nguyên, lịch hoạt động, cấu hình và nhật ký}
 \label{fig:erd_diagram}
 \end{figure}
 
+Hình~\ref{fig:erd_diagram} là sơ đồ chi tiết (a), gồm phần tổ chức và tài nguyên. \texttt{User} được chuyên biệt hóa rời nhau (\texttt{d}) thành \texttt{Employee}, \texttt{Manager} và \texttt{Admin} theo vai trò; \texttt{Resource} được chuyên biệt hóa thành \texttt{Room}, \texttt{Equipment} và \texttt{Desk} theo loại. Hai thuộc tính phức hợp đáng chú ý là \texttt{FloorMap} của \texttt{Zone} (đường dẫn và kích thước ảnh) và \texttt{MapPosition} của \texttt{Resource} (tọa độ, kích thước vùng trên ảnh). \texttt{ResourceSchedule} là thực thể yếu (viền đôi), chỉ tồn tại cùng tài nguyên chủ; mỗi bản ghi là một khung giờ \texttt{TimeWindow} trong một thứ của tuần. Sơ đồ cũng vẽ thuộc tính của \texttt{Department}, \texttt{AppSettings}, \texttt{ActivityLog} và \texttt{IdempotencyKey}; thuộc tính gạch chân là khóa. Chú giải ở góc sơ đồ giải thích các ký hiệu dùng chung cho cả ba sơ đồ chi tiết.
+
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{Images/diagrams/eer-booking.pdf}
+\includegraphics[width=\textwidth,height=\dimexpr\textheight-6.5cm\relax,keepaspectratio]{Images/diagrams/eer-booking.pdf}
 \caption{Sơ đồ EER (b): đặt chỗ, lịch sử trạng thái và cảnh báo}
 \label{fig:erd_booking}
 \end{figure}
 
+Hình~\ref{fig:erd_booking} là sơ đồ chi tiết (b) cho đặt chỗ và cảnh báo. \texttt{User} và \texttt{Resource} được vẽ thành dải viền đứt vì đã mô tả ở sơ đồ (a). Một \texttt{Booking} liên kết với \texttt{User} qua ba vai trò: người sở hữu (\textit{Books}), người tạo (\textit{Creates}) và người hủy (\textit{Cancels}, tham gia tùy chọn), đồng thời giữ chỗ trên đúng một tài nguyên (\textit{Reserves}). Khoảng thời gian đặt là thuộc tính phức hợp \texttt{BookingPeriod} gồm giờ bắt đầu và kết thúc. Mỗi lần đổi trạng thái sinh một \texttt{BookingStatusHistory} (\textit{HasHistory}); người thực hiện được ghi qua \textit{ChangedBy} và có thể để trống khi do job hệ thống. Ở nửa dưới, tài nguyên sinh \texttt{Alert} (\textit{Triggers}); cảnh báo có thuộc tính phức hợp kỳ đánh giá (\texttt{EvalPeriod}), thuộc tính suy diễn \texttt{actual\_percent} (viền đứt) và có thể được một người dùng xác nhận (\textit{Acknowledges}).
+
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{Images/diagrams/eer-notification.pdf}
+\includegraphics[width=\textwidth,height=\dimexpr\textheight-6.5cm\relax,keepaspectratio]{Images/diagrams/eer-notification.pdf}
 \caption{Sơ đồ EER (c): thông báo trong ứng dụng và \texttt{notification\_outbox}}
 \label{fig:erd_notification}
 \end{figure}
+
+Hình~\ref{fig:erd_notification} là sơ đồ chi tiết (c) cho thông báo. \texttt{Notification} là thông báo hiển thị trong ứng dụng, mỗi bản ghi thuộc một người nhận (\textit{Receives}). \texttt{NotificationOutbox} có cấu trúc tương tự với người nhận qua \textit{Recipient}. Cả hai thực thể đều trỏ tới hoặc một \texttt{Booking}, hoặc một \texttt{Alert}, qua các liên kết \textit{BookingNotif}/\textit{AlertNotif} và \textit{BookingOutbox}/\textit{AlertOutbox}. Ghi chú \texttt{CHECK} trên sơ đồ nhắc rằng đúng một trong hai khóa ngoại được phép khác \texttt{null}, nên một thông báo không thể cùng lúc thuộc lượt đặt và cảnh báo. Thuộc tính \texttt{dedup\_key} là khóa duy nhất giúp job chạy lại không tạo thông báo trùng.
 
 \subsubsection{Đặc tả chi tiết lược đồ 13 bảng dữ liệu}
 Bảng~\ref{tab:db_tables_overview} tổng hợp danh sách 13 bảng, vai trò nghiệp vụ và các ràng buộc bảo vệ tính đúng đắn trực tiếp ở tầng PostgreSQL (\texttt{V1}--\texttt{V8}).
@@ -146,12 +154,11 @@ Chi tiết cấu trúc cột và kiểu dữ liệu của các bảng trọng t�
 \hline
 \end{longtable}
 
-\clearpage
 \subsubsection{Bảng \texttt{idempotency\_keys} cho yêu cầu tạo và hủy đặt chỗ}
 \label{sec:booking_keys}
 Khi người dùng gửi lại yêu cầu sau khi mất kết nối, hệ thống dùng khóa để tìm phản hồi đã lưu trong 24 giờ. Với đặt chỗ hộ, \texttt{actor\_id} là tài khoản thực hiện thao tác, còn người được đặt hộ được xác định trong dữ liệu dùng để tính \texttt{request\_hash}.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[font=\small]
 \node[draw,fill=AllocaHeaderBg,minimum width=3.3cm,minimum height=1.25cm,align=center] (u) at (0,0) {\textbf{users}\\\texttt{id} (PK)};
@@ -162,7 +169,9 @@ Khi người dùng gửi lại yêu cầu sau khi mất kết nối, hệ thốn
 \label{fig:actor_keys}
 \end{figure}
 
-\begin{table}[H]
+Hình~\ref{fig:actor_keys} thể hiện liên kết giữa \texttt{users} và \texttt{idempotency\_keys} qua cột \texttt{actor\_id}. Bản số \texttt{1} -- \texttt{0..N} cho biết mỗi khóa thuộc đúng một tài khoản thực hiện yêu cầu, còn một tài khoản có thể chưa có khóa nào hoặc có nhiều khóa. Khi tài khoản bị xóa, các khóa của tài khoản đó bị xóa theo (\texttt{ON DELETE CASCADE}).
+
+\begin{table}[htbp]
 \centering
 \caption{Cấu trúc bảng \texttt{idempotency\_keys} theo Flyway V8}
 \label{tab:col_idempotency_keys}
@@ -188,7 +197,6 @@ Khi người dùng gửi lại yêu cầu sau khi mất kết nối, hệ thốn
 
 \textbf{Ràng buộc duy nhất.} PostgreSQL chỉ cho phép một bản ghi cho mỗi bộ ba \texttt{(actor\_id, operation, idempotency\_key)}. Trong thời hạn của khóa, nếu dấu băm trùng khớp, máy chủ gửi lại phản hồi đã lưu. Nếu dấu băm khác, máy chủ trả lỗi \texttt{422}.
 
-\clearpage
 \subsubsection{Lịch sử tiến hóa lược đồ qua Flyway Migrations (V1--V8)}
 Toàn bộ các thay đổi cấu trúc CSDL từ khởi tạo đến sản xuất được kiểm soát tuần tự thông qua 08 tệp migration bất biến tại \texttt{backend/src/main/resources/db/migration/}:
 \begin{itemize}[leftmargin=1.5em]

@@ -3,7 +3,7 @@
 Phần này mô hình hóa chi tiết các luồng xử lý bên trong từng phân hệ cùng các quyết định kỹ thuật trọng yếu do nhóm thiết kế nhằm giải quyết triệt để các bài toán hóc búa về đồng bộ, bảo mật và tính nhất quán dữ liệu.
 
 \subsubsection{Luồng xác thực, kiểm soát trạng thái động và vô hiệu hóa phiên}
-Hình~\ref{fig:auth_sequence} và Hình~\ref{fig:auth_session} mô tả ba kịch bản cốt lõi trong phân hệ bảo mật: (1) đăng nhập bằng mật khẩu BCrypt, (2) xác thực mọi yêu cầu bảo vệ kèm kiểm tra thời gian thực trạng thái \texttt{is\_active} từ PostgreSQL, và (3) cơ chế làm mới phiên kết hợp vô hiệu hóa Refresh Token tức thì khi đổi mật khẩu nhờ bộ đếm đơn điệu \texttt{credentials\_version}.
+Phân hệ bảo mật có ba kịch bản cốt lõi: (1) đăng nhập bằng mật khẩu BCrypt, (2) xác thực mọi yêu cầu bảo vệ kèm kiểm tra thời gian thực trạng thái \texttt{is\_active} từ PostgreSQL, và (3) cơ chế làm mới phiên kết hợp vô hiệu hóa Refresh Token tức thì khi đổi mật khẩu nhờ bộ đếm đơn điệu \texttt{credentials\_version}.
 
 \begin{figure}[htbp]
 \centering
@@ -12,12 +12,16 @@ Hình~\ref{fig:auth_sequence} và Hình~\ref{fig:auth_session} mô tả ba kịc
 \label{fig:auth_sequence}
 \end{figure}
 
+Hình~\ref{fig:auth_sequence} gồm hai nhóm thông điệp. Nhóm \textit{Đăng nhập} (bước 1--8): React App gửi \texttt{POST /auth/login} kèm \texttt{Origin} và \texttt{X-Requested-With}; sau khi bộ lọc bảo mật chuyển tiếp, \texttt{AuthService} tìm người dùng trong PostgreSQL và nhận về mật khẩu băm, \texttt{is\_active}, \texttt{credentials\_version}. Khung \textit{alt} tách hai nhánh: sai mật khẩu hoặc tài khoản bị khóa thì trả \texttt{401}; hợp lệ thì \texttt{JwtService} ký access token 30 phút và refresh token 7 ngày, rồi trả \texttt{200} với refresh token nằm trong cookie HttpOnly. Nhóm thứ hai (bước 9--14) áp dụng cho mọi yêu cầu nghiệp vụ mang \texttt{Authorization: Bearer}: bộ lọc kiểm tra chữ ký, hạn và loại token, tải người dùng để kiểm tra \texttt{is\_active}, rồi trả \texttt{401} hoặc chuyển yêu cầu kèm \textit{principal} tới controller.
+
 \begin{figure}[htbp]
 \centering
 \includegraphics{Images/diagrams/seq-auth-session.pdf}
 \caption{Sơ đồ tuần tự làm mới phiên và đổi mật khẩu với \texttt{credentials\_version}}
 \label{fig:auth_session}
 \end{figure}
+
+Hình~\ref{fig:auth_session} mô tả hai thao tác trên phiên. Khi \textit{làm mới phiên} (bước 1--6), React App gửi \texttt{POST /auth/refresh} kèm cookie; sau bước kiểm tra CSRF, \texttt{JwtService} kiểm tra refresh token và hệ thống đọc \texttt{is\_active}, \texttt{credentials\_version} hiện tại. Nếu tài khoản bị khóa hoặc phiên bản trong token lệch với cơ sở dữ liệu, máy chủ trả \texttt{401} và xóa cookie; ngược lại trả access token mới. Khi \textit{đổi mật khẩu} (bước 7--9), hệ thống cập nhật mật khẩu băm và tăng \texttt{credentials\_version} rồi trả \texttt{204}. Ghi chú cuối sơ đồ nêu hệ quả: mọi refresh token cũ bị từ chối vì lệch phiên bản, còn access token đang còn hạn thì không bị thu hồi.
 
 \textbf{Giải pháp kỹ thuật cho phiên trình duyệt an toàn (\texttt{browser-auth}):}
 \begin{itemize}[leftmargin=1.5em]
@@ -27,14 +31,16 @@ Hình~\ref{fig:auth_sequence} và Hình~\ref{fig:auth_session} mô tả ba kịc
 \end{itemize}
 
 \subsubsection{Kiểm soát tương tranh đặt chỗ và mô hình trạng thái}
-Hình~\ref{fig:booking_activity} trình bày luồng hoạt động đầy đủ của yêu cầu tạo đặt chỗ từ khâu kiểm tra đầu vào cho tới quyết định commit hoặc rollback, trong khi Hình~\ref{fig:booking_concurrency} minh họa chi tiết cách khóa hàng PostgreSQL giải quyết hai yêu cầu đồng thời gửi cùng một thời điểm.
+Mục này trình bày luồng xử lý một yêu cầu tạo đặt chỗ, cách hệ thống xử lý hai yêu cầu tranh cùng một khung giờ và vòng đời trạng thái của lượt đặt, tài nguyên.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{Images/diagrams/booking-activity.pdf}
+\includegraphics[width=\textwidth,height=.6\textheight,keepaspectratio]{Images/diagrams/booking-activity.pdf}
 \caption{Sơ đồ hoạt động xử lý yêu cầu đặt chỗ trong Alloca}
 \label{fig:booking_activity}
 \end{figure}
+
+Hình~\ref{fig:booking_activity} chia luồng tạo đặt chỗ thành hai cột. Cột trái \textit{Kiểm tra yêu cầu} chạy trước khi đụng tới dữ liệu dùng chung: token không hợp lệ trả \texttt{401}; khung giờ vi phạm quy tắc (lưới 30 phút, dài 30 phút đến 8 giờ, trong một ngày, ở tương lai, tối đa 30 ngày) trả \texttt{400}; không có quyền đặt hộ hoặc người được đặt bị khóa trả \texttt{403}. Qua được ba cổng này, luồng sang nút nối \textbf{A}. Cột phải \textit{Giữ khóa dòng tài nguyên} bắt đầu bằng \texttt{SELECT \dots{} FOR UPDATE}, rồi lần lượt kiểm tra: đã quá giờ bắt đầu trong lúc chờ khóa (\texttt{400}), tài nguyên không tồn tại hoặc đã xóa (\texttt{404}), đang tạm ngưng (\texttt{400}), ngoài giờ hoạt động (\texttt{400}) và trùng lượt đặt \texttt{CONFIRMED} (\texttt{409}). Nếu qua hết, hệ thống lưu lượt đặt, lịch sử trạng thái và thông báo, commit rồi trả \texttt{201}. Khung nét đứt nhắc rằng mọi lỗi bên trong đều rollback toàn bộ giao dịch.
 
 \begin{figure}[htbp]
 \centering
@@ -43,10 +49,10 @@ Hình~\ref{fig:booking_activity} trình bày luồng hoạt động đầy đủ
 \label{fig:booking_concurrency}
 \end{figure}
 
+Hình~\ref{fig:booking_concurrency} dựng lại tình huống hai nhân viên A và B gần như cùng lúc đặt tài nguyên R khung 9:00--10:00 (khung \textit{par}, bước 1--2). Giao dịch A khóa được dòng R trước (bước 3--4); giao dịch B gửi cùng câu lệnh khóa và phải chờ (bước 5). A kiểm tra trạng thái, giờ hoạt động và lượt đặt trùng, không thấy trùng nên chèn lượt đặt, lịch sử và thông báo rồi commit (bước 6--9), A nhận \texttt{201}. Lúc này B mới nhận khóa, kiểm tra lại và thấy lượt đặt của A vừa commit, nên rollback và trả \texttt{409 Booking time conflict} (bước 11--15). Ghi chú cuối sơ đồ tóm tắt lý do chỉ một lượt đặt được lưu: bước kiểm tra trùng luôn chạy sau khi đã giữ khóa.
+
 \textbf{Tại sao chọn Pessimistic Lock trên hàng \texttt{resources} thay vì khóa trên bảng \texttt{bookings}?}
 Khi đặt chỗ mới, chưa tồn tại bất kỳ dòng nào trong bảng \texttt{bookings} để khóa trước. Nếu chỉ thực hiện kiểm tra \texttt{SELECT ... WHERE overlap} dưới mức cô lập mặc định \texttt{READ COMMITTED} của PostgreSQL, hai giao dịch \texttt{TxA} và \texttt{TxB} có thể cùng đọc thấy 0 đặt chỗ trùng và cùng chèn thành công hai bản ghi giao nhau. Ngược lại, việc đặt khóa bi quan (\texttt{SELECT * FROM resources WHERE id = :id FOR UPDATE}) buộc \texttt{TxB} phải chờ \texttt{TxA} hoàn tất (commit hoặc rollback) mới tiếp tục đọc ảnh dữ liệu mới nhất. Giải pháp này đồng thời bảo vệ thao tác sửa lịch hoạt động (\texttt{PUT /schedules}) và xóa mềm tài nguyên (\texttt{DELETE /resources/\{id\}}), bảo đảm hai luồng chỉnh sửa tài nguyên và đặt phòng không bao giờ tạo ra trạng thái mâu thuẫn.
-
-Vòng đời chuyển trạng thái của đặt chỗ và tài nguyên được khống chế chặt chẽ bởi hai máy trạng thái đơn hướng tại Hình~\ref{fig:booking_state} và Hình~\ref{fig:resource_state}.
 
 \begin{figure}[htbp]
 \centering
@@ -64,24 +70,31 @@ Vòng đời chuyển trạng thái của đặt chỗ và tài nguyên được
   \label{fig:resource_state}
 \end{subfigure}
 \caption{Mô hình máy trạng thái đối với Đặt chỗ và Tài nguyên vật lý}
+\label{fig:state_models}
 \end{figure}
 
+Hình~\ref{fig:state_models} gồm hai máy trạng thái. Ở Hình~\ref{fig:booking_state}, lượt đặt hợp lệ bắt đầu ở \texttt{CONFIRMED}. Lượt đặt chuyển sang \texttt{CANCELLED} khi chủ lượt đặt, quản lý hoặc quản trị viên hủy trước \texttt{start\_time}, hoặc sang \texttt{COMPLETED} khi job hoàn tất gặp \texttt{end\_time} đã qua. Cả hai đều là trạng thái kết thúc. Ở Hình~\ref{fig:resource_state}, tài nguyên mới ở \texttt{AVAILABLE} theo mặc định hoặc được tạo thẳng ở \texttt{SUSPENDED}. Hai trạng thái này chuyển qua lại bằng thao tác tạm ngưng và kích hoạt lại. Tài nguyên chỉ được xóa mềm sang \texttt{DELETED} từ \texttt{SUSPENDED} khi không còn lượt đặt \texttt{CONFIRMED} chưa kết thúc.
+
 \subsubsection{Thông báo bền vững, cơ chế tự phục hồi và phân tích sử dụng}
-Hình~\ref{fig:notification_sequence} cho thấy thông báo được ghi vào bảng \texttt{notifications} trong cùng giao dịch với lượt đặt, nên lượt đặt và thông báo cùng được commit hoặc cùng bị rollback. Các job nhắc lịch và tự động hoàn tất xử lý mỗi lượt đặt trong một giao dịch riêng và quét bù khi ứng dụng khởi động lại. Hình~\ref{fig:utilization_flow} minh họa luồng đánh giá tỷ lệ sử dụng 7 ngày và vòng đời cảnh báo \texttt{OPEN} $\leftrightarrow$ \texttt{ACKNOWLEDGED} $\to$ \texttt{RESOLVED}.
+Mục này trình bày cách thông báo được ghi bền vững, cách các job nền tự phục hồi sau khi máy chủ khởi động lại và cách hệ thống đánh giá tỷ lệ sử dụng để phát cảnh báo.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics{Images/diagrams/seq-notification.pdf}
+\includegraphics[width=\textwidth,height=.72\textheight,keepaspectratio]{Images/diagrams/seq-notification.pdf}
 \caption{Sơ đồ tuần tự ghi thông báo, nhắc lịch và tự động hoàn tất lượt đặt}
 \label{fig:notification_sequence}
 \end{figure}
 
+Hình~\ref{fig:notification_sequence} gồm bốn nhóm. Khi \textit{tạo hoặc hủy lượt đặt} (bước 1--5), \texttt{BookingService} ghi lượt đặt, lịch sử rồi gọi \texttt{NotificationService} ngay trong cùng giao dịch; thông báo cho chủ lượt đặt và người đặt hộ được chống trùng bằng \texttt{dedup\_key}, nên lượt đặt và thông báo cùng được commit hoặc cùng bị rollback. Nhóm \textit{nhắc lịch} chạy mỗi phút và khi ứng dụng khởi động: job tìm lượt đặt đã tới mốc nhắc trong 5 phút và chưa có \texttt{reminder\_sent\_at}, rồi với từng lượt (khung \textit{loop}, giao dịch riêng) khóa lại, kiểm tra điều kiện, ghi thông báo nhắc và đánh dấu đã gửi (bước 6--10). Nhóm \textit{tự động hoàn tất} chuyển lượt đặt đã qua \texttt{end\_time} sang \texttt{COMPLETED} với \texttt{changed\_by = null} (bước 11). Nhóm cuối là luồng đọc thông báo của người dùng (bước 12--15). Ghi chú dưới sơ đồ nêu giới hạn: lời nhắc trễ quá 5 phút sau khi khởi động lại bị bỏ qua, và lượt đặt tạo sau mốc nhắc không được nhắc hồi tố.
+
 \begin{figure}[htbp]
 \centering
-\includegraphics{Images/diagrams/seq-alert.pdf}
+\includegraphics[width=\textwidth,height=.72\textheight,keepaspectratio]{Images/diagrams/seq-alert.pdf}
 \caption{Sơ đồ tuần tự đánh giá tỷ lệ sử dụng và vòng đời cảnh báo 7 ngày}
 \label{fig:utilization_flow}
 \end{figure}
+
+Hình~\ref{fig:utilization_flow} mô tả job đánh giá cảnh báo chạy lúc 00:05 hằng ngày và khi khởi động. \texttt{AnalyticsService} gọi \texttt{AlertEvaluationWorker} cho từng tài nguyên trong một giao dịch riêng (khung \textit{loop}). Worker khóa tài nguyên và đọc cảnh báo đang \texttt{OPEN} hoặc \texttt{ACKNOWLEDGED} (bước 3). Tài nguyên không còn \texttt{AVAILABLE} thì cảnh báo được đóng với lý do \texttt{RESOURCE\_UNAVAILABLE} (bước 4). Với tài nguyên đang hoạt động, worker tính phút mở cửa và phút đã đặt trong kỳ 7 ngày, rồi rẽ bốn nhánh: không có phút mở cửa thì bỏ qua (bước 6); tỷ lệ không vượt ngưỡng thì đóng cảnh báo với lý do \texttt{RATE\_NORMALIZED} (bước 7); vượt ngưỡng mà đã có cảnh báo thì chỉ cập nhật số liệu (bước 8); vượt ngưỡng lần đầu thì tạo cảnh báo \texttt{OPEN} và gửi thông báo cho Quản lý phòng ban sở hữu, hoặc Quản trị viên nếu là tài nguyên dùng chung (bước 9--11). Ghi chú cuối sơ đồ nhắc rằng chỉ mục V5 giữ tối đa một cảnh báo đang mở cho mỗi tài nguyên.
 
 \textbf{Các giải pháp ổn định vận hành nền và phân tích chính xác:}
 \begin{enumerate}[leftmargin=1.5em]
@@ -91,14 +104,14 @@ Hình~\ref{fig:notification_sequence} cho thấy thông báo được ghi vào b
 \end{enumerate}
 
 \subsubsection{Liên kết sơ đồ mặt bằng với lịch đặt chỗ}
-Hình~\ref{fig:floormap_flow} phân biệt thao tác định vị với thao tác giữ chỗ. Backend vẫn cung cấp hai phép tra cứu theo ngày và theo khoảng giờ. Trong bản triển khai ngày 20/12/2026, người dùng chọn giờ trên lịch chung và dùng sơ đồ để tìm vị trí phòng như mô tả ở UC-21.
-
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.96\textwidth,height=0.68\textheight,keepaspectratio]{Images/diagrams/schedule-flow.pdf}
 \caption{Cấu hình vị trí, chọn giờ trên lịch chung và xác nhận tại máy chủ}
 \label{fig:floormap_flow}
 \end{figure}
+
+Hình~\ref{fig:floormap_flow} phân biệt thao tác định vị với thao tác giữ chỗ qua ba làn ngang. Quản trị viên tải ảnh tầng, gắn vị trí phòng và lưu tọa độ. Người dùng xem vị trí trên sơ đồ, nhưng chọn ô trên lịch chung rồi mới gửi yêu cầu đặt. Máy chủ kiểm tra quyền, kiểm tra lịch và trả \texttt{201} hoặc \texttt{409}; việc xem sơ đồ không giữ chỗ. Backend vẫn cung cấp hai phép tra cứu tình trạng theo ngày và theo khoảng giờ, nhưng trong bản triển khai ngày 20/12/2026 sơ đồ chỉ dùng để tìm vị trí phòng như mô tả ở UC-21.
 
 \textbf{Hai quyết định kỹ thuật then chốt trong phân hệ Floor Map:}
 \begin{itemize}[leftmargin=1.5em]

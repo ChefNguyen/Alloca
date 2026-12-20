@@ -1,18 +1,20 @@
-\clearpage
 \subsection{Tài liệu API}
 
 \subsubsection{Hợp đồng OpenAPI và Swagger UI}
-\noindent\begin{minipage}{\linewidth}
 \textbf{Hợp đồng API và Swagger UI (\texttt{ALC-61}).}
 Hệ thống dùng \texttt{springdoc-openapi-starter-webmvc-ui} 2.8.8 để sinh hợp đồng từ chú thích của controller. \texttt{OpenApiConfig} khai báo Bearer JWT và \texttt{SecurityConfig} cho phép đọc Swagger UI và \texttt{/v3/api-docs}. Hai địa chỉ trả \texttt{HTTP 200} khi chạy cục bộ. \texttt{OpenApiConfigTest} và \texttt{OpenApiSecurityTest} kiểm tra các khai báo tài liệu và bảo mật.
 
 \medskip
-{\centering
+\begin{figure}[htbp]
+\centering
 \includegraphics[width=\textwidth]{Images/evidence/springdoc-schedule.png}\par
-\captionof{figure}{Hợp đồng SpringDoc của API lịch hoạt động, truy vấn bằng jq.}
+\caption{Hợp đồng SpringDoc của API lịch hoạt động, truy vấn bằng jq.}
 \label{fig:evidence-openapi}
-}
-\end{minipage}
+\end{figure}
+
+\medskip
+Hình~\ref{fig:evidence-openapi} là kết quả truy vấn \texttt{openapi.json} bằng \texttt{jq}: đặc tả theo OpenAPI 3.1.0, đường dẫn lịch hoạt động có hai thao tác \texttt{GET}, \texttt{PUT} và yêu cầu \texttt{bearerAuth}.
+
 
 
 \subsubsection{Xác thực và xử lý phản hồi lỗi}
@@ -33,44 +35,63 @@ API tra cứu theo ngày trả các khoảng mở cửa, ô trống và trườn
 Để hiển thị tên và email, lịch đối chiếu mã tài nguyên và thời gian với các lượt đặt mà tài khoản được phép đọc. Nhân viên chỉ xem được thông tin của mình. Quản lý có thể xem thêm các lượt thuộc phòng ban mình quản lý, còn quản trị viên có phạm vi toàn hệ thống.
 
 
-\clearpage
 \subsubsection{Tra cứu hợp đồng và xác thực}
 Swagger UI đọc đặc tả do SpringDoc sinh từ mã nguồn tại commit \texttt{9679f5d}. Từ trang tổng quan, người tích hợp chọn nhóm nghiệp vụ rồi mở thao tác theo phương thức HTTP.
-\begin{center}
+\begin{figure}[htbp]
+\centering
 \includegraphics[trim=65bp 1020bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/overview2.jpg}
-\captionof{figure}{Thông tin phiên bản và nhóm API phòng ban.}
-\end{center}
-Nhóm xác thực tách đăng nhập, làm mới phiên và đăng xuất. Biểu tượng khóa trên mỗi dòng cho biết yêu cầu xác thực mà hợp đồng khai báo.
-\begin{center}
-\includegraphics[trim=65bp 940bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/auth2.jpg}
-\captionof{figure}{Nhóm API xác thực và quản lý phiên.}
-\end{center}
+\caption{Thông tin phiên bản và nhóm API phòng ban.}\label{fig:api-overview}
+\end{figure}
 
-\clearpage
+Hình~\ref{fig:api-overview} là phần đầu trang Swagger UI, gồm tên, phiên bản, mô tả của Alloca API và ô chọn máy chủ.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[trim=65bp 940bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/auth2.jpg}
+\caption{Nhóm API xác thực và quản lý phiên.}\label{fig:api-auth}
+\end{figure}
+
+Hình~\ref{fig:api-auth} là nhóm \textit{Authentication}. Nhóm này tách đăng nhập, làm mới phiên và đăng xuất, đồng thời có thao tác đổi mật khẩu, xem và cập nhật hồ sơ. Biểu tượng khóa trên mỗi dòng cho biết yêu cầu xác thực mà hợp đồng khai báo.
+
 \subsubsection{Tài nguyên và số liệu quản lý}
 Để xem một ngày còn giờ trống hay không, ứng dụng đọc lịch khả dụng theo mã tài nguyên và ngày. Lịch hoạt động tuần quy định những khoảng giờ có thể mở đặt.
-\begin{center}
+\begin{figure}[htbp]
+\centering
 \includegraphics[trim=65bp 705bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/resources2.jpg}
-\captionof{figure}{Các thao tác trên tài nguyên và lịch hoạt động.}
-\end{center}
-Khi đọc biểu đồ và xuất tệp, người dùng cần giữ cùng khoảng ngày và phạm vi quản lý. Nếu thay một trong hai, tổng thời gian đặt giữa hai kết quả có thể khác nhau.
-\begin{center}
-\includegraphics[trim=65bp 580bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/analytics2.jpg}
-\captionof{figure}{Nhóm API thống kê và xuất dữ liệu.}
-\end{center}
+\caption{Các thao tác trên tài nguyên và lịch hoạt động.}\label{fig:api-resources}
+\end{figure}
 
-\clearpage
+Hình~\ref{fig:api-resources} liệt kê nhóm \textit{Resources}: đọc và thay lịch hoạt động, tạo, đọc, sửa, xóa tài nguyên và cập nhật trạng thái.
+
+Khi đọc biểu đồ và xuất tệp, người dùng cần giữ cùng khoảng ngày và phạm vi quản lý. Nếu thay một trong hai, tổng thời gian đặt giữa hai kết quả có thể khác nhau.
+\begin{figure}[htbp]
+\centering
+\includegraphics[trim=65bp 580bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/analytics2.jpg}
+\caption{Nhóm API thống kê và xuất dữ liệu.}\label{fig:api-analytics}
+\end{figure}
+
+Hình~\ref{fig:api-analytics} liệt kê nhóm \textit{Analytics}: báo cáo tỷ lệ sử dụng, xu hướng đặt chỗ, xuất CSV, danh sách và xác nhận cảnh báo.
+
+
 \subsubsection{Đọc hợp đồng tạo lượt đặt}
 Khóa gửi lại thuộc phần đầu HTTP. Mã tài nguyên và hai mốc thời gian thuộc nội dung JSON. Khi người dùng đổi giờ, ứng dụng tạo yêu cầu mới với khóa khác.
-\begin{center}
+\begin{figure}[htbp]
+\centering
 \includegraphics[trim=65bp 515bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/create2.jpg}
-\captionof{figure}{Tham số và thân yêu cầu tạo lượt đặt.}
-\end{center}
-Swagger UI hiển thị ví dụ theo lược đồ. Kết quả thực thi với dữ liệu thử nghiệm nằm ở Chương 7, trong đó có cả trường hợp nhiều yêu cầu tranh cùng một phòng.
-\begin{center}
+\caption{Tham số và thân yêu cầu tạo lượt đặt.}\label{fig:api-create}
+\end{figure}
+
+Hình~\ref{fig:api-create} là thao tác \texttt{POST /api/v1/bookings}: tham số \texttt{Idempotency-Key} nằm trong phần đầu, thân JSON gồm \texttt{resourceId}, \texttt{userId}, \texttt{startTime}, \texttt{endTime} và \texttt{purpose}.
+
+Swagger UI hiển thị ví dụ theo lược đồ. Kết quả thực thi với dữ liệu thử nghiệm nằm ở Chương 8, trong đó có cả trường hợp nhiều yêu cầu tranh cùng một phòng.
+\begin{figure}[htbp]
+\centering
 \includegraphics[trim=65bp 980bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/response2.jpg}
-\captionof{figure}{Ví dụ dữ liệu phản hồi trong Swagger UI.}
-\end{center}
+\caption{Ví dụ dữ liệu phản hồi trong Swagger UI.}\label{fig:api-response}
+\end{figure}
+
+Hình~\ref{fig:api-response} là ví dụ phản hồi theo lược đồ, trong đó lượt đặt kèm thông tin tài nguyên, khu vực, phòng ban và vị trí trên sơ đồ.
+
 
 
 \subsubsection{Danh mục API theo phân hệ}
@@ -97,7 +118,6 @@ Các bảng sau nhóm các thao tác theo chức năng. Với thao tác tạo v�
 \texttt{PATCH} & \texttt{/\allowbreak notifications/\allowbreak \{id\}/\allowbreak read}, \texttt{/\allowbreak read-all} & Authenticated (Own) & Đánh dấu đã đọc một hoặc toàn bộ thông báo cá nhân. \\ \hline
 \texttt{GET/\allowbreak PATCH} & \texttt{/\allowbreak system/\allowbreak settings} & \texttt{ADMIN} & Đọc và cập nhật \texttt{reminderMinutesBefore} (1--1440 phút). \\ \hline
 \end{longtable}
-\clearpage
 \begin{longtable}{|p{1.5cm}|p{5.8cm}|p{2.7cm}|p{4.6cm}|}
 \caption{Người dùng, phòng ban, khu vực và tài nguyên}
 \label{tab:api_huy} \\
@@ -119,7 +139,6 @@ Các bảng sau nhóm các thao tác theo chức năng. Với thao tác tạo v�
 \texttt{GET, POST, PATCH, DELETE} & \texttt{/\allowbreak resources}, \texttt{/\allowbreak resources/\allowbreak \{id\}}, \texttt{/\allowbreak status} & View All / \texttt{ADMIN} write & Tìm kiếm, lọc, CRUD, đổi trạng thái và xóa mềm an toàn tài nguyên. \\ \hline
 \texttt{GET, PUT} & \texttt{/\allowbreak resources/\allowbreak \{id\}/\allowbreak schedules}, \texttt{/\allowbreak availability} & View All / \texttt{ADMIN} write & Xem/thay thế lịch hoạt động tuần (bảo vệ booking) và xem slot trống. \\ \hline
 \end{longtable}
-\clearpage
 \begin{longtable}{|p{1.5cm}|p{5.8cm}|p{2.7cm}|p{4.6cm}|}
 \caption{Phân tích, cảnh báo và sơ đồ mặt bằng}
 \label{tab:api_nghia} \\

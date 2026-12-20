@@ -28,6 +28,13 @@
 \usepackage{setspace}
 \usepackage{pdflscape}
 \usepackage{float}
+\usepackage[section]{placeins} % floats stay inside their chapter
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
 \usepackage{tikz}
 
 \usetikzlibrary{arrows,snakes,backgrounds,calc}
@@ -154,19 +161,24 @@
 
 % Reusable Use Case Specification Table Environment
 \newenvironment{usecasespec}[1]{
-  \needspace{12\baselineskip}
+  \par\Needspace*{8\baselineskip}
   \subsection{#1}
-  \nopagebreak
   \begingroup
-  \small
   \renewcommand{\arraystretch}{1.22}
-  \noindent\begin{tabular}{|p{3.9cm}|p{11.3cm}|}
+  \begin{longtable}{|p{3.9cm}|p{11.3cm}|}
   \hline
   \rowcolor{AllocaHeaderBg}
   \textbf{Thuộc tính} & \textbf{Nội dung chi tiết} \\
   \hline
+  \endfirsthead
+  \hline
+  \rowcolor{AllocaHeaderBg}
+  \textbf{Thuộc tính} & \textbf{Nội dung chi tiết} \\
+  \hline
+  \endhead
 }{
-  \end{tabular}
+  \end{longtable}%
+  \addtocounter{table}{-1}%
   \endgroup
   \par\medskip
 }
@@ -289,9 +301,9 @@
 \newpage
 \input{Contents/HienThuc}
 \newpage
-\input{Contents/KiemThuHeThong}
-\newpage
 \input{Contents/TrienKhai}
+\newpage
+\input{Contents/KiemThuHeThong}
 \newpage
 \input{Contents/TongKet}
 \newpage

@@ -1,17 +1,19 @@
 \section{Phân tích và Thiết kế hệ thống}
 
-Chương này trình bày quá trình phân tích nghiệp vụ và thiết kế kiến trúc kỹ thuật của hệ thống Alloca từ quy trình vận hành thực tế cho đến mô hình cơ sở dữ liệu quan hệ, bao gồm:
+Chương này trình bày thiết kế của hệ thống Alloca theo hướng từ tổng thể đến chi tiết, bao gồm:
 \begin{enumerate}[leftmargin=1.5em]
+  \item Kiến trúc tổng thể theo mô hình C4, tổ chức gói theo mô-đun chức năng (\textit{package-by-feature}) và biểu đồ lớp miền nghiệp vụ.
   \item Mô hình hóa quy trình nghiệp vụ theo chuẩn BPMN 2.0.
-  \item Phân tích luồng hoạt động, tương tác tuần tự, máy trạng thái và các giải pháp thuật toán cốt lõi (kết tinh từ thiết kế chung của nhóm và chuyên sâu từng phân hệ).
-  \item Thiết kế kiến trúc phân lớp theo mô-đun chức năng (\textit{package-by-feature}), mô hình xử lý lỗi chuẩn \texttt{application/problem+json} và hệ thống thiết kế giao diện.
+  \item Phân tích luồng hoạt động, tương tác tuần tự, máy trạng thái và các giải pháp kỹ thuật cốt lõi dựa trên các lớp đã giới thiệu.
   \item Thiết kế cơ sở dữ liệu quan hệ PostgreSQL với 13 bảng dữ liệu và lịch sử tiến hóa 08 phiên bản Flyway migration (\texttt{V1}--\texttt{V8}).
+  \item Thiết kế giao diện: bảng màu, kiểu chữ, luồng màn hình theo vai trò và phác thảo các màn hình chính.
 \end{enumerate}
 
+\input{Contents/ThietKe/KienTrucHeThong}
 \input{Contents/ThietKe/NghiepVuBPMN}
 \input{Contents/ThietKe/TuanTuVaTrangThai}
-\input{Contents/ThietKe/KienTrucHeThong}
 \input{Contents/ThietKe/ThietKeCSDL}
+\input{Contents/ThietKe/GiaoDienDieuHuong}
 
 \subsection{Kết chương}
-Chương này mô hình hóa các quy trình đặt chỗ, hủy chỗ, quản lý tài nguyên và đánh giá cảnh báo bằng BPMN 2.0. Sơ đồ tuần tự và máy trạng thái mô tả các luồng chính: xác thực, khóa \texttt{FOR UPDATE} khi đặt chỗ, thông báo bền vững và liên kết sơ đồ mặt bằng với lịch. Kiến trúc được chia theo chức năng, và mọi lỗi dùng chung định dạng \texttt{application/problem+json}. Phần giao diện gồm bảng màu, kiểu chữ và phác thảo sáu màn hình chính. Cơ sở dữ liệu gồm 13 bảng do Flyway quản lý phiên bản. Chương 6 trình bày cách hiện thực thiết kế này.
+Chương này mở đầu bằng kiến trúc được chia theo chức năng, biểu đồ lớp miền nghiệp vụ và định dạng lỗi dùng chung \texttt{application/problem+json}. Tiếp theo, các quy trình đặt chỗ, hủy chỗ, quản lý tài nguyên và đánh giá cảnh báo được mô hình hóa bằng BPMN 2.0. Sơ đồ tuần tự và máy trạng thái mô tả các luồng chính: xác thực, khóa \texttt{FOR UPDATE} khi đặt chỗ, thông báo bền vững và liên kết sơ đồ mặt bằng với lịch. Cơ sở dữ liệu gồm 13 bảng do Flyway quản lý phiên bản. Phần giao diện gồm bảng màu, kiểu chữ và phác thảo sáu màn hình chính. Chương 6 trình bày cách hiện thực thiết kế này.

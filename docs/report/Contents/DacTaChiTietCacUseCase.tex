@@ -1,21 +1,25 @@
 \section{Đặc tả chi tiết các Use Case}
 
 \subsection{Sơ đồ Use Case tổng quát và Ma trận phân quyền}
-Hình~\ref{fig:usecase_overview} mô tả các chức năng của nhân viên, quản lý và quản trị viên trong thiết kế ban đầu. Ở bản triển khai hiện tại, thao tác đặt chỗ bắt đầu từ lịch chung. Sơ đồ mặt bằng giúp người dùng xem vị trí phòng (UC-21). Hình~\ref{fig:rbac_matrix} phân biệt quyền trên dữ liệu cá nhân, phòng ban của người được đặt chỗ và toàn hệ thống.
+Mục này trình bày các chức năng theo vai trò và phạm vi dữ liệu của từng vai trò trước khi đặc tả chi tiết 21 ca sử dụng.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{Images/diagrams/use-case.pdf}
+\includegraphics[width=\textwidth,height=.66\textheight,keepaspectratio]{Images/diagrams/use-case.pdf}
 \caption{Sơ đồ Use Case tổng quát hệ thống Alloca Giai đoạn 1}
 \label{fig:usecase_overview}
 \end{figure}
 
+Hình~\ref{fig:usecase_overview} là sơ đồ use case tổng quát của Alloca trong thiết kế ban đầu. Ba tác nhân được nối bằng quan hệ tổng quát hóa: Quản lý kế thừa mọi use case của Nhân viên, Quản trị viên kế thừa mọi use case của Quản lý. Khung hệ thống chia thành ba phạm vi. Ở \textit{phạm vi cá nhân}, Nhân viên đăng nhập, đổi mật khẩu, xem tài nguyên và lịch trống, tạo và hủy đặt chỗ của mình. \textit{Xem tài nguyên và lịch trống} «include» \textit{Kiểm tra lịch trống và quy tắc thời gian}, còn \textit{Xem lịch sử đặt chỗ và thông báo cá nhân} «extend» thao tác hủy. Ở \textit{phạm vi phòng ban}, Quản lý đặt hộ, xem và hủy đặt chỗ của nhân viên cùng phòng ban, xem báo cáo sử dụng của phòng ban; việc xác nhận cảnh báo «extend» thao tác xem báo cáo. Ở \textit{phạm vi toàn hệ thống}, Quản trị viên quản lý tài khoản, phòng ban, tài nguyên, khu vực, lịch hoạt động, sơ đồ mặt bằng, ngưỡng cảnh báo và thời gian nhắc lịch, đồng thời xác nhận cảnh báo của tài nguyên dùng chung. Ở bản triển khai hiện tại, thao tác đặt chỗ bắt đầu từ lịch chung, còn sơ đồ mặt bằng chỉ dùng để xem vị trí phòng (UC-21).
+
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\textwidth]{Images/diagrams/rbac-overview.pdf}
+\includegraphics[width=0.96\textwidth,height=.66\textheight,keepaspectratio]{Images/diagrams/rbac-overview.pdf}
 \caption{Sơ đồ phân cấp vai trò và phạm vi dữ liệu RBAC trong Alloca}
 \label{fig:rbac_matrix}
 \end{figure}
+
+Hình~\ref{fig:rbac_matrix} nhìn lại các chức năng dưới góc độ phân quyền. Mỗi dải ngang là một phạm vi dữ liệu. Nhân viên chỉ thao tác trên lượt đặt của mình. Quản lý mở rộng sang lượt đặt có chủ thuộc phòng ban hiện tại của mình, cùng báo cáo và cảnh báo của tài nguyên thuộc phòng ban đó. Quản trị viên thao tác trên toàn hệ thống, kể cả hủy mọi lượt đặt trước giờ bắt đầu và xác nhận cảnh báo của tài nguyên dùng chung. Ghi chú dưới sơ đồ nêu nguyên tắc quan trọng nhất: phạm vi của Quản lý được xác định theo phòng ban của \textit{chủ lượt đặt}, không theo người tạo hay phòng ban sở hữu tài nguyên. Mọi tài khoản đang hoạt động đều được đặt cả tài nguyên dùng chung lẫn tài nguyên của phòng ban khác; phòng ban sở hữu chỉ quyết định ai xem báo cáo và nhận cảnh báo.
 
 Báo cáo chia 21 ca sử dụng thành các nhóm sau.
 \begin{itemize}[leftmargin=1.5em]

@@ -13,18 +13,67 @@ Các ca kiểm thử tích hợp kiểm tra xung đột lịch và việc gửi 
 Danh sách người tham dự hiện chỉ tồn tại trong biểu mẫu. Hệ thống chưa lưu các địa chỉ này hay gửi thư mời. Hàng đợi thông báo và việc gửi thư thành công đến hộp thư người nhận cũng cần được kiểm chứng riêng.
 
 \subsection{Hướng phát triển}
-Nhóm đề xuất ba hướng, sắp xếp theo thứ tự thực hiện. Hướng đầu tiên bù các giới hạn đã nêu ở trên. Hướng thứ hai dùng lại các chức năng của hướng đầu tiên.
+Nhóm đề xuất năm hạng mục cho giai đoạn 2, dự kiến thực hiện trong một học kỳ (khoảng 16 tuần) với ba thành viên, tức khoảng 48 người-tuần. Bảng~\ref{tab:roadmap} tóm tắt nội dung, thời gian, người phụ trách và mức khả thi; phần sau nêu chi tiết từng hạng mục. Người phụ trách được chọn theo phân hệ mà mỗi thành viên đã làm ở Giai đoạn 1 (xem bảng phân công công việc). Mức khả thi được đánh giá dựa trên những gì mã nguồn hiện tại đã có sẵn và những rủi ro nằm ngoài tầm kiểm soát của nhóm.
 
-\textbf{1. Đặt định kỳ, lịch nghỉ và gửi email.} Hệ thống cần cho phép đặt chuỗi buổi họp lặp lại. Lịch nghỉ giúp loại các ngày không hoạt động ra khỏi chuỗi. Khi một buổi trong chuỗi trùng ngày nghỉ hoặc trùng lịch khác, người dùng cần biết chính xác buổi nào bị ảnh hưởng trước khi xác nhận. Bảng \texttt{notification\_outbox} đã có sẵn, nên kênh email chỉ cần bổ sung bộ gửi thư (ví dụ Amazon SES) và kiểm chứng việc thư đến hộp thư người nhận.
+\begin{table}[htbp]
+\centering
+\caption{Kế hoạch giai đoạn 2: nội dung, thời gian, người phụ trách và mức khả thi}
+\label{tab:roadmap}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{3.3cm}|>{\raggedright\arraybackslash}p{1.2cm}|>{\raggedright\arraybackslash}p{3.0cm}|>{\raggedright\arraybackslash}p{1.7cm}|>{\raggedright\arraybackslash}p{4.6cm}|}
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{Hạng mục} & \textbf{Tuần} & \textbf{Người phụ trách} & \textbf{Khả thi} & \textbf{Cơ sở đánh giá} \\ \hline
+1. Mở rộng sơ đồ mặt bằng & 1--3 & Hồ Trọng Nghĩa & Cao & API tình trạng trống và thành phần tô màu đã có \\ \hline
+2. Đặt định kỳ và lịch nghỉ & 1--5 & Nguyễn Thanh Tân (chính), Nguyễn Hồng Huy & Cao & Dùng lại khóa, quy tắc thời gian và idempotency hiện có \\ \hline
+3. Gửi email & 4--6 & Hồ Trọng Nghĩa; Nguyễn Thanh Tân duyệt mã & Cao & Lược đồ outbox đã có; rủi ro ở thủ tục Amazon SES \\ \hline
+4. Chatbot đề xuất phòng & 6--11 & Nguyễn Hồng Huy (chính), Nguyễn Thanh Tân & Trung bình & Độ chính xác tiếng Việt và chi phí mô hình chưa được đo \\ \hline
+5. Thử nghiệm nhận phòng bằng QR & 7--12 & Hồ Trọng Nghĩa & Trung bình & Kỹ thuật đơn giản, phụ thuộc tổ chức đồng ý thử nghiệm \\ \hline
+Kiểm thử tổng thể, đo tải, báo cáo & 13--16 & Cả nhóm, Nguyễn Hồng Huy điều phối & Cao & Dùng lại bộ kiểm thử CI, Newman và k6 \\ \hline
+\end{tabular}
+\end{table}
 
-\textbf{2. Chatbot đề xuất phòng.} Người dùng nhập yêu cầu bằng ngôn ngữ tự nhiên, chẳng hạn ``phòng sáu người, chiều mai, gần khu Lotus''. Chatbot chuyển câu này thành truy vấn tài nguyên và lịch trống rồi đề xuất các phương án. Có hai ràng buộc thiết kế:
+Tổng khối lượng ước tính khoảng 44 người-tuần: 3 (sơ đồ) + 10 (đặt định kỳ) + 3 (email) + 12 (chatbot) + 4 (QR: 2 tuần xây dựng, 4 tuần chạy thử chỉ cần theo dõi) + 12 (kiểm thử cuối). Con số này sát với 48 người-tuần sẵn có, nên kế hoạch chỉ còn khoảng 4 người-tuần dự phòng. Nếu hạng mục chatbot trễ, nhóm sẽ rút ngắn thử nghiệm QR trước, vì đây là hạng mục không ảnh hưởng tới các chức năng khác. Nguyễn Thanh Tân và Nguyễn Hồng Huy làm hạng mục 2 rồi chuyển sang hạng mục 4 từ tuần 6; Hồ Trọng Nghĩa lần lượt làm hạng mục 1, 3 và 5, nên không ai phải làm hai việc cùng lúc.
+
+\textbf{1. Mở rộng sơ đồ mặt bằng 2D (tuần 1--3, khả thi cao).}
 \begin{itemize}[leftmargin=1.5em]
-  \item Chatbot chỉ đề xuất. Người dùng bấm xác nhận, và máy chủ vẫn kiểm tra xung đột như hiện nay.
-  \item Chatbot gọi API bằng quyền của người dùng đang đăng nhập, nên không xem được lượt đặt ngoài phạm vi phòng ban.
+  \item \textit{Làm gì:} cho chọn tòa nhà và tầng rồi xem các khu vực của tầng đó; hiển thị tình trạng trống theo ngày và theo khoảng giờ ngay trên sơ đồ.
+  \item \textit{Khả thi:} bảng \texttt{zones} đã có cột \texttt{building} và \texttt{floor}; backend đã có hai API tình trạng trống của khu vực; frontend đã có thành phần \texttt{FloorMapViewer} tô màu theo ngày nhưng chưa được gắn vào luồng lịch chung hiện tại. Phần việc chủ yếu là giao diện. Rủi ro duy nhất là cần ảnh mặt bằng thật của tổ chức.
+  \item \textit{Ai làm:} Hồ Trọng Nghĩa, người đã làm phân hệ sơ đồ mặt bằng (ALC-54 đến 57).
 \end{itemize}
-Nhóm sẽ xây dựng một bộ câu hỏi mẫu kèm đáp án mong đợi để đo tỷ lệ chatbot hiểu đúng yêu cầu.
 
-\textbf{3. Mở rộng sơ đồ mặt bằng 2D.} Giai đoạn 1 đã có sơ đồ cho từng khu vực. Phần mở rộng gồm hỗ trợ nhiều tầng, cho phép chọn tầng rồi xem vị trí phòng, và hiển thị trạng thái trống theo khung giờ trực tiếp trên sơ đồ.
+\textbf{2. Đặt định kỳ và lịch nghỉ (tuần 1--5, khả thi cao).}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textit{Làm gì:} thêm bảng chuỗi đặt chỗ (quy tắc lặp hằng ngày hoặc hằng tuần) và bảng ngày nghỉ; API xem trước từng buổi trong chuỗi, chỉ rõ buổi nào trùng ngày nghỉ, ngoài giờ hoặc trùng lịch khác; tạo các buổi hợp lệ và cho hủy một buổi hoặc cả chuỗi.
+  \item \textit{Khả thi:} mỗi buổi là một lượt đặt bình thường, nên khóa \texttt{FOR UPDATE}, quy tắc thời gian, \texttt{Idempotency-Key} và thông báo dùng lại nguyên vẹn. Rủi ro là quy tắc nghiệp vụ: giới hạn đặt trước 30 ngày hiện nay khiến chuỗi hằng tuần chỉ dài tối đa 5 buổi; muốn chuỗi dài hơn, tổ chức phải đồng ý nới quy tắc này.
+  \item \textit{Ai làm:} Nguyễn Thanh Tân làm chuỗi đặt chỗ vì đã làm phân hệ đặt chỗ (ALC-34 đến 41); Nguyễn Hồng Huy làm bảng ngày nghỉ và phần kiểm tra giờ hoạt động vì đã làm lịch hoạt động của tài nguyên (ALC-28 đến 31).
+\end{itemize}
 
-Để đo mức sử dụng thực tế, nhóm có thể thử nghiệm nhận phòng bằng mã QR tại một khu vực. Việc đối chiếu thời điểm nhận phòng với giờ đã đặt sẽ giúp xác định khoảng chờ phù hợp trước khi áp dụng quy tắc tự động trả chỗ.
+\textbf{3. Gửi email (tuần 4--6, khả thi cao).}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textit{Làm gì:} bảng \texttt{notification\_outbox} đã có trong lược đồ V1 (cột \texttt{available\_at}, \texttt{attempts}, \texttt{processed\_at}) nhưng mã nguồn hiện chưa ghi và chưa đọc bảng này. Cần ghi bản ghi outbox trong cùng giao dịch với thông báo, viết job đọc outbox và gửi qua Amazon SES, tăng \texttt{attempts} và lùi thời điểm thử lại khi lỗi, rồi cho người dùng bật hoặc tắt email.
+  \item \textit{Khả thi:} lược đồ và khóa chống trùng \texttt{dedup\_key} đã sẵn sàng nên phần mã không lớn. Rủi ro nằm ở thủ tục: tài khoản SES mới chạy ở chế độ sandbox, chỉ gửi được tới địa chỉ đã xác minh, nên cần xác minh tên miền và xin thoát sandbox sớm; việc thư thật sự tới hộp thư người nhận phải được kiểm chứng riêng.
+  \item \textit{Ai làm:} Hồ Trọng Nghĩa, vì hai thành viên còn lại đang làm hạng mục 2. Nguyễn Thanh Tân, người đã làm phân hệ thông báo (ALC-42 đến 47), duyệt mã phần ghi outbox.
+\end{itemize}
 
+\textbf{4. Chatbot đề xuất phòng (tuần 6--11, khả thi trung bình).}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textit{Làm gì:} người dùng nhập yêu cầu bằng ngôn ngữ tự nhiên, chẳng hạn ``phòng sáu người, chiều mai, gần khu Lotus''. Chatbot dùng mô hình ngôn ngữ có khả năng gọi công cụ; mỗi công cụ ánh xạ tới một API sẵn có (tìm tài nguyên, xem lịch trống) để đề xuất phương án. Chatbot chỉ đề xuất: người dùng bấm xác nhận và máy chủ vẫn kiểm tra xung đột như hiện nay. Chatbot gọi API bằng quyền của người đang đăng nhập nên không xem được lượt đặt ngoài phạm vi.
+  \item \textit{Khả thi:} phần tích hợp khả thi vì REST API đã có hợp đồng OpenAPI đầy đủ. Mức trung bình đến từ ba rủi ro chưa đo được: độ chính xác khi hiểu tiếng Việt và cách nói mơ hồ (``chiều mai'', ``gần Lotus''), chi phí mỗi lượt gọi mô hình, và việc gửi nội dung yêu cầu ra dịch vụ bên ngoài. Nhóm sẽ xây bộ câu hỏi mẫu kèm đáp án và đặt ngưỡng chấp nhận trước (ví dụ 80\% câu hiểu đúng); nếu chưa đạt, chatbot chỉ được bật ở chế độ thử nghiệm.
+  \item \textit{Ai làm:} Nguyễn Hồng Huy phụ trách chính: ánh xạ công cụ từ hợp đồng OpenAPI mà Huy đã viết (ALC-61) và xây bộ câu hỏi đánh giá. Nguyễn Thanh Tân làm phần gọi API bằng quyền người dùng và bước xác nhận đặt chỗ.
+\end{itemize}
+
+\textbf{5. Thử nghiệm nhận phòng bằng mã QR (tuần 7--12, khả thi trung bình).}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textit{Làm gì:} thêm thời điểm nhận phòng cho lượt đặt và trang quét mã đặt tại phòng (tuần 7--8), rồi chạy thử tối thiểu bốn tuần tại một khu vực (tuần 9--12). Đối chiếu thời điểm nhận phòng với giờ đã đặt giúp đo mức sử dụng thực tế và xác định khoảng chờ hợp lý trước khi áp dụng quy tắc tự động trả chỗ.
+  \item \textit{Khả thi:} phần kỹ thuật đơn giản. Kết quả phụ thuộc vào việc có tổ chức đồng ý thử nghiệm và người dùng chịu quét mã; nếu không tìm được nơi thử nghiệm, hạng mục này dừng ở mức có chức năng nhưng chưa có số liệu.
+  \item \textit{Ai làm:} Hồ Trọng Nghĩa, vì số liệu nhận phòng được đưa vào phân hệ phân tích mà Nghĩa đã làm (ALC-48 đến 53).
+\end{itemize}
+
+\textbf{6. Kiểm thử tổng thể, đo tải và báo cáo (tuần 13--16, khả thi cao).}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textit{Làm gì:} chạy lại toàn bộ bộ kiểm thử CI, Newman và k6 trên các chức năng mới; đo tải trên môi trường demo AWS thay vì chỉ trên máy cục bộ; sửa lỗi phát sinh và hoàn thiện báo cáo giai đoạn 2.
+  \item \textit{Khả thi:} cao, vì quy trình CI, bộ Postman và kịch bản k6 đã có từ Giai đoạn 1. Rủi ro là các hạng mục trước bị trễ làm thu hẹp thời gian kiểm thử; khi đó nhóm dùng 4 người-tuần dự phòng nêu ở trên.
+  \item \textit{Ai làm:} cả nhóm, mỗi người kiểm thử phần mình làm. Nguyễn Hồng Huy điều phối vì đã dựng CI, Postman và kiểm thử \texttt{BookingService} (ALC-58, 60 đến 63).
+\end{itemize}

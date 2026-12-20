@@ -1,20 +1,24 @@
 \subsection{Kiến trúc tổng thể và Phân rã thành phần}
 
-Hệ thống Alloca được thiết kế theo kiến trúc phân lớp rõ ràng kết hợp tổ chức mã nguồn theo miền chức năng (\textit{package-by-feature}). Hình~\ref{fig:system_design} thể hiện sơ đồ mức Container theo chuẩn mô hình \textbf{C4 Model} (từ tác nhân người dùng, ứng dụng React SPA, cổng Edge Proxy/Tunnel, dịch vụ Backend Spring Boot cho tới cơ sở dữ liệu PostgreSQL và kho ảnh S3). Hình~\ref{fig:component_arch} chi tiết hóa mức Component theo chuẩn \textbf{C4 Model} cho cấu trúc thành phần logic bên trong ứng dụng Backend Spring Boot.
+Hệ thống Alloca được thiết kế theo kiến trúc phân lớp rõ ràng kết hợp tổ chức mã nguồn theo miền chức năng (\textit{package-by-feature}). Kiến trúc được trình bày theo hai mức của mô hình \textbf{C4 Model}: mức Container cho toàn hệ thống và mức Component cho riêng Backend.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{Images/diagrams/system-design.pdf}
+\includegraphics[width=\textwidth,height=.72\textheight,keepaspectratio]{Images/diagrams/system-design.pdf}
 \caption{Sơ đồ kiến trúc tổng quan hệ thống Alloca theo chuẩn C4 Model (Container Diagram)}
 \label{fig:system_design}
 \end{figure}
 
+Hình~\ref{fig:system_design} là sơ đồ mức Container. Ba tác nhân Nhân viên, Quản lý và Quản trị viên dùng chung một ứng dụng web React chạy trong trình duyệt qua HTTPS. Ứng dụng gọi REST API và tải ảnh qua \textit{Edge Proxy \& Tunnel}, gồm Cloudflare Worker, \texttt{cloudflared} và Caddy; thành phần này phục vụ gói SPA và chuyển \texttt{/api/*}, \texttt{/maps/*} về EC2 trên cùng nguồn gốc. Đường \texttt{/api/*} đi qua tunnel tới \textit{Backend API \& Scheduler} (Spring Boot 3.5.7), nơi chứa bảy mô-đun nghiệp vụ và các tác vụ nền. Đường \texttt{/maps/*} đọc ảnh trực tiếp từ kho S3 qua Mountpoint ở chế độ chỉ đọc. Backend ghi ảnh lên S3 bằng IAM role và đọc, ghi cơ sở dữ liệu RDS PostgreSQL 16 theo giao dịch qua JDBC có TLS. Khung nét đứt đánh dấu ranh giới của hệ thống Alloca.
+
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{Images/diagrams/component.pdf}
+\includegraphics[width=\textwidth,height=.72\textheight,keepaspectratio]{Images/diagrams/component.pdf}
 \caption{Sơ đồ cấu trúc thành phần logic ứng dụng Backend theo chuẩn C4 Model (Component Diagram)}
 \label{fig:component_arch}
 \end{figure}
+
+Hình~\ref{fig:component_arch} phóng to container Backend thành các thành phần bên trong. Mọi yêu cầu từ ứng dụng web đi qua thành phần \textit{Bảo mật và xử lý lỗi} trước, nơi kiểm tra JWT, chống CSRF và chuyển ngoại lệ thành phản hồi lỗi thống nhất. Khung chấm bao bảy mô-đun nghiệp vụ: xác thực và tổ chức, tài nguyên và lịch, phân tích và cảnh báo, sơ đồ tầng 2D, idempotency, đặt chỗ, thông báo. Các mũi tên giữa mô-đun cho thấy ba phụ thuộc chính: \textit{Đặt chỗ} đăng ký khóa với \textit{Idempotency} (khóa giữ 24 giờ), \textit{Đặt chỗ} ghi thông báo trong cùng giao dịch với lượt đặt, và \textit{Phân tích và cảnh báo} cũng phát thông báo khi có cảnh báo mới. Các mô-đun truy cập dữ liệu qua tầng \textit{Repository} nối với PostgreSQL bằng JDBC TLS; riêng mô-đun sơ đồ tầng lưu và đọc ảnh trên S3.
 
 \subsubsection{Tổ chức gói Backend theo quy ước Feature-based}
 Thay vì gom toàn bộ controller vào một gói và entity vào một gói lớn (dễ gây phụ thuộc chéo khi 3 thành viên cùng phát triển), Backend tổ chức bảy module nghiệp vụ độc lập dưới \texttt{com.alloca}:
@@ -32,110 +36,13 @@ Thay vì gom toàn bộ controller vào một gói và entity vào một gói l�
 Mỗi module đều tuân theo cấu trúc gói đồng nhất gồm các gói ngang hàng: \texttt{controller}, \texttt{dto}, \texttt{service}, \texttt{domain}, \texttt{repository} và \texttt{exception} (khi cần ngoại lệ riêng), được kiểm chứng cấu trúc qua bộ test kiến trúc và phản ánh đối xứng sang cây kiểm thử \texttt{backend/src/test/java/com/alloca}.
 
 \subsubsection{Biểu đồ lớp miền nghiệp vụ (Domain Class Diagram)}
-Để tách bạch rõ giữa mô hình dữ liệu quan hệ (ERD) và thiết kế hướng đối tượng tầng ứng dụng, Hình~\ref{fig:domain_class_diagram} trình bày biểu đồ lớp miền nghiệp vụ (UML Class Diagram) tương ứng trực tiếp với các thực thể JPA, kiểu liệt kê (\texttt{enum}), đối tượng giá trị (\texttt{TimeSlot}, \texttt{OperatingSchedule}) và lớp quy tắc thời gian (\texttt{BookingTimeRules}) trong 6 gói \texttt{com.alloca.*.domain} (sơ đồ lược bỏ các lớp hỗ trợ của \texttt{floormap}).
+Để tách bạch mô hình dữ liệu quan hệ (ERD) với thiết kế hướng đối tượng ở tầng ứng dụng, nhóm vẽ riêng biểu đồ lớp miền nghiệp vụ.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{Images/diagrams/class-diagram.pdf}
+\includegraphics[width=\textwidth,height=.7\textheight,keepaspectratio]{Images/diagrams/class-diagram.pdf}
 \caption{Biểu đồ lớp miền nghiệp vụ (UML Class Diagram) tầng Backend Alloca}
 \label{fig:domain_class_diagram}
 \end{figure}
 
-\clearpage
-\subsection{Thiết kế giao diện và điều hướng}
-\subsubsection{Màu sắc, kiểu chữ và thành phần dùng chung}
-Trên lịch chung, một phòng có thể kín buổi sáng nhưng còn chỗ vào buổi chiều. Nhãn trạng thái ngày chỉ tóm tắt khả năng đặt. Người dùng cần xem từng ô giờ trước khi chọn. Hình~\ref{fig:ui-style} minh họa hai bộ màu trong \texttt{theme.css} và cách kết hợp nhãn, ô dữ liệu và nút hành động. Nhãn chữ giúp phân biệt trạng thái khi in đen trắng.
-
-\begin{center}
-\includegraphics[width=\linewidth]{Images/diagrams/style-guide.pdf}
-\captionof{figure}{Bảng màu sáng và tối cùng mẫu thành phần giao diện Alloca.}\label{fig:ui-style}
-\end{center}
-
-Giao diện ưu tiên phông Plus Jakarta Sans và dùng phông hệ thống khi phông chính chưa tải xong. Tiêu đề trang thay đổi từ 26 đến 34 px theo chiều rộng màn hình. Trong trang quản trị, tiêu đề nhóm dùng cỡ 18 đến 23 px. Dòng mô tả dùng cỡ 13 px và nhãn lựa chọn dùng cỡ 12 px. Kích thước này giúp người dùng phân biệt tên màn hình, nhóm dữ liệu và giá trị của từng trường.
-
-\subsubsection{Luồng màn hình theo vai trò}
-Sau khi đăng nhập, nhân viên chọn một ô trống trên lịch chung, kiểm tra phòng và giờ rồi xác nhận. Lịch cá nhân cho biết ngày nào có cuộc hẹn. Danh sách đặt chỗ cho phép mở lịch sử hoặc hủy một lượt đặt còn hợp lệ.
-
-Quản lý có thể chuyển từ lịch cá nhân sang phạm vi phòng ban và xem số liệu của đơn vị. Quản trị viên cấu hình phòng, lịch tuần và vị trí trên bản đồ. Máy chủ kiểm tra quyền khi tiếp nhận yêu cầu, kể cả khi người dùng truy cập trực tiếp bằng địa chỉ trang.
-
-\begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Bản đồ định tuyến trang trên React Router v7 (\texttt{App.tsx}):}
-    \begin{itemize}[leftmargin=1.2em,nosep]
-      \item \texttt{/login}: Đăng nhập hệ thống.
-      \item \texttt{/} và \texttt{/schedule} mở lịch chung. Đường dẫn cũ \texttt{/find-resource} chuyển về \texttt{/}.
-      \item \texttt{/my-calendar} hiển thị lịch tháng và các lượt đặt của ngày được chọn. Trang \texttt{/overview} vẫn truy cập được bằng đường dẫn trực tiếp.
-      \item \texttt{/help} cung cấp hướng dẫn sử dụng và phím tắt.
-      \item \texttt{/resources/:id}: Xem chi tiết tài nguyên và lịch hoạt động theo tuần. Nút \textit{Book this Resource} mở hộp thoại để chọn ngày và xem khung giờ trống.
-      \item \texttt{/my-bookings}: Xem lịch sử, lọc theo trạng thái và khoảng ngày, sắp xếp, phân trang và hủy đặt chỗ. Manager có phòng ban và Admin có thể chọn phạm vi xem theo quyền.
-      \item \texttt{/profile}: Hồ sơ cá nhân, giao diện và đổi mật khẩu.
-      \item \texttt{/analytics} (chỉ \texttt{MANAGER} và \texttt{ADMIN}): Biểu đồ tỷ lệ sử dụng, xu hướng đặt chỗ, danh sách cảnh báo quá tải và xuất CSV.
-      \item \texttt{/administration} (chỉ \texttt{ADMIN}): Bảng điều khiển quản trị tài nguyên, lịch hoạt động, khu vực, tải sơ đồ tầng \& gán tọa độ marker (\texttt{FloorMapEditorModal}), phòng ban, người dùng và cấu hình nhắc lịch.
-    \end{itemize}
-\end{itemize}
-
-Hình~\ref{fig:demo_floormaps} minh họa hai bản vẽ mặt bằng mẫu chuẩn kích thước \texttt{1440x900 px} (\textit{Lotus Zone} và \textit{Bamboo Zone}) được sử dụng thực tế trong bộ dữ liệu thử nghiệm trên môi trường AWS RDS/S3.
-
-\begin{figure}[htbp]
-\centering
-\begin{subfigure}[t]{0.48\textwidth}
-  \centering
-  \includegraphics[width=\textwidth]{Images/diagrams/lotus.png}
-  \caption{Mặt bằng tầng mẫu Khu vực Lotus (1440$\times$900 px)}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.48\textwidth}
-  \centering
-  \includegraphics[width=\textwidth]{Images/diagrams/bamboo.png}
-  \caption{Mặt bằng tầng mẫu Khu vực Bamboo (1440$\times$900 px)}
-\end{subfigure}
-\caption{Hai ảnh sơ đồ mặt bằng chuẩn PNG được lưu trữ trên S3 trong bộ dữ liệu mẫu}
-\label{fig:demo_floormaps}
-\end{figure}
-
-\clearpage
-\subsubsection{Đăng nhập và tìm giờ trống}
-Các bản phác thảo dưới đây mô hình hóa lại bố cục của phiên bản hiện tại. Nhóm giản lược dữ liệu và Việt hóa nhãn để làm rõ thứ tự thao tác. Chương 6 trình bày ảnh chụp của từng màn hình.
-
-\begin{center}
-\includegraphics[width=.96\linewidth]{Images/diagrams/wf-login.pdf}
-\captionof{figure}{Phác thảo màn hình đăng nhập.}
-\end{center}
-Biểu mẫu tập trung vào tên đăng nhập và mật khẩu. Người dùng gửi cả hai trường trong cùng một thao tác. Xem Hình~\ref{fig:ui-login}.
-
-\begin{center}
-\includegraphics[width=.96\linewidth]{Images/diagrams/wf-schedule.pdf}
-\captionof{figure}{Phác thảo màn hình lịch chung.}
-\end{center}
-Các phòng nằm trên từng hàng và thời gian chạy theo cột. Sau khi lọc khu vực, người dùng có thể so sánh nhiều phòng ở cùng một giờ. Xem Hình~\ref{fig:ui-timetable}.
-
-\clearpage
-\subsubsection{Xác nhận và tra cứu lịch cá nhân}
-Người dùng cần kiểm tra lại thông tin trước khi ghi lịch và tìm lại lượt đặt sau khi máy chủ xác nhận.
-
-\begin{center}
-\includegraphics[width=.96\linewidth]{Images/diagrams/wf-booking.pdf}
-\captionof{figure}{Phác thảo màn hình biểu mẫu đặt chỗ.}
-\end{center}
-Hộp thoại giữ lại tài nguyên và giờ đã chọn. Nếu có xung đột, người dùng cần chọn lại giờ. Khi chưa biết kết quả vì mất kết nối, yêu cầu gửi lại dùng cùng khóa. Xem Hình~\ref{fig:ui-reserve}.
-
-\begin{center}
-\includegraphics[width=.96\linewidth]{Images/diagrams/wf-calendar.pdf}
-\captionof{figure}{Phác thảo màn hình lịch cá nhân.}
-\end{center}
-Chọn ngày trong lưới tháng để xem từng cuộc hẹn ở cột bên phải. Cách bố trí này dành đủ chỗ cho tên phòng và giờ bắt đầu. Xem Hình~\ref{fig:ui-calendar}.
-
-\clearpage
-\subsubsection{Phân tích và quản trị}
-Hai màn hình phục vụ hai quyết định khác nhau. Quản lý xác định phòng thường xuyên quá tải. Quản trị viên xem lại lịch hoạt động trước khi điều chỉnh.
-
-\begin{center}
-\includegraphics[width=.96\linewidth]{Images/diagrams/wf-analytics.pdf}
-\captionof{figure}{Phác thảo màn hình phân tích sử dụng.}
-\end{center}
-Các chỉ số ở phía trên tóm tắt kỳ đang xem. Biểu đồ phía dưới giúp phân biệt thay đổi theo thời gian với phân bố trạng thái. Xem Hình~\ref{fig:ui-analytics}.
-
-\begin{center}
-\includegraphics[width=.96\linewidth]{Images/diagrams/wf-admin.pdf}
-\captionof{figure}{Phác thảo màn hình quản trị tài nguyên.}
-\end{center}
-Danh mục nằm cạnh nhóm chức năng. Thao tác sửa lịch gắn với từng hàng để người quản trị đối chiếu tên tài nguyên trước khi lưu. Xem Hình~\ref{fig:ui-assets}.
+Hình~\ref{fig:domain_class_diagram} là biểu đồ lớp UML tương ứng trực tiếp với các thực thể JPA, kiểu liệt kê (\texttt{enum}), đối tượng giá trị (\texttt{TimeSlot}, \texttt{OperatingSchedule}) và lớp quy tắc thời gian (\texttt{BookingTimeRules}) trong 6 gói \texttt{com.alloca.*.domain}; các lớp hỗ trợ của \texttt{floormap} được lược bỏ. Tên gói ghi ở đầu mỗi lớp. Trung tâm của sơ đồ là \texttt{Booking}: mỗi lượt đặt thuộc một \texttt{Resource}, có một người sở hữu, một người tạo và tùy chọn một người hủy (đều là \texttt{User}), đồng thời giữ nhiều bản ghi \texttt{BookingStatusHistory}. \texttt{Resource} thuộc một \texttt{Zone}, có thể thuộc một \texttt{Department}, có lịch \texttt{ResourceSchedule} theo tuần và có thể phát sinh \texttt{Alert}. \texttt{User} thuộc tối đa một phòng ban và có nhiều \texttt{ActivityLog}. Mỗi \texttt{Notification} gắn với tối đa một lượt đặt hoặc một cảnh báo. \texttt{IdempotencyKeyRecord} đứng riêng vì chỉ lưu mã người thực hiện. Hình thoi đặc thể hiện quan hệ hợp thành: lịch sử trạng thái thuộc về lượt đặt, lịch tuần thuộc về tài nguyên. Mũi tên nét đứt là quan hệ phụ thuộc: \texttt{Booking} và \texttt{BookingTimeRules} dùng \texttt{TimeSlot}, \texttt{ResourceSchedule} dùng \texttt{OperatingSchedule}. Số ở hai đầu mỗi liên kết là bản số (\texttt{1}, \texttt{0..1}, \texttt{0..*}). Hàng cuối liệt kê các \texttt{enum} như vai trò, loại và trạng thái tài nguyên, trạng thái lượt đặt và cảnh báo.

@@ -5,7 +5,7 @@
 \end{ownerbox}
 
 \subsection{Kiến trúc hạ tầng vận hành thực tế (AWS \& Cloudflare)}
-Hệ thống Alloca được triển khai cho môi trường trình diễn công khai tại địa chỉ \url{https://alloca.hcmut.workers.dev} bằng sự kết hợp giữa \textbf{Cloudflare Workers Static Assets / Workers VPC} ở tầng biên và cụm hạ tầng \textbf{Amazon Web Services (AWS)} đặt tại vùng Sydney (\texttt{ap-southeast-2}). Hình~\ref{fig:aws_runtime} và Hình~\ref{fig:deployment_mermaid} minh họa luồng lưu lượng vận hành thực tế của hệ thống.
+Hệ thống Alloca được triển khai cho môi trường trình diễn công khai tại địa chỉ \url{https://alloca.hcmut.workers.dev} bằng sự kết hợp giữa \textbf{Cloudflare Workers Static Assets / Workers VPC} ở tầng biên và cụm hạ tầng \textbf{Amazon Web Services (AWS)} đặt tại vùng Sydney (\texttt{ap-southeast-2}).
 
 \begin{figure}[htbp]
 \centering
@@ -14,12 +14,16 @@ Hệ thống Alloca được triển khai cho môi trường trình diễn công
 \label{fig:aws_runtime}
 \end{figure}
 
+Hình~\ref{fig:aws_runtime} vẽ đường đi của một yêu cầu. Trình duyệt gọi Cloudflare Edge qua HTTPS. Trang và tệp tĩnh được lấy từ Static Assets, còn \texttt{/api/*} và \texttt{/maps/*} đi qua Cloudflare Worker và Cloudflare Tunnel tới \texttt{cloudflared} trên EC2. Trong EC2, ảnh mặt bằng được đọc từ S3 qua Mountpoint, còn API do container Spring Boot xử lý; container này ghi, xóa ảnh trên S3 và kết nối RDS PostgreSQL qua JDBC TLS.
+
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth]{Images/diagrams/deployment.pdf}
+\includegraphics[width=\textwidth,height=.7\textheight,keepaspectratio]{Images/diagrams/deployment.pdf}
 \caption{Sơ đồ kết nối giữa các thành phần triển khai và luồng phát hành}
 \label{fig:deployment_mermaid}
 \end{figure}
+
+Hình~\ref{fig:deployment_mermaid} trình bày cùng hệ thống dưới dạng sơ đồ triển khai UML. Khung Cloudflare Edge chứa Worker, gói Static Assets và Workers VPC Service. Khung AWS chứa node EC2 chạy \texttt{cloudflared}, Caddy và container Spring Boot, cùng S3, RDS (kết nối \texttt{verify-full}), ECR và SSM. Bên phải là GitHub Actions trên nhánh \texttt{main}: dùng OIDC để đẩy image lên ECR, gửi lệnh triển khai tới EC2 qua SSM và triển khai Worker kèm gói SPA.
 
 Mô hình hạ tầng này tận dụng ba cơ chế phòng thủ theo chiều sâu nổi bật:
 \begin{enumerate}[leftmargin=1.5em]
@@ -30,7 +34,7 @@ Mô hình hạ tầng này tận dụng ba cơ chế phòng thủ theo chiều s
 \end{enumerate}
 
 \subsection{Luồng CI/CD tự động qua GitHub Actions và OIDC}
-Hình~\ref{fig:aws_cicd} trình bày quy trình tích hợp và phát hành tự động được định nghĩa trong \texttt{.github/workflows/ci.yml} và \texttt{.github/workflows/deploy-aws.yml}.
+Quy trình tích hợp và phát hành tự động được định nghĩa trong \texttt{.github/workflows/ci.yml} và \texttt{.github/workflows/deploy-aws.yml}.
 
 \begin{figure}[htbp]
 \centering
@@ -38,6 +42,8 @@ Hình~\ref{fig:aws_cicd} trình bày quy trình tích hợp và phát hành tự
 \caption{Quy trình CI/CD tự động sử dụng GitHub OIDC, ECR, SSM và Cloudflare}
 \label{fig:aws_cicd}
 \end{figure}
+
+Hình~\ref{fig:aws_cicd} đọc từ trái sang phải. Người phát hành chạy workflow thủ công trên nhánh \texttt{main}; bước đầu kiểm tra và build cả Backend, Frontend lẫn Worker. Sau đó GitHub Actions dùng OIDC để đẩy image lên Amazon ECR theo Git SHA và gửi lệnh qua AWS Systems Manager. EC2 kéo image, chạy \texttt{deploy-backend.sh} và tự quay lại container cũ nếu khởi động lỗi. Khi SSM báo thành công, workflow triển khai Cloudflare Worker kèm gói frontend, rồi kiểm tra công khai rằng trang chủ tải được và \texttt{/api/v1/auth/me} trả \texttt{401} khi chưa đăng nhập.
 
 Quy trình phát hành từ nhánh \texttt{main} (môi trường \texttt{aws-demo}) gồm 05 bước kiểm soát chặt chẽ:
 \begin{enumerate}[leftmargin=1.5em]
@@ -71,16 +77,19 @@ Cảnh báo hạ tầng & CloudWatch EC2 Status Check kết nối Amazon SNS g�
 Bên cạnh cấu hình hạ tầng, bộ dữ liệu mẫu trình diễn (\texttt{docs/database/rds-demo.md}) được khởi tạo nhất quán trên RDS và S3 bao gồm: \textbf{02 phòng ban}, \textbf{05 tài khoản đại diện} đủ 3 vai trò Admin/Manager/Employee, \textbf{02 khu vực} (\textit{Lotus} và \textit{Bamboo} kèm hai ảnh sơ đồ \texttt{1440$\times$900 px}), \textbf{06 tài nguyên} vật lý, \textbf{42 khung giờ hoạt động tuần} và \textbf{21 bản ghi đặt chỗ} minh họa đầy đủ các kịch bản sử dụng, hủy lịch, cảnh báo vượt ngưỡng và hiển thị trực quan trên bản đồ 2D.
 
 \subsection{Chạy lại bản kiểm chứng và truy vết bản demo}
-\noindent\begin{minipage}{\linewidth}
-Ngày 20/12/2026, quy trình phát hành 50594953644 trên GitHub Actions đã triển khai thành công commit \texttt{9679f5d} của nhánh \texttt{main}. Đây là phiên bản có lịch chung, lịch cá nhân và khóa \texttt{Idempotency-Key}. Hình~\ref{fig:evidence-release} minh họa phép kiểm tra định tuyến trong lần phát hành trước, số 49783347083 ngày 16/12/2026 tại \texttt{2a574d4}.
+Ngày 20/12/2026, quy trình phát hành 50594953644 trên GitHub Actions đã triển khai thành công commit \texttt{9679f5d} của nhánh \texttt{main}. Đây là phiên bản có lịch chung, lịch cá nhân và khóa \texttt{Idempotency-Key}.
 
 \medskip
-{\centering
-\includegraphics[width=\textwidth]{Images/evidence/github-release.png}\par
-\captionof{figure}{Kiểm tra định tuyến trong lần phát hành ngày 16/12/2026.}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.72\textwidth]{Images/evidence/github-release.png}\par
+\caption{Kiểm tra định tuyến trong lần phát hành ngày 16/12/2026.}
 \label{fig:evidence-release}
-}
-\end{minipage}
+\end{figure}
+
+\medskip
+Hình~\ref{fig:evidence-release} là kết quả lệnh \texttt{gh run view} cho lần phát hành trước, số 49783347083 ngày 16/12/2026 tại \texttt{2a574d4}. Job \texttt{release} hoàn tất trong 3 phút 30 giây với bốn bước đều đạt: đẩy image Backend lên ECR, triển khai Backend qua Systems Manager, triển khai frontend và Worker định tuyến lên Cloudflare, rồi kiểm tra định tuyến công khai của frontend và backend.
+
 
 
 \begin{enumerate}[leftmargin=1.5em]
@@ -90,4 +99,4 @@ Ngày 20/12/2026, quy trình phát hành 50594953644 trên GitHub Actions đã t
 \end{enumerate}
 
 \subsection{Kết chương}
-Chương này mô tả bản demo tại \url{https://alloca.hcmut.workers.dev}. Cloudflare Workers phục vụ giao diện và chuyển tiếp yêu cầu API tới máy chủ trên EC2. Dữ liệu nằm trên RDS PostgreSQL, còn ảnh sơ đồ được lưu trên S3. GitHub Actions dùng OIDC để kiểm thử và phát hành bản mới. RDS bật bảo vệ chống xóa và lưu bản sao lưu tự động trong bảy ngày. Hướng dẫn chạy lại cho phép tái hiện các kết quả kiểm thử trên máy cục bộ. Chương 9 tổng kết kết quả và hướng phát triển.
+Chương này mô tả bản demo tại \url{https://alloca.hcmut.workers.dev}. Cloudflare Workers phục vụ giao diện và chuyển tiếp yêu cầu API tới máy chủ trên EC2. Dữ liệu nằm trên RDS PostgreSQL, còn ảnh sơ đồ được lưu trên S3. GitHub Actions dùng OIDC để kiểm thử và phát hành bản mới. RDS bật bảo vệ chống xóa và lưu bản sao lưu tự động trong bảy ngày. Hướng dẫn chạy lại cho phép tái hiện các kết quả kiểm thử trên máy cục bộ. Chương 8 trình bày kết quả kiểm thử.

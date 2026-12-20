@@ -19,23 +19,29 @@
 \textbf{Quy trình CI tự động (\texttt{ALC-60}).}
 Hai job chạy song song khi push lên bất kỳ nhánh nào hoặc khi mở pull request vào \texttt{main}/\texttt{develop}. Backend chạy Maven \texttt{verify} với JDK 17 và Testcontainers. Frontend dùng Node.js 24 để chạy lint, test, build và kiểm thử định tuyến Worker.
 
-\noindent\begin{minipage}{\linewidth}
-Bảng~\ref{tab:verified_test_runs} tổng hợp lần chạy GitHub Actions 50594925845 ngày 20/12/2026 tại commit \texttt{9679f5d} trên \texttt{main}. Hình~\ref{fig:evidence-ci} là trang tóm tắt của lần chạy này. Hình~\ref{fig:evidence-ci-log} trích các dòng tổng kết trong nhật ký. Phép đo JaCoCo ở mục~\ref{sec:local-evidence} dùng bản \texttt{0955bc9}. Newman và k6 chạy lại trên \texttt{9679f5d}.
+Bảng~\ref{tab:verified_test_runs} tổng hợp lần chạy GitHub Actions 50594925845 ngày 20/12/2026 tại commit \texttt{9679f5d} trên \texttt{main}. Phép đo JaCoCo ở mục~\ref{sec:local-evidence} dùng bản \texttt{0955bc9}. Newman và k6 chạy lại trên \texttt{9679f5d}.
 
 \medskip
-{\centering
+\begin{figure}[htbp]
+\centering
 \includegraphics[trim=0 0 0 180bp,clip,width=\textwidth]{Images/evidence/actions2.jpg}\par
-\captionof{figure}{GitHub Actions lần chạy 50594925845. Hai job backend và frontend đều đạt.}
+\caption{GitHub Actions lần chạy 50594925845. Hai job backend và frontend đều đạt.}
 \label{fig:evidence-ci}
-}
-\end{minipage}
+\end{figure}
 
 \medskip
-{\centering
+Hình~\ref{fig:evidence-ci} là trang tóm tắt của lần chạy trên GitHub Actions: workflow \texttt{ci.yml} được kích hoạt khi đẩy commit \texttt{9679f5d} lên \texttt{main}, trạng thái \textit{Success}, tổng thời gian 1 phút 40 giây. Hai job \textit{Backend Build \& Test} và \textit{Frontend Build \& Test} đều có dấu kiểm xanh; phần dưới là báo cáo Vitest với 13 tệp và 90 ca kiểm thử đều đạt.
+
+
+\medskip
+\begin{figure}[htbp]
+\centering
 \includegraphics[trim=0 1198bp 1724bp 180bp,clip,width=.8\textwidth]{Images/evidence/ci2.jpg}\par
-\captionof{figure}{Nhật ký lần chạy 50594925845. Surefire có 488 ca, 1 ca bỏ qua. Failsafe đạt 63 ca và Vitest đạt 90 ca.}
+\caption{Nhật ký lần chạy 50594925845. Surefire có 488 ca, 1 ca bỏ qua. Failsafe đạt 63 ca và Vitest đạt 90 ca.}
 \label{fig:evidence-ci-log}
-}
+\end{figure}
+
+Hình~\ref{fig:evidence-ci-log} trích các dòng tổng kết trong nhật ký của cùng lần chạy. Job Backend chạy 488 ca kiểm thử đơn vị, không lỗi, 1 ca bỏ qua; trong phần kiểm thử tích hợp, \texttt{BookingConcurrencyIT} đạt 16 ca, \texttt{BookingIdempotencyIT} đạt 9 ca và toàn bộ Failsafe đạt 63 ca, kết thúc bằng \texttt{BUILD SUCCESS}. Job Frontend có 6 cảnh báo lint, không lỗi, 90 ca Vitest đều đạt.
 
 
 \begin{longtable}{|p{3.4cm}|p{4.4cm}|p{2.5cm}|p{4.3cm}|}
@@ -97,9 +103,8 @@ Bên cạnh bộ unit test chạy tức thời, nhóm thiết kế \textbf{08 b�
   \item \texttt{AlertNotificationIT}: Kiểm chứng chỉ mục duy nhất từng phần V5 ngăn duplicate cảnh báo active, định tuyến đúng Admin (Shared) và Manager (Department) và tự động đóng cảnh báo khi tỷ lệ hạ nhiệt.
 \end{itemize}
 
-\noindent\begin{minipage}{\linewidth}
 \textbf{Gửi lại yêu cầu đặt chỗ (TC-CONC-06).} Cả 9 ca trong \texttt{BookingIdempotencyIT} đều đạt. Khi 10 yêu cầu giống nhau dùng chung một khóa, chỉ một yêu cầu tạo booking. Chín yêu cầu còn lại nhận lại cùng mã booking và phản hồi \texttt{201}. Bộ kiểm thử còn kiểm tra hủy lặp, nội dung khác, khóa hết hạn và khả năng thử lại sau khi giao dịch thất bại.
-\end{minipage}
+
 
 \subsection{Ma trận đối chiếu tiêu chí nghiệm thu (Acceptance Test Traceability)}
 Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), Bảng~\ref{tab:acceptance_matrix} đối chiếu một số hành vi đã kiểm chứng trong từng nhóm ca nghiệm thu. Trạng thái đạt áp dụng cho các hành vi được nêu trong từng dòng.
@@ -140,43 +145,49 @@ Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), 
 
 \subsection{Kiểm thử API và độ bao phủ mã nguồn}
 \label{sec:local-evidence}
-\noindent\begin{minipage}{\linewidth}
 \textbf{Kiểm tra API sửa lịch bằng Postman (\texttt{ALC-62}).}
 Bộ Postman chạy trên \texttt{9679f5d} với PostgreSQL 16. Khi lịch mới làm booking đã xác nhận rơi ngoài giờ mở cửa, API trả \texttt{409} kèm ID booking bị ảnh hưởng. Lần đọc tiếp theo xác nhận lịch cũ được giữ.
 
 \medskip
-{\centering
+\begin{figure}[htbp]
+\centering
 \includegraphics[trim=0 698bp 1904bp 180bp,clip,width=.62\textwidth]{Images/evidence/new2.jpg}\par
-\captionof{figure}{Trích kết quả Newman. Yêu cầu sửa lịch trả mã 409 và lần đọc sau xác nhận lịch cũ được giữ.}
+\caption{Trích kết quả Newman. Yêu cầu sửa lịch trả mã 409 và lần đọc sau xác nhận lịch cũ được giữ.}
 \label{fig:evidence-newman}
-}
-\end{minipage}
+\end{figure}
+
+\medskip
+Hình~\ref{fig:evidence-newman} là kết quả Newman của bộ \textit{Schedule conflict evidence}. Yêu cầu \texttt{PUT /api/v1/resources/\{id\}/schedules} với lịch loại bỏ khung giờ của lượt đặt đã xác nhận trả \texttt{409 Conflict}, kèm đúng mã lỗi và mã lượt đặt bị ảnh hưởng. Yêu cầu \texttt{GET} ngay sau đó trả \texttt{200} và lịch không đổi. Bảng tổng kết cho thấy 8 yêu cầu và 17 khẳng định đều đạt, không có lỗi.
+
 
 \medskip
 
-\noindent\begin{minipage}{\linewidth}
 \textbf{Độ bao phủ \texttt{BookingService} (\texttt{ALC-63}).}
 JaCoCo 0.8.13 đo trên bộ Surefire của commit \texttt{0955bc9}. Lớp \texttt{BookingService} đạt \textbf{92,74\% số dòng} (166/179) và \textbf{80,56\% số nhánh} (87/108), đều vượt mốc 70\%.
 
 \medskip
-{\centering
+\begin{figure}[htbp]
+\centering
 \includegraphics[width=\textwidth]{Images/evidence/jacoco-booking.png}\par
-\captionof{figure}{Số nhánh và dòng bỏ sót hoặc được bao phủ trong báo cáo JaCoCo của \texttt{BookingService}, đo trong lần chạy Surefire cục bộ.}
+\caption{Số nhánh và dòng bỏ sót hoặc được bao phủ trong báo cáo JaCoCo của \texttt{BookingService}, đo trong lần chạy Surefire cục bộ.}
 \label{fig:evidence-jacoco}
-}
-\end{minipage}
+\end{figure}
+
+\medskip
+Hình~\ref{fig:evidence-jacoco} là dòng của lớp \texttt{BookingService} trích từ tệp \texttt{jacoco.csv}, ghi số nhánh và số dòng bị bỏ sót, được bao phủ. Với 21 nhánh bỏ sót trên 108 nhánh và 13 dòng bỏ sót trên 179 dòng, ta có đúng các tỷ lệ 80,56\% và 92,74\% nêu trên.
+
 
 \medskip
 
-\noindent\begin{minipage}{\linewidth}
 \textbf{Đo độ trễ API bằng k6 (TC-DEPLOY-02).}
 Kịch bản k6 chạy trên \texttt{9679f5d} với PostgreSQL 16 trên cùng máy. Mười người dùng ảo thực hiện 100 lượt. Mỗi lượt tạo một booking, đọc danh mục tài nguyên và đọc lịch trống của một phòng. Cả 300 yêu cầu đều trả đúng mã trạng thái. Bảng~\ref{tab:k6} so sánh p95 với ngưỡng của \texttt{NFR-PERF-01/02}.
 
 Trước khi đo, kịch bản gửi cùng lúc 20 yêu cầu đặt một phòng trong cùng khung giờ. Chỉ một yêu cầu nhận \texttt{201}, 19 yêu cầu nhận \texttt{409}. Cơ sở dữ liệu có đúng một booking, một dòng lịch sử và một thông báo.
 
 \medskip
-{\centering
-\captionof{table}{Độ trễ đo bằng k6 trên máy cục bộ (100 lượt, 10 người dùng ảo).}\label{tab:k6}
+\begin{table}[htbp]
+\centering
+\caption{Độ trễ đo bằng k6 trên máy cục bộ (100 lượt, 10 người dùng ảo).}\label{tab:k6}
 \begin{tabular}{|l|r|r|r|r|}
 \hline
 \rowcolor{AllocaHeaderBg}
@@ -184,13 +195,19 @@ Trước khi đo, kịch bản gửi cùng lúc 20 yêu cầu đặt một phòn
 Tạo booking & 7,16 ms & 10,22 ms & 13,31 ms & 1 s \\ \hline
 Danh mục tài nguyên & 4,25 ms & 6,78 ms & 9,13 ms & 500 ms \\ \hline
 Lịch trống theo ngày & 4,14 ms & 5,57 ms & 8,16 ms & 500 ms \\ \hline
-\end{tabular}\par
-\medskip
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
 \includegraphics[trim=0 1198bp 1524bp 180bp,clip,width=.8\textwidth]{Images/evidence/k62.jpg}\par
-\captionof{figure}{Kết quả k6. Dòng thứ hai đếm phản hồi của 20 yêu cầu đặt đồng thời. Truy vấn PostgreSQL xác nhận chỉ một booking được ghi.}
+\caption{Kết quả k6. Dòng thứ hai đếm phản hồi của 20 yêu cầu đặt đồng thời. Truy vấn PostgreSQL xác nhận chỉ một booking được ghi.}
 \label{fig:evidence-k6}
-}
-\end{minipage}
+\end{figure}
+
+\medskip
+Hình~\ref{fig:evidence-k6} là nhật ký k6 tương ứng: dòng đầu ghi mã phản hồi của 20 yêu cầu đặt đồng thời cùng một phòng (một mã 201, mười chín mã 409); bảng PostgreSQL bên dưới cho thấy chỉ có một booking, một dòng lịch sử và một thông báo; phần cuối là thời gian phản hồi của ba API.
+
 
 \subsection{Giới hạn kiểm thử hiện tại}
 Các kết quả trên có ba giới hạn:
@@ -201,4 +218,4 @@ Các kết quả trên có ba giới hạn:
 \end{itemize}
 
 \subsection{Kết chương}
-Lần chạy CI 50594925845 tại commit \texttt{9679f5d} đạt toàn bộ: Surefire 488 ca (1 ca bỏ qua), Failsafe 63 ca và Vitest 90 ca. Ma trận nghiệm thu đối chiếu từng nhóm TC với bộ kiểm thử tương ứng. Newman xác nhận yêu cầu sửa lịch gây xung đột bị từ chối với mã \texttt{409} và lịch cũ được giữ nguyên. JaCoCo cho thấy \texttt{BookingService} đạt 92,74\% số dòng và 80,56\% số nhánh. k6 đo p95 dưới 11 ms trên máy cục bộ. Các giới hạn còn lại là chưa đo trên AWS, kiểm thử tích hợp cần Docker và chưa đấu nối kênh email. Chương 8 trình bày môi trường triển khai.
+Lần chạy CI 50594925845 tại commit \texttt{9679f5d} đạt toàn bộ: Surefire 488 ca (1 ca bỏ qua), Failsafe 63 ca và Vitest 90 ca. Ma trận nghiệm thu đối chiếu từng nhóm TC với bộ kiểm thử tương ứng. Newman xác nhận yêu cầu sửa lịch gây xung đột bị từ chối với mã \texttt{409} và lịch cũ được giữ nguyên. JaCoCo cho thấy \texttt{BookingService} đạt 92,74\% số dòng và 80,56\% số nhánh. k6 đo p95 dưới 11 ms trên máy cục bộ. Các giới hạn còn lại là chưa đo trên AWS, kiểm thử tích hợp cần Docker và chưa đấu nối kênh email. Chương 9 tổng kết kết quả và hướng phát triển.

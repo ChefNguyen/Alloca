@@ -11,23 +11,24 @@ Alloca tập hợp thông tin tài nguyên và giờ hoạt động trên một 
 Ở phía máy chủ, nhóm tập trung vào việc xử lý hai yêu cầu trùng giờ, bảo vệ thông tin người đặt và kiểm tra các thay đổi lịch hoạt động có ảnh hưởng đến lượt đặt đã xác nhận. Ở phía báo cáo, nhóm tính tỷ lệ thời gian đã đặt và theo dõi những tài nguyên vượt ngưỡng trong bảy ngày đã kết thúc.
 
 \subsection{Phạm vi thực hiện}
-Nhằm bảo đảm chiều sâu kỹ thuật và hoàn thành đúng tiến độ học kỳ, phạm vi hệ thống được xác định rõ giữa \textbf{Trong phạm vi (Giai đoạn 1)} và \textbf{Ngoài phạm vi (Định hướng Giai đoạn 2)} tại Bảng~\ref{tab:scope_phase1}.
+Giai đoạn 1 (HK1 2026--2027) xây dựng một ứng dụng web cho người dùng nội bộ của một tổ chức, gồm ba vai trò Nhân viên, Quản lý và Quản trị viên. Tài khoản do quản trị viên cấp, mọi quy tắc thời gian tính theo múi giờ Việt Nam. Hệ thống chạy trên AWS và Cloudflare với dữ liệu demo, chưa vận hành với dữ liệu thật của tổ chức nào. Bảng~\ref{tab:scope_phase1} tóm tắt phần đã làm và phần để lại theo từng phân hệ; chi tiết yêu cầu nằm ở Chương 3 và Chương 4. Một phần nội dung ngoài phạm vi đã có kế hoạch cho giai đoạn sau ở mục 9.3.
 
 \begin{table}[htbp]
 \centering
-\caption{Phân định phạm vi thực hiện của hệ thống Alloca Giai đoạn 1}
+\caption{Phạm vi thực hiện của hệ thống Alloca Giai đoạn 1}
 \label{tab:scope_phase1}
 \renewcommand{\arraystretch}{1.25}
-\begin{tabular}{|p{4.0cm}|p{5.5cm}|p{5.5cm}|}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}p{6.2cm}|>{\raggedright\arraybackslash}p{5.8cm}|}
 \hline
 \rowcolor{AllocaHeaderBg}
-\textbf{Khía cạnh} & \textbf{Trong phạm vi (Phase 1)} & \textbf{Ngoài phạm vi (Phase 2+)} \\
+\textbf{Phân hệ} & \textbf{Trong phạm vi} & \textbf{Ngoài phạm vi} \\
 \hline
-Xác thực \& Tài khoản & Đăng nhập/đăng xuất nội bộ (BCrypt), Access JWT 30 phút trên bộ nhớ, Refresh Cookie HttpOnly 7 ngày, đổi mật khẩu tăng \texttt{credentials\_version}, CRUD user/role/department bởi Admin. & Đăng nhập SSO/OAuth2/LDAP bên ngoài, tự đăng ký tài khoản công khai, xác thực hai yếu tố (2FA/MFA). \\ \hline
-Tài nguyên \& Lịch & Ba loại tài nguyên (\texttt{ROOM}, \texttt{DESK}, \texttt{EQUIPMENT}), sở hữu theo Department hoặc Shared, lịch hoạt động tuần, trạng thái \texttt{AVAILABLE}/\texttt{SUSPENDED}/\texttt{DELETED}. & Lịch nghỉ lễ đặc biệt theo năm (holiday calendar), chuỗi lịch định kỳ phức tạp, bảo trì định kỳ tự động. \\ \hline
-Đặt chỗ \& Khóa & Đặt đơn lẻ trên lưới 30 phút (30 phút -- 8 giờ, trong ngày, tối đa trước 30 ngày), đặt hộ bởi Manager/Admin, hủy trước giờ bắt đầu, khóa bi quan \texttt{FOR UPDATE}. & Đặt chuỗi lặp lại (\textit{recurring booking}), quy trình phê duyệt nhiều cấp (\textit{approval workflow}), tự động hủy nếu không check-in (\textit{no-show release}), cảm biến IoT. \\ \hline
-Thông báo \& Nền & Thông báo in-app bền vững, bảng \texttt{notification\_outbox}, job hoàn tất mỗi phút, job nhắc lịch (lead time 1--1440 phút), job cảnh báo ngày lúc 00:05. & Kênh gửi email SMTP/SES thương mại hoàn chỉnh (Phase 1 chỉ dựng giao diện trừu tượng và outbox, chưa đấu nối gửi mail sản xuất), Push/WebSocket thời gian thực. \\ \hline
-Phân tích \& Sơ đồ & Tỷ lệ thời gian đã đặt theo kỳ đã chọn, xu hướng đặt chỗ, xuất CSV, cảnh báo vượt ngưỡng 7 ngày (mặc định 85\%, tùy chỉnh từng tài nguyên), sơ đồ 2D PNG/JPEG + marker SVG. & Bản đồ đa tầng 3D/CAD tương tác, xuất báo cáo PDF trực tiếp trên server (Phase 1 ưu tiên xuất CSV chuẩn hóa), dự báo nhu cầu bằng học máy. \\ \hline
+Tài khoản & Đăng nhập nội bộ, phiên JWT kèm refresh cookie, đổi mật khẩu; quản trị viên quản lý tài khoản, vai trò, phòng ban. & SSO, 2FA, tự đăng ký, khôi phục mật khẩu qua email. \\ \hline
+Tài nguyên & Phòng, bàn, thiết bị theo khu vực; trạng thái và giờ hoạt động theo tuần. & Lịch nghỉ lễ, lịch bảo trì. \\ \hline
+Đặt chỗ & Đặt đơn lẻ trên lưới 30 phút, đặt hộ, hủy, chống đặt trùng và gửi lặp. & Sửa lượt đặt, đặt định kỳ, phê duyệt, nhận phòng và tự trả chỗ. \\ \hline
+Thông báo & Thông báo trong ứng dụng: xác nhận, nhắc lịch, hủy, cảnh báo. & Email, thông báo đẩy thời gian thực. \\ \hline
+Phân tích & Tỷ lệ thời gian đã đặt, xu hướng, xuất CSV, cảnh báo vượt ngưỡng 7 ngày. & Đo người có mặt thực tế, xuất PDF, dự báo nhu cầu. \\ \hline
+Sơ đồ mặt bằng & Ảnh 2D cho mỗi khu vực, gán vị trí tài nguyên. & Nhiều tầng, đặt chỗ trực tiếp trên sơ đồ, 3D/CAD. \\ \hline
 \end{tabular}
 \end{table}
 
@@ -39,12 +40,12 @@ Xét hai nhân viên cùng mở một bảng Excel vào lúc 8 giờ. Cả hai �
 \subsection{Phương pháp thực hiện và đóng góp}
 Nhóm đối chiếu tài liệu của bốn sản phẩm ở Chương 2 rồi mô tả từng nghiệp vụ bằng tác nhân, điều kiện và kết quả mong đợi. Với thao tác đặt phòng, nhóm xét riêng ba tình huống có biểu hiện gần giống nhau là hai yêu cầu tranh cùng một chỗ, một yêu cầu được gửi lại và lịch mở cửa thay đổi sau khi đã có người đặt.
 
-Nhóm dùng các tình huống này để thiết kế giao dịch, lịch sử trạng thái và kiểm thử tích hợp trên PostgreSQL. Chương 7 đối chiếu phản hồi HTTP với dữ liệu sau giao dịch. Cách kiểm tra này giúp phát hiện cả trường hợp máy chủ trả đúng mã nhưng ghi thừa thông báo hoặc làm mất lịch cũ. Phần khảo sát dựa trên tài liệu công khai và tình huống minh họa. Nhóm chưa tổ chức khảo sát người dùng tại doanh nghiệp.
+Nhóm dùng các tình huống này để thiết kế giao dịch, lịch sử trạng thái và kiểm thử tích hợp trên PostgreSQL. Chương 8 đối chiếu phản hồi HTTP với dữ liệu sau giao dịch. Cách kiểm tra này giúp phát hiện cả trường hợp máy chủ trả đúng mã nhưng ghi thừa thông báo hoặc làm mất lịch cũ. Phần khảo sát dựa trên tài liệu công khai và tình huống minh họa. Nhóm chưa tổ chức khảo sát người dùng tại doanh nghiệp.
 
 \subsection{Bố cục báo cáo}
-Ba chương đầu giới thiệu bài toán, các hệ thống liên quan và yêu cầu của Alloca. Chương 4 đặc tả 21 ca sử dụng. Chương 5 trình bày quy trình nghiệp vụ, kiến trúc và thiết kế cơ sở dữ liệu.
+Ba chương đầu giới thiệu bài toán, các hệ thống liên quan và yêu cầu của Alloca. Chương 4 đặc tả 21 ca sử dụng. Chương 5 trình bày kiến trúc, biểu đồ lớp, quy trình nghiệp vụ, thiết kế cơ sở dữ liệu và giao diện.
 
-Chương 6 trình bày cách nhóm hiện thực Frontend và Backend, minh họa giao diện người dùng bằng ảnh chụp và giới thiệu tài liệu API. Chương 7 tập hợp kết quả kiểm thử. Chương 8 mô tả môi trường triển khai trên AWS và Cloudflare. Chương 9 tổng kết những việc đã làm và các vấn đề cần kiểm chứng thêm.
+Chương 6 trình bày cách nhóm hiện thực Frontend và Backend, minh họa giao diện người dùng bằng ảnh chụp và giới thiệu tài liệu API. Chương 7 mô tả môi trường triển khai trên AWS và Cloudflare. Chương 8 tập hợp kết quả kiểm thử. Chương 9 tổng kết những việc đã làm và các vấn đề cần kiểm chứng thêm.
 
 \subsection{Kết chương}
 Chương này nêu hai vấn đề mà Alloca giải quyết. Người đặt chỗ thiếu thông tin về vị trí, sức chứa và giờ mở cửa của tài nguyên. Người quản lý thiếu thời gian có thể đặt để so sánh mức sử dụng giữa các phòng. Giai đoạn 1 giới hạn ở đặt chỗ đơn lẻ trên lưới 30 phút, thông báo trong ứng dụng, tỷ lệ thời gian đã đặt và sơ đồ mặt bằng 2D. Đặt định kỳ, phê duyệt nhiều cấp, đăng nhập SSO và gửi email được để lại cho giai đoạn sau. Chương 2 trình bày các công nghệ được sử dụng và các sản phẩm liên quan.

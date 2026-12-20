@@ -11,7 +11,7 @@
 4. Kiểm tra tài nguyên tồn tại, chưa xóa mềm, trạng thái \texttt{AVAILABLE}.\newline
 5. Kiểm tra $[start, end)$ nằm trọn trong các khung giờ hoạt động đã hợp nhất của thứ tương ứng.\newline
 6. Kiểm tra không tồn tại bản ghi \texttt{CONFIRMED} nào có $\text{start} < \text{existing.end} \land \text{end} > \text{existing.start}$.\newline
-7. Lưu booking mới, ghi lịch sử trạng thái và lưu notification/outbox trong cùng transaction rồi commit.\newline
+7. Lưu booking mới, ghi lịch sử trạng thái và lưu thông báo trong cùng transaction rồi commit.\newline
 8. Sau commit, kích hoạt phát thông báo (và adapter email nếu bật), trả về \texttt{201 Created}.
 }
 \ucrow{Luồng thay thế}{Khi mất phản hồi, gửi lại cùng \texttt{Idempotency-Key} và cùng nội dung trong 24 giờ để nhận lại kết quả \texttt{201} ban đầu. Hệ thống chỉ tạo một booking.}
