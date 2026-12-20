@@ -7,9 +7,6 @@ import { Header } from '../src/components/layout/Header';
 import { Sidebar } from '../src/components/layout/Sidebar';
 import { notificationApi } from '../src/services/notificationApi';
 
-vi.mock('../src/context/SidebarContext', () => ({
-  useSidebar: () => ({ sidebarWidth: 240, isExpanded: true, toggleCollapse: vi.fn() }),
-}));
 vi.mock('../src/context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'user', fullName: 'Test User' }, role: 'ADMIN', logout: vi.fn() }),
 }));
@@ -20,15 +17,15 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(notificationApi.list).mockImplementation(async (_page, read) => read === false ? page([record], 2) : page([record], 1));
   vi.mocked(notificationApi.markAllRead).mockResolvedValue(undefined);
+  vi.mocked(notificationApi.markRead).mockResolvedValue({ ...record, isRead: true } as any);
 });
 afterEach(cleanup);
 
 describe('header notifications', () => {
   it('keeps sidebar navigation and shows server unread total', async () => {
-    const user = userEvent.setup(); const reserve = vi.fn();
-    render(<MemoryRouter><Sidebar /><Header onOpenBookingModal={reserve} /></MemoryRouter>);
+    const user = userEvent.setup();
+    render(<MemoryRouter><Sidebar /><Header /></MemoryRouter>);
     expect(within(screen.getByRole('complementary')).queryByRole('button', { name: /notifications/i })).toBeNull();
-    await user.click(screen.getByRole('button', { name: /reserve space/i })); expect(reserve).toHaveBeenCalledOnce();
     const bell = await screen.findByRole('button', { name: 'Notifications, 2 unread' });
     await user.click(bell);
     expect(await screen.findByText('Room booked')).toBeTruthy();
@@ -42,14 +39,24 @@ describe('header notifications', () => {
   it('displays the UTC instant in cancellation notifications in Vietnam time', async () => {
     const cancelled = { ...record, type: 'BOOKING_CANCELLED', message: 'Room (2030-01-01T00:00:00Z) cancelled by Manager. Reason: 2030-01-01T00:00:00Z' };
     vi.mocked(notificationApi.list).mockResolvedValue(page([cancelled], 1));
-    render(<Header onOpenBookingModal={vi.fn()} />);
+    render(<Header />);
     await userEvent.click(await screen.findByRole('button', { name: /Notifications/ }));
     expect(await screen.findByText('Room (01 Jan 2030 07:00 UTC+7) cancelled by Manager. Reason: 2030-01-01T00:00:00Z')).toBeTruthy();
+  });
+  it('marks the selected unread row and exposes its timestamp', async () => {
+    const user = userEvent.setup();
+    render(<Header />);
+    await user.click(await screen.findByRole('button', { name: /Notifications/ }));
+    const row = await screen.findByRole('button', { name: 'Mark Booking confirmed as read' });
+    expect(row.querySelector('time')?.dateTime).toBe(record.createdAt);
+    await user.click(row);
+    expect(notificationApi.markRead).toHaveBeenCalledWith('one');
+    expect(notificationApi.markAllRead).not.toHaveBeenCalled();
   });
   it('shows errors and allows retry without fabricating success', async () => {
     const user = userEvent.setup();
     vi.mocked(notificationApi.list).mockRejectedValue(new Error('offline'));
-    render(<Header onOpenBookingModal={vi.fn()} />);
+    render(<Header />);
     const bell = await screen.findByRole('button', { name: 'Notifications, unread count unavailable' });
     await user.click(bell);
     expect((await screen.findByRole('alert')).textContent).toContain('Could not load notifications');

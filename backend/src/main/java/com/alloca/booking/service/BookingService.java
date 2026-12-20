@@ -139,6 +139,7 @@ public class BookingService {
                     businessZone.getId(),
                     resource.getStatus(),
                     operatingWindowResponses,
+                    List.of(),
                     List.of()
             );
         }
@@ -175,6 +176,11 @@ public class BookingService {
         List<TimeSlotResponse> availableSlotResponses = freeSlots.stream()
                 .map(s -> new TimeSlotResponse(s.startTime(), s.endTime()))
                 .toList();
+        List<TimeSlotResponse> reservedSlotResponses = confirmedBookings.stream()
+                .map(slot -> new TimeSlotResponse(
+                        slot.startTime().isBefore(dayStart) ? dayStart : slot.startTime(),
+                        slot.endTime().isAfter(dayEnd) ? dayEnd : slot.endTime()))
+                .toList();
 
         return new ResourceAvailabilityResponse(
                 resourceId,
@@ -182,7 +188,8 @@ public class BookingService {
                 businessZone.getId(),
                 resource.getStatus(),
                 operatingWindowResponses,
-                availableSlotResponses
+                availableSlotResponses,
+                reservedSlotResponses
         );
     }
 

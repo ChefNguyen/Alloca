@@ -52,7 +52,7 @@ public class BookingController {
      * ALC-34: Lấy slot trống của tài nguyên theo ngày.
      * Path: GET /api/v1/resources/{resourceId}/availability?date=YYYY-MM-DD
      */
-    @Operation(summary = "Get resource availability slots", tags = {"Resources"}, description = "Returns available and booked time slots for a resource on a given Asia/Ho_Chi_Minh date.")
+    @Operation(summary = "Get resource availability slots", tags = {"Resources"}, description = "Returns operating windows, free slots and confirmed reservation time ranges for a business date. Available to employees, managers and admins. Reservation ranges contain timestamps only.")
     @GetMapping("/resources/{resourceId}/availability")
     public ResourceAvailabilityResponse getResourceAvailability(
             @PathVariable UUID resourceId,

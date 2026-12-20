@@ -1,33 +1,49 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { Sidebar } from '../src/components/layout/Sidebar';
 
-const state = vi.hoisted(() => ({ role: 'EMPLOYEE', isExpanded: true }));
+const state = vi.hoisted(() => ({ role: 'EMPLOYEE' }));
 vi.mock('../src/context/AuthContext', () => ({
   useAuth: () => ({ user: { fullName: 'Test User' }, role: state.role, logout: vi.fn() }),
-}));
-vi.mock('../src/context/SidebarContext', () => ({
-  useSidebar: () => ({ isExpanded: state.isExpanded, toggleCollapse: vi.fn() }),
 }));
 
 afterEach(cleanup);
 
 describe('sidebar role visibility', () => {
-  it.each([
-    ['EMPLOYEE', true, false, false],
-    ['EMPLOYEE', false, false, false],
-    ['MANAGER', true, true, false],
-    ['MANAGER', false, true, false],
-    ['ADMIN', true, true, true],
-    ['ADMIN', false, true, true],
-  ])('%s with expanded=%s keeps role-based navigation', (role, isExpanded, analytics, administration) => {
-    state.role = role;
-    state.isExpanded = isExpanded;
+  it('lifts the inactive icon on hover while keeping one active disk', async () => {
+    state.role = 'EMPLOYEE';
     const { container } = render(<MemoryRouter><Sidebar /></MemoryRouter>);
-    expect(Boolean(container.querySelector('a[href="/analytics"]'))).toBe(analytics);
-    expect(Boolean(container.querySelector('a[href="/administration"]'))).toBe(administration);
-    expect(container.querySelector('a[href="/my-bookings"]')).toBeTruthy();
+    const inactive = screen.getByRole('link', { name: 'My calendar' });
+    const icon = inactive.querySelector<HTMLElement>('.workspace-nav-icon');
+    const user = userEvent.setup();
+    await user.hover(inactive);
+    await waitFor(() => expect(icon?.style.transform).toBe('translateY(-4px)'));
+    expect(container.querySelectorAll('.workspace-nav-indicator')).toHaveLength(1);
+    expect(container.querySelector('.workspace-nav-indicator')?.closest('a')?.getAttribute('aria-label')).toBe('Schedule');
+    await user.unhover(inactive);
+    await waitFor(() => expect(icon?.style.transform).toBe('none'));
+  });
+
+  it.each([
+    ['EMPLOYEE', false, 'Settings', '/profile'],
+    ['MANAGER', true, 'Settings', '/profile'],
+    ['ADMIN', true, 'Administration', '/administration'],
+  ])('%s sees the same Settings destination in the rail and avatar menu', async (role, analytics, label, path) => {
+    state.role = role;
+    render(<MemoryRouter initialEntries={[path]}><Sidebar /></MemoryRouter>);
+    const rail = within(screen.getByRole('navigation', { name: 'Main menu' }));
+    expect(Boolean(rail.queryByRole('link', { name: 'Analytics' }))).toBe(analytics);
+    expect(rail.getByRole('link', { name: 'Bookings' })).toBeTruthy();
+    expect(rail.getAllByRole('link').slice(-2).map(link => link.getAttribute('href'))).toEqual([path, '/help']);
+    expect(rail.getByRole('link', { name: label }).getAttribute('aria-current')).toBe('page');
+    expect(rail.getAllByRole('link', { current: 'page' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /expand|collapse sidebar/i })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+    const accountMenu = within(screen.getByRole('menu'));
+    expect(accountMenu.getByRole('menuitem', { name: label }).getAttribute('href')).toBe(path);
+    expect(accountMenu.getByRole('menuitem', { name: 'Help center' }).getAttribute('href')).toBe('/help');
   });
 });

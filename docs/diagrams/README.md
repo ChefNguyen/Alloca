@@ -46,9 +46,26 @@ normalized to UTC.
 
 ## Deployment boundary
 
-The [deployment runbook](../architecture/aws-deployment.md) covers configuration, release and rollback.
+The [deployment runbook](../architecture/aws-deployment.md) covers configuration, release and rollback. The [previous CloudFront plan](aws-deployment.drawio) is retained for reference.
 
 ## Rendering and validation
+
+To generate the two deployment diagrams as SVG and PNG, install Graphviz, then run:
+
+```powershell
+python -m pip install diagrams
+python docs/tools/build_aws_diagrams.py
+```
+
+The script writes `alloca-aws-runtime` and `alloca-aws-cicd` to
+`docs/diagrams/generated/`. The runtime diagram shows request routing through
+Cloudflare and AWS. The CI/CD diagram shows the backend-first release and public
+checks.
+
+The script uses the infrastructure icons bundled with `diagrams`.
+The [Cloudflare Workers](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/workers.svg)
+and [Cloudflare Tunnel](https://github.com/cloudflare/cloudflare-docs/blob/production/src/icons/tunnel.svg)
+icons are from Cloudflare's documentation. SVG exports embed all icon images.
 
 The Mermaid diagrams remain editable as `.mmd` source. If Mermaid CLI is available, render each file to validate syntax:
 

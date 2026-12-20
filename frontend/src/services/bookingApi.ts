@@ -17,6 +17,7 @@ export interface BookingFilters {
 export interface Availability {
   resourceId: string; date: string; timezone: string; resourceStatus: string;
   operatingWindows: TimeSlot[]; availableSlots: TimeSlot[];
+  reservedSlots?: TimeSlot[];
 }
 export interface TimeSlot { startTime: string; endTime: string }
 export interface CreateBookingInput {

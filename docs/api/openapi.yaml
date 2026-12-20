@@ -736,6 +736,7 @@ paths:
     get:
       tags: [Resources]
       operationId: getResourceAvailability
+      description: Returns operating windows, free slots and confirmed reservation time ranges for the requested business date. Reservation ranges contain timestamps only.
       summary: Lấy slot trống của tài nguyên theo ngày
       x-roles: [EMPLOYEE, MANAGER, ADMIN]
       parameters:
@@ -1351,6 +1352,7 @@ components:
         username: { type: string }
         fullName: { type: string }
         role: { $ref: '#/components/schemas/Role' }
+        email: { type: string, format: email, description: 'Present on booking responses, which are already limited to the caller''s permitted scope.' }
     User:
       allOf:
         - { $ref: '#/components/schemas/UserSummary' }
@@ -1599,7 +1601,7 @@ components:
         endTime: { type: string, format: date-time }
     ResourceAvailability:
       type: object
-      required: [resourceId, date, timezone, resourceStatus, operatingWindows, availableSlots]
+      required: [resourceId, date, timezone, resourceStatus, operatingWindows, availableSlots, reservedSlots]
       properties:
         resourceId: { type: string, format: uuid }
         date: { type: string, format: date }
@@ -1610,6 +1612,10 @@ components:
           items: { $ref: '#/components/schemas/TimeSlot' }
         availableSlots:
           type: array
+          items: { $ref: '#/components/schemas/TimeSlot' }
+        reservedSlots:
+          type: array
+          description: Confirmed reservation ranges clipped to the requested business day. Empty for suspended resources, dates outside the booking window, and days without operating hours.
           items: { $ref: '#/components/schemas/TimeSlot' }
     PagedResources:
       type: object

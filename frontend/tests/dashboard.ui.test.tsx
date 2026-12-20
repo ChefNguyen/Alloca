@@ -148,7 +148,8 @@ describe('Dashboard component with live API integration', () => {
       items: [], page: { number: 0, size: 100, totalElements: 0, totalPages: 0, first: true, last: true },
     });
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
-    await screen.findByText('No spaces available');
+    const spacePicker = await screen.findByRole('button', { name: 'Selected space' });
+    await waitFor(() => expect(spacePicker.textContent).toBe('No spaces available'));
     expect(screen.getByText('/ 0 workspaces')).toBeTruthy();
     expect(screen.getByText('0% ready')).toBeTruthy();
   });
@@ -203,7 +204,7 @@ describe('Dashboard component with live API integration', () => {
   it('preserves quick booking selections and refreshes bookings on success', async () => {
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     await screen.findByTitle('Boardroom West 301');
-    const tomorrow = screen.getByRole('option', { name: /Tomorrow/ }) as HTMLOptionElement;
+    const tomorrow = screen.getByText(/Tomorrow/, { selector: 'option' }) as HTMLOptionElement;
     const date = tomorrow.value;
     const startTime = date + 'T02:00:00.000Z';
     const endTime = date + 'T02:30:00.000Z';
@@ -213,11 +214,11 @@ describe('Dashboard component with live API integration', () => {
     });
     vi.mocked(bookingApi.createBooking).mockResolvedValue(mockBooking1 as any);
     fireEvent.change(tomorrow.parentElement!, { target: { value: date } });
-    fireEvent.change(screen.getByRole('option', { name: '09:00 AM' }).parentElement!, { target: { value: '09:00' } });
+    fireEvent.change(screen.getByText('09:00 AM', { selector: 'option' }).parentElement!, { target: { value: '09:00' } });
     fireEvent.click(screen.getByRole('button', { name: '30m' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Allocation' }));
     expect(bookingApi.getAvailability).toHaveBeenCalledWith('res-1', date);
-    await waitFor(() => expect((screen.getByLabelText('End time') as HTMLSelectElement).value).toBe(endTime));
+    await waitFor(() => expect((screen.getByLabelText('End time', { selector: 'select' }) as HTMLSelectElement).value).toBe(endTime));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
     await waitFor(() => expect(bookingApi.listBookings).toHaveBeenCalledTimes(2));
     expect(bookingApi.createBooking).toHaveBeenCalledWith({ resourceId: 'res-1', startTime, endTime }, 'dash-idem-1');

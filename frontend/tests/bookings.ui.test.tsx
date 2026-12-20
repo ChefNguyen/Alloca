@@ -8,6 +8,7 @@ import { BookingModal } from '../src/components/booking/BookingModal';
 import { ApiError } from '../src/lib/api';
 import { businessDate, dateAfter } from '../src/lib/bookingTime';
 import * as api from '../src/services/bookingApi';
+import { listZones } from '../src/services/resourceApi';
 
 const state = vi.hoisted(() => ({ user: null as any, revision: 0, open: vi.fn() }));
 vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: state.user }) }));
@@ -17,6 +18,7 @@ vi.mock('react-router-dom', async original => ({ ...await original<typeof import
 vi.mock('../src/services/bookingApi', () => ({ listBookings: vi.fn(), getBooking: vi.fn(), cancelBooking: vi.fn(),
   getAvailability: vi.fn(), createBooking: vi.fn(), searchBookingResources: vi.fn(), searchBookingOwners: vi.fn(),
   generateIdempotencyKey: vi.fn() }));
+vi.mock('../src/services/resourceApi', () => ({ listZones: vi.fn() }));
 
 const owner = { id: 'owner', username: 'owner', fullName: 'Owner', role: 'EMPLOYEE', department: null };
 const resource = { id: 'room', name: 'Real room', type: 'ROOM', capacity: 8, status: 'AVAILABLE', zone: null, department: null, description: null, utilizationThreshold: 85, mapPosition: null } as any;
@@ -33,6 +35,7 @@ beforeEach(() => {
   let seq = 0;
   vi.mocked(api.generateIdempotencyKey).mockImplementation(() => `idem-key-${++seq}`);
   vi.mocked(api.listBookings).mockResolvedValue(page() as any);
+  vi.mocked(listZones).mockResolvedValue([]);
   vi.mocked(api.getAvailability).mockResolvedValue(availability);
   vi.mocked(api.getBooking).mockResolvedValue({ ...booking, statusHistory: [{ id: 'h1', oldStatus: null, newStatus: 'CONFIRMED', changedBy: owner, reason: 'Initial booking', changedAt: slot('08:00') }] });
   vi.mocked(api.searchBookingResources).mockResolvedValue(page([resource]) as any);
@@ -45,16 +48,68 @@ const renderList = () => render(<MemoryRouter><MyBookings /></MemoryRouter>);
 const renderForm = (extra: object = {}) => {
   const onSuccess = vi.fn(); const onClose = vi.fn();
   render(<BookingModal isOpen resources={[resource]} initialResourceId="room" onClose={onClose} onBookingSuccess={onSuccess} {...extra} />);
-  fireEvent.change(screen.getByLabelText('Date'), { target: { value: tomorrow } });
+  fireEvent.change(screen.getByLabelText('Date', { selector: 'input' }), { target: { value: tomorrow } });
   return { onSuccess, onClose };
 };
 const chooseTime = async () => {
-  await waitFor(() => expect(within(screen.getByLabelText('Start time')).getByRole('option', { name: '09:00' })).toBeTruthy());
-  fireEvent.change(screen.getByLabelText('Start time'), { target: { value: slot('09:00') } });
-  fireEvent.change(screen.getByLabelText('End time'), { target: { value: slot('10:00') } });
+  await waitFor(() => expect(within(screen.getByLabelText('Start time', { selector: 'select' })).getByText('09:00', { selector: 'option' })).toBeTruthy());
+  fireEvent.change(screen.getByLabelText('Start time', { selector: 'select' }), { target: { value: slot('09:00') } });
+  fireEvent.change(screen.getByLabelText('End time', { selector: 'select' }), { target: { value: slot('10:00') } });
 };
 
+it('shows the requester and keeps validated guest addresses in the form draft', async () => {
+  const user = userEvent.setup();
+  renderForm();
+  expect(screen.getByText('Requester')).toBeTruthy();
+  expect(screen.getByText(owner.fullName)).toBeTruthy();
+  const attendees = screen.getByRole('textbox', { name: 'Attendees' });
+  const confirm = screen.getByRole('button', { name: 'Confirm reservation' });
+  expect(confirm.closest('footer')).toBeTruthy();
+  expect(attendees.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const addGuest = screen.getByRole('button', { name: 'Add guest' });
+  await user.type(attendees, 'invalid');
+  await user.click(addGuest);
+  expect(screen.getByRole('alert').textContent).toBe('Enter a valid email address.');
+  await user.clear(attendees);
+  await user.type(attendees, 'guest@example.test{Enter}');
+  expect(within(screen.getByRole('list', { name: 'Attendee draft' })).getByText('guest@example.test')).toBeTruthy();
+  await user.type(attendees, 'GUEST@example.test');
+  await user.click(addGuest);
+  expect(screen.getByRole('alert').textContent).toBe('This attendee is already on the list.');
+  await user.click(screen.getByRole('button', { name: 'Remove guest@example.test' }));
+  expect(screen.queryByRole('list', { name: 'Attendee draft' })).toBeNull();
+  await user.clear(attendees);
+  await user.type(attendees, 'person@example.test{Enter}');
+  await chooseTime();
+  await user.click(screen.getByRole('button', { name: 'Confirm reservation' }));
+  expect(api.createBooking).toHaveBeenCalledExactlyOnceWith({
+    resourceId: 'room', startTime: slot('09:00'), endTime: slot('10:00'),
+  }, 'idem-key-1');
+});
+
 describe('My Bookings with real asynchronous API commands', () => {
+  it('offers an uploaded room floor map only for confirmed reservations', async () => {
+    const zone = { id: 'zone', name: 'Studio', building: 'Annex', floor: '2' };
+    const room = { ...resource, zone };
+    vi.mocked(listZones).mockResolvedValue([{ ...zone, floorMapUrl: '/studio.png' }]);
+    vi.mocked(api.listBookings).mockResolvedValue(page([
+      { ...booking, resource: room },
+      { ...booking, id: 'cancelled-booking', resource: room, status: 'CANCELLED' },
+    ]) as any);
+    renderList();
+    const showMap = await screen.findByRole('button', { name: '2D floor map' });
+    expect(screen.getAllByRole('button', { name: '2D floor map' })).toHaveLength(1);
+    const [, confirmedRow, cancelledRow] = screen.getAllByRole('row');
+    expect(within(confirmedRow).getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Details & history', 'Resource', '2D floor map', 'Cancel reservation',
+    ]);
+    expect(within(cancelledRow).getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Details & history', 'Resource',
+    ]);
+    await userEvent.click(showMap);
+    expect(screen.getByRole('img', { name: '2D floor map for Studio' }).getAttribute('src')).toBe('/studio.png');
+  });
+
   it('loads authenticated own bookings and requests status/page filters from the server', async () => {
     vi.mocked(api.listBookings).mockResolvedValue(page([booking], { last: false, totalPages: 2, totalElements: 11 }) as any);
     renderList();
@@ -63,16 +118,16 @@ describe('My Bookings with real asynchronous API commands', () => {
     expect(api.listBookings).toHaveBeenCalledWith(expect.objectContaining({ userId: 'owner', page: 0 }));
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 })));
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'CANCELLED' } });
+    fireEvent.change(screen.getByLabelText('Status', { selector: 'select' }), { target: { value: 'CANCELLED' } });
     await waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0, status: 'CANCELLED' })));
   });
 
   it('supports Manager department scope and applies UTC+7 date boundaries', async () => {
     state.user = { ...owner, role: 'MANAGER', department: { id: 'A' } };
     renderList(); await screen.findByText('Real reservation');
-    fireEvent.change(screen.getByLabelText('Scope'), { target: { value: 'permitted' } });
-    fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2030-06-10' } });
-    fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2030-06-10' } });
+    fireEvent.change(screen.getByLabelText('Scope', { selector: 'select' }), { target: { value: 'permitted' } });
+    fireEvent.change(screen.getByLabelText('From date', { selector: 'input' }), { target: { value: '2030-06-10' } });
+    fireEvent.change(screen.getByLabelText('To date', { selector: 'input' }), { target: { value: '2030-06-10' } });
     await waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2030-06-09T17:00:00.000Z', to: '2030-06-10T17:00:00.000Z' })));
     expect(vi.mocked(api.listBookings).mock.calls.at(-1)?.[0]).not.toHaveProperty('userId');
   });
@@ -139,15 +194,15 @@ describe('Booking form API integration', () => {
       startTime: s.startTime.replace('.000Z', 'Z'), endTime: s.endTime.replace('.000Z', 'Z'),
     })) });
     renderForm({ initialDate: tomorrow, initialStartTime: slot('09:00'), initialEndTime: slot('10:00') });
-    await screen.findByRole('option', { name: '09:00' });
-    expect((screen.getByLabelText('Start time') as HTMLSelectElement).value).toBe(slot('09:00'));
+    await screen.findByText('09:00', { selector: 'option' });
+    expect((screen.getByLabelText('Start time', { selector: 'select' }) as HTMLSelectElement).value).toBe(slot('09:00'));
     expect((screen.getByRole('button', { name: 'Confirm reservation' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('does not accept a preselected interval when its last slot is taken', async () => {
     vi.mocked(api.getAvailability).mockResolvedValue({ ...availability, availableSlots: availability.availableSlots.slice(0, 1) });
     renderForm({ initialDate: tomorrow, initialStartTime: slot('09:00'), initialEndTime: slot('10:00') });
-    await screen.findByRole('option', { name: '09:00' });
+    await screen.findByText('09:00', { selector: 'option' });
     expect((screen.getByRole('button', { name: 'Confirm reservation' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -157,10 +212,10 @@ describe('Booking form API integration', () => {
     for (const label of ['Loading resources…', 'Loading people…']) {
       const indicator = screen.getByText(label);
       expect(indicator.getAttribute('role')).toBe('status');
-      expect(indicator.classList.contains('absolute')).toBe(true);
+      expect(indicator.closest('.reservation-row-label')).toBeTruthy();
     }
-    await screen.findByRole('option', { name: /Real room/ });
-    await screen.findByRole('option', { name: 'colleague' });
+    await screen.findByText(/Real room/, { selector: 'option' });
+    await screen.findByText('colleague', { selector: 'option' });
     expect(screen.queryByText('Loading resources…')).toBeNull();
     expect(screen.queryByText('Loading people…')).toBeNull();
   });
@@ -169,8 +224,8 @@ describe('Booking form API integration', () => {
     const { onSuccess } = renderForm();
     await chooseTime();
     expect(slot('09:00')).toContain('T02:00:00.000Z');
-    expect((screen.getByLabelText('Start time') as HTMLSelectElement).selectedOptions[0].textContent).toBe('09:00');
-    expect((screen.getByLabelText('End time') as HTMLSelectElement).selectedOptions[0].textContent).toBe('10:00');
+    expect((screen.getByLabelText('Start time', { selector: 'select' }) as HTMLSelectElement).selectedOptions[0].textContent).toBe('09:00');
+    expect((screen.getByLabelText('End time', { selector: 'select' }) as HTMLSelectElement).selectedOptions[0].textContent).toBe('10:00');
     await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(api.createBooking).toHaveBeenCalledWith(expect.objectContaining({ startTime: slot('09:00'), endTime: slot('10:00') }), 'idem-key-1');
@@ -178,7 +233,7 @@ describe('Booking form API integration', () => {
 
   it('creates a persisted reservation with UTC timestamps and no fabricated owner/creator', async () => {
     const { onSuccess } = renderForm(); await chooseTime();
-    fireEvent.change(screen.getByLabelText('Purpose'), { target: { value: 'Planning' } });
+    fireEvent.change(screen.getByLabelText('Reservation title'), { target: { value: 'Planning' } });
     await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(booking));
     expect(api.createBooking).toHaveBeenCalledWith({ resourceId: 'room', startTime: slot('09:00'), endTime: slot('10:00'), purpose: 'Planning' }, 'idem-key-1');
@@ -191,14 +246,14 @@ describe('Booking form API integration', () => {
       .mockRejectedValueOnce(new ApiError(503, { message: 'Temporary outage' }))
       .mockResolvedValueOnce(booking);
     const { onSuccess } = renderForm(); await chooseTime();
-    fireEvent.change(screen.getByLabelText('Purpose'), { target: { value: 'Planning' } });
+    fireEvent.change(screen.getByLabelText('Reservation title'), { target: { value: 'Planning' } });
     const availabilityCalls = vi.mocked(api.getAvailability).mock.calls.length;
 
     await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Connection lost');
     // Slot selection and availability stay intact so the user can retry directly.
-    expect((screen.getByLabelText('Start time') as HTMLSelectElement).value).toBe(slot('09:00'));
-    expect((screen.getByLabelText('End time') as HTMLSelectElement).value).toBe(slot('10:00'));
+    expect((screen.getByLabelText('Start time', { selector: 'select' }) as HTMLSelectElement).value).toBe(slot('09:00'));
+    expect((screen.getByLabelText('End time', { selector: 'select' }) as HTMLSelectElement).value).toBe(slot('10:00'));
     expect(api.getAvailability).toHaveBeenCalledTimes(availabilityCalls);
 
     await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
@@ -207,7 +262,7 @@ describe('Booking form API integration', () => {
     expect(api.createBooking).toHaveBeenNthCalledWith(2, expect.objectContaining({ purpose: 'Planning' }), 'idem-key-1');
 
     // Changing any field rotates to a fresh Idempotency-Key.
-    fireEvent.change(screen.getByLabelText('Purpose'), { target: { value: 'Updated planning' } });
+    fireEvent.change(screen.getByLabelText('Reservation title'), { target: { value: 'Updated planning' } });
     await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(booking));
     expect(api.createBooking).toHaveBeenNthCalledWith(3, expect.objectContaining({ purpose: 'Updated planning' }), 'idem-key-2');
@@ -226,9 +281,9 @@ describe('Booking form API integration', () => {
   it('supports authorized delegated booking from real user search', async () => {
     state.user = { ...owner, role: 'MANAGER', department: { id: 'A' } };
     renderForm(); await chooseTime();
-    const colleague = await screen.findByRole('option', { name: 'colleague' });
+    const colleague = await screen.findByText('colleague', { selector: 'option' });
     expect(colleague).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Book for'), { target: { value: 'delegate' } });
+    fireEvent.change(screen.getByLabelText('Book for', { selector: 'select' }), { target: { value: 'delegate' } });
     await userEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
     await waitFor(() => expect(api.createBooking).toHaveBeenCalledWith(expect.objectContaining({ userId: 'delegate' }), 'idem-key-1'));
   });
@@ -239,10 +294,10 @@ describe('Booking form API integration', () => {
     renderForm();
     const indicator = screen.getByText('Loading availability…');
     expect(indicator.getAttribute('role')).toBe('status');
-    expect(indicator.classList.contains('absolute')).toBe(true);
+    expect(indicator.closest('.reservation-row-label')).toBeTruthy();
     resolveAvailability(availability);
     await waitFor(() => expect(screen.queryByText('Loading availability…')).toBeNull());
-    expect(within(screen.getByLabelText('Start time')).getByRole('option', { name: '09:00' })).toBeTruthy();
+    expect(within(screen.getByLabelText('Start time', { selector: 'select' })).getByText('09:00', { selector: 'option' })).toBeTruthy();
   });
 
   it('does not let an old availability response replace a newer date selection', async () => {
@@ -250,15 +305,15 @@ describe('Booking form API integration', () => {
     vi.mocked(api.getAvailability).mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
     renderForm(); await chooseTime();
     resolveOld({ ...availability, availableSlots: [] });
-    await waitFor(() => expect(within(screen.getByLabelText('Start time')).getByRole('option', { name: '09:00' })).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByLabelText('Start time', { selector: 'select' })).getByText('09:00', { selector: 'option' })).toBeTruthy());
     expect(screen.queryByText(/No bookable slots/)).toBeNull();
   });
 
   it('loads global picker resources from the server and handles unavailable days', async () => {
     vi.mocked(api.getAvailability).mockResolvedValue({ ...availability, availableSlots: [] });
     renderForm({ resources: undefined, initialResourceId: undefined });
-    await screen.findByRole('option', { name: /Real room/ });
-    fireEvent.change(screen.getByLabelText('Resource'), { target: { value: 'room' } });
+    await screen.findByText(/Real room/, { selector: 'option' });
+    fireEvent.change(screen.getByLabelText('Resource', { selector: 'select' }), { target: { value: 'room' } });
     await screen.findByText(/No bookable slots/);
     expect((screen.getByRole('button', { name: 'Confirm reservation' }) as HTMLButtonElement).disabled).toBe(true);
     expect(api.createBooking).not.toHaveBeenCalled();
@@ -267,12 +322,12 @@ describe('Booking form API integration', () => {
   it('uses the Resource and Book for pickers without separate search fields', async () => {
     state.user = { ...owner, role: 'ADMIN' };
     renderForm({ resources: undefined, initialResourceId: undefined });
-    await screen.findByRole('option', { name: /Real room/ });
-    await screen.findByRole('option', { name: 'colleague' });
+    await screen.findByText(/Real room/, { selector: 'option' });
+    await screen.findByText('colleague', { selector: 'option' });
     expect(screen.queryByLabelText('Find resource')).toBeNull();
     expect(screen.queryByLabelText('Find a person')).toBeNull();
     expect(api.searchBookingResources).toHaveBeenCalledWith('', 0);
-    expect((screen.getByLabelText('Book for') as HTMLSelectElement).disabled).toBe(false);
+    expect((screen.getByLabelText('Book for', { selector: 'select' }) as HTMLSelectElement).disabled).toBe(false);
     expect(api.searchBookingOwners).toHaveBeenCalledWith('', 0);
   });
 });

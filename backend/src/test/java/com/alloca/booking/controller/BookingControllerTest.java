@@ -73,10 +73,12 @@ class BookingControllerTest {
                 Instant.parse("2026-11-02T01:00:00Z"), Instant.parse("2026-11-02T10:00:00Z"));
         TimeSlotResponse slot = new TimeSlotResponse(
                 Instant.parse("2026-11-02T01:00:00Z"), Instant.parse("2026-11-02T01:30:00Z"));
+        TimeSlotResponse reserved = new TimeSlotResponse(
+                Instant.parse("2026-11-02T02:00:00Z"), Instant.parse("2026-11-02T03:00:00Z"));
 
         ResourceAvailabilityResponse response = new ResourceAvailabilityResponse(
                 resourceId, date, "Asia/Ho_Chi_Minh", ResourceStatus.AVAILABLE,
-                List.of(window), List.of(slot));
+                List.of(window), List.of(slot), List.of(reserved));
 
         when(bookingService.getResourceAvailability(eq(resourceId), eq(date), eq(30)))
                 .thenReturn(response);
@@ -92,7 +94,11 @@ class BookingControllerTest {
                 .andExpect(jsonPath("$.operatingWindows").isArray())
                 .andExpect(jsonPath("$.operatingWindows.length()").value(1))
                 .andExpect(jsonPath("$.availableSlots").isArray())
-                .andExpect(jsonPath("$.availableSlots.length()").value(1));
+                .andExpect(jsonPath("$.availableSlots.length()").value(1))
+                .andExpect(jsonPath("$.reservedSlots[0].startTime").value("2026-11-02T02:00:00Z"))
+                .andExpect(jsonPath("$.reservedSlots[0].endTime").value("2026-11-02T03:00:00Z"))
+                .andExpect(jsonPath("$.reservedSlots[0].user").doesNotExist())
+                .andExpect(jsonPath("$.reservedSlots[0].purpose").doesNotExist());
     }
 
     @Test
