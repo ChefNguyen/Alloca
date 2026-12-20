@@ -146,7 +146,7 @@ Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), 
 \subsection{Kiểm thử API và độ bao phủ mã nguồn}
 \label{sec:local-evidence}
 \textbf{Kiểm tra API sửa lịch bằng Postman (\texttt{ALC-62}).}
-Bộ Postman chạy trên \texttt{9679f5d} với PostgreSQL 16. Khi lịch mới làm booking đã xác nhận rơi ngoài giờ mở cửa, API trả \texttt{409} kèm ID booking bị ảnh hưởng. Lần đọc tiếp theo xác nhận lịch cũ được giữ.
+Bộ Postman chạy trên \texttt{9679f5d} với PostgreSQL 16 (chi tiết các bước và kết quả HTTP xem Phụ lục~\ref{app:verification}). Khi lịch mới làm booking đã xác nhận rơi ngoài giờ mở cửa, API trả \texttt{409} kèm ID booking bị ảnh hưởng. Lần đọc tiếp theo xác nhận lịch cũ được giữ.
 
 \medskip
 \begin{figure}[htbp]

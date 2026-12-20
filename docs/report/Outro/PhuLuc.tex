@@ -1,6 +1,6 @@
 \section{Phụ lục A: Danh mục đầy đủ hợp đồng REST API (OpenAPI 3)}
 
-Phụ lục này thống kê toàn bộ \textbf{50 phương thức/đường dẫn API} dưới tiền tố \texttt{/\allowbreak api/\allowbreak v1} được đặc tả trong tệp \texttt{docs/\allowbreak api/\allowbreak openapi.yaml} và đồng bộ với mã nguồn Controller thông qua SpringDoc OpenAPI.
+Bảng~\ref{tab:appendix_all_apis} thống kê toàn bộ \textbf{50 phương thức/đường dẫn API} dưới tiền tố \texttt{/\allowbreak api/\allowbreak v1} được đặc tả trong tệp \texttt{docs/\allowbreak api/\allowbreak openapi.yaml} và đồng bộ với mã nguồn Controller thông qua SpringDoc OpenAPI.
 
 \begin{longtable}{|p{1.4cm}|p{5.8cm}|p{2.5cm}|p{5.0cm}|}
 \caption{Danh mục đầy đủ 50 API endpoints trong hợp đồng OpenAPI 3}
@@ -69,6 +69,8 @@ Phụ lục này thống kê toàn bộ \textbf{50 phương thức/đường d�
 
 \section{Phụ lục B: Danh mục biến môi trường vận hành trọng yếu}
 
+Bảng~\ref{tab:appendix_env} tổng hợp các biến môi trường bảo mật, cấu hình phiên và lịch chạy tác vụ nền của hệ thống Alloca.
+
 \begin{longtable}{|p{4.6cm}|p{3.0cm}|p{7.4cm}|}
 \caption{Các biến môi trường bảo mật và cấu hình triển khai của Alloca}
 \label{tab:appendix_env} \\
@@ -95,7 +97,7 @@ Phụ lục này thống kê toàn bộ \textbf{50 phương thức/đường d�
 
 \section{Phụ lục C: Minh chứng kiểm tra API sửa lịch tài nguyên}
 \label{app:verification}
-Bộ Postman được chạy bằng Newman 6.2.1 trên backend \texttt{9679f5d} và cơ sở dữ liệu PostgreSQL 16 cục bộ tách riêng. Kết quả gồm \textbf{8 yêu cầu HTTP và 17 xác nhận đều đạt}. Hai đường dẫn Swagger UI và \texttt{/v3/api-docs} đã trả \texttt{200 OK}. Tài liệu SpringDoc sinh tại thời điểm chạy có OpenAPI 3.1.0, hai thao tác \texttt{GET}/\texttt{PUT} cho lịch tài nguyên và cấu hình Bearer JWT.
+Bộ Postman được chạy bằng Newman 6.2.1 trên backend \texttt{9679f5d} và cơ sở dữ liệu PostgreSQL 16 cục bộ tách riêng (Bảng~\ref{tab:schedule_evidence}). Kết quả gồm \textbf{8 yêu cầu HTTP và 17 xác nhận đều đạt}. Hai đường dẫn Swagger UI và \texttt{/v3/api-docs} đã trả \texttt{200 OK}. Tài liệu SpringDoc sinh tại thời điểm chạy có OpenAPI 3.1.0, hai thao tác \texttt{GET}/\texttt{PUT} cho lịch tài nguyên và cấu hình Bearer JWT.
 
 \begin{longtable}{|p{3.5cm}|p{5.5cm}|p{5.4cm}|}
 \caption{Minh chứng HTTP cho ca thay lịch xung đột với booking đã xác nhận}
