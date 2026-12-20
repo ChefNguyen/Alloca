@@ -1,0 +1,25 @@
+% Ký pháp EER theo Elmasri & Navathe, cỡ chữ đọc được khi in ở 100%.
+\usepackage[no-math]{fontspec}
+\setmainfont{Times New Roman}[Path=/System/Library/Fonts/Supplemental/, Extension=.ttf, UprightFont=*, BoldFont=* Bold, ItalicFont=* Italic, BoldItalicFont=* Bold Italic]
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,positioning,calc,decorations.markings,backgrounds}
+\tikzset{
+  every picture/.append style={line width=0.5pt},
+  entity/.style={rectangle, draw, fill=white, line width=0.8pt, minimum width=24mm, minimum height=8mm, font=\fontsize{9.5}{11}\selectfont\bfseries, inner sep=3pt},
+  ref entity/.style={entity, densely dashed},
+  weak entity/.style={entity, double, double distance=1.4pt, line width=0.6pt},
+  sub entity/.style={rectangle, draw, fill=white, minimum width=19mm, minimum height=6.5mm, font=\fontsize{9}{10}\selectfont\bfseries, inner sep=2pt},
+  rel/.style={diamond, draw, fill=white, aspect=2.1, inner sep=0.6pt, font=\fontsize{8.5}{9.5}\selectfont},
+  weak rel/.style={rel, double, double distance=1.3pt},
+  attr/.style={ellipse, draw, fill=white, inner sep=0.6pt, minimum height=5.6mm, font=\fontsize{8.3}{9}\selectfont},
+  derived/.style={attr, dashed},
+  spec/.style={circle, draw, fill=white, line width=0.7pt, minimum size=5.6mm, inner sep=0pt, font=\fontsize{9}{10}\selectfont\bfseries},
+  partial/.style={draw, line width=0.6pt},
+  total/.style={draw, double, double distance=1.4pt, line width=0.55pt},
+  al/.style={draw, line width=0.45pt},
+  subset/.style={draw, line width=0.6pt, postaction={decorate}, decoration={markings, mark=at position 0.5 with {
+      \draw[line width=0.7pt] (-3.6pt,3.6pt) -- (0pt,3.6pt) arc[start angle=90,end angle=-90,radius=3.6pt] -- (-3.6pt,-3.6pt);}}},
+  card/.style={font=\fontsize{8.5}{9}\selectfont\bfseries, inner sep=1.2pt},
+}
+% \attrs{entity}{name/x/y, ...}: vẽ thuộc tính và đường nối tới thực thể
+\newcommand\attrs[2]{\foreach \n/\t/\x/\y in {#2} {\node[attr] (\n) at (\x,\y) {\t}; \begin{scope}[on background layer]\draw[al] (#1) -- (\n);\end{scope}}}

@@ -1,0 +1,80 @@
+% EER tổng quan: đủ 13 bảng (thực thể), liên kết, bản số và ràng buộc tham gia; thuộc tính ở ba hình chi tiết (a)–(c).
+\documentclass[border=3pt]{standalone}
+\input{eer-common}
+\tikzset{entity/.append style={minimum width=20mm}, gap/.style={preaction={draw=white, line width=4pt}}}
+\begin{document}
+\begin{tikzpicture}
+% ---------------- Hàng trên ----------------
+\node[entity, minimum width=158mm] (User) at (8.0,18.6) {User};
+\node[sub entity] (Emp) at (1.0,22.0) {Employee};
+\node[sub entity] (Mgr) at (3.0,22.0) {Manager};
+\node[sub entity] (Adm) at (5.0,22.0) {Admin};
+\node[spec] (sU) at (3.0,20.4) {d};
+\draw[total] (sU |- User.north) -- (sU);
+\draw[subset] (sU) -- (Emp.south); \draw[subset] (sU) -- (Mgr.south); \draw[subset] (sU) -- (Adm.south);
+\node[rel] (rUpd) at (7.0,22.0) {Updates};
+\node[entity] (App) at (9.4,22.0) {AppSettings};
+\draw[partial] (Adm) -- node[card,above]{1} (rUpd); \draw[partial] (rUpd) -- node[card,above]{N} (App);
+\node[rel] (rLog) at (12.1,20.4) {Logs};
+\node[entity] (Log) at (12.1,22.0) {ActivityLog};
+\draw[partial] (rLog |- User.north) -- node[card,right]{1} (rLog); \draw[partial] (rLog) -- node[card,right]{N} (Log);
+\node[rel] (rReq) at (14.8,20.4) {Requests};
+\node[entity] (Idem) at (14.8,22.0) {IdempotencyKey};
+\draw[partial] (rReq |- User.north) -- node[card,right]{1} (rReq); \draw[total] (rReq) -- node[card,right]{N} (Idem);
+% ---------------- Hàng giữa: Booking, Alert ----------------
+\node[entity, minimum width=60mm] (Book) at (5.0,14.4) {Booking};
+\node[entity, minimum width=24mm] (Alert) at (12.6,14.4) {Alert};
+\foreach \n/\t/\x/\c/\y in {rBk/Books/3.4/total/16.5, rCr/Creates/5.0/total/16.5, rCa/Cancels/6.6/partial/16.5} {
+  \node[rel] (\n) at (\x,\y) {\t};
+  \draw[partial] (\n |- User.south) -- node[card,right]{1} (\n);
+  \draw[\c] (\n) -- node[card,right]{N} (\n |- Book.north);}
+\node[rel] (rAck) at (12.6,16.5) {Acknowledges};
+\draw[partial] (rAck |- User.south) -- node[card,right]{1} (rAck); \draw[partial] (rAck) -- node[card,right]{N} (Alert);
+% ---------------- Hàng dưới giữa: lịch sử, thông báo ----------------
+\node[weak entity] (Hist) at (2.9,9.6) {BookingStatusHistory};
+\node[entity] (Noti) at (9.1,9.6) {Notification};
+\node[entity] (Out) at (13.8,9.6) {NotificationOutbox};
+\node[rel] (rChg) at (1.5,16.5) {ChangedBy};
+\draw[partial] (rChg |- User.south) -- node[card,right]{1} (rChg); \draw[partial] (rChg) -- node[card,right,pos=0.97]{N} (rChg |- Hist.north);
+\node[weak rel] (rHH) at (2.9,12.0) {HasHistory};
+\draw[total] (rHH |- Book.south) -- node[card,right]{1} (rHH); \draw[total] (rHH) -- node[card,right]{N} (Hist);
+\node[rel] (rRcv) at (9.1,16.5) {Receives};
+\draw[partial] (rRcv |- User.south) -- node[card,right]{1} (rRcv); \draw[total] (rRcv) -- node[card,right,pos=0.97]{N} (Noti);
+\node[rel] (rRcp) at (15.1,16.5) {Recipient};
+\draw[partial] (rRcp |- User.south) -- node[card,right]{1} (rRcp); \draw[total] (rRcp) -- node[card,right,pos=0.98]{N} (rRcp |- Out.north);
+\node[rel] (rBN) at (7.3,12.0) {BookingNotif};
+\draw[partial] (rBN |- Book.south) -- node[card,right]{1} (rBN); \draw[partial] (rBN) |- node[card,above,pos=0.8]{N} (Noti.west);
+\node[rel] (rAN) at (11.6,12.5) {AlertNotif};
+\draw[partial] (rAN |- Alert.south) -- node[card,right]{1} (rAN); \draw[partial] (rAN) |- node[card,above,pos=0.8]{N} (Noti.east);
+\node[rel] (rAO) at (13.4,11.4) {AlertOutbox};
+\draw[partial] (rAO |- Alert.south) -- node[card,right]{1} (rAO); \draw[partial] (rAO) -- node[card,right,pos=0.95]{N} (rAO |- Out.north);
+\node[rel] (rBO) at (10.6,7.9) {BookingOutbox};
+\draw[partial] (4.9,0 |- Book.south) -- node[card,right,pos=0.1]{1} (4.9,7.9) -- (rBO);
+\draw[partial] (rBO) -| node[card,right,pos=0.9]{N} (14.4,0 |- Out.south);
+% ---------------- Hàng dưới: tài nguyên ----------------
+\node[entity] (Dept) at (1.4,5.0) {Department};
+\node[entity] (Res) at (7.0,5.0) {Resource};
+\node[entity] (Zone) at (13.0,5.0) {Zone};
+\node[rel] (rBel) at (0.55,7.4) {BelongsTo};
+\draw[partial] (rBel |- User.south) -- node[card,right,pos=0.02]{N} (rBel); \draw[partial] (rBel) -- node[card,right]{1} (rBel |- Dept.north);
+\node[rel] (rOwn) at (4.2,5.0) {Owns};
+\draw[partial] (Dept) -- node[card,above]{1} (rOwn); \draw[partial] (rOwn) -- node[card,above]{N} (Res);
+\node[rel] (rCon) at (10.2,5.0) {Contains};
+\draw[partial] (Zone) -- node[card,above]{1} (rCon); \draw[total] (rCon) -- node[card,above]{N} (Res);
+\node[rel] (rRes) at (6.2,6.6) {Reserves};
+\draw[total, gap] (rRes |- Book.south) -- node[card,right,pos=0.08]{N} (rRes);
+\draw[partial] (rRes) -- node[card,right]{1} (rRes |- Res.north);
+\node[rel] (rTrg) at (11.6,6.1) {Triggers};
+\draw[total, gap] (Alert.east) -- node[card,above,pos=0.35]{N} (15.85,0 |- Alert.east) |- (rTrg);
+\draw[partial] (rTrg) -| node[card,right,pos=0.85]{1} (7.6,0 |- Res.north);
+\node[spec] (sR) at (6.2,3.3) {d};
+\node[sub entity] (Room) at (4.2,1.9) {Room};
+\node[sub entity] (Eq) at (6.2,1.9) {Equipment};
+\node[sub entity] (Desk) at (8.2,1.9) {Desk};
+\draw[total] (sR |- Res.south) -- (sR);
+\draw[subset] (sR) -- (Room.north); \draw[subset] (sR) -- (Eq.north); \draw[subset] (sR) -- (Desk.north);
+\node[weak rel] (rHas) at (10.6,3.3) {HasSchedule};
+\node[weak entity] (Sch) at (13.6,3.3) {ResourceSchedule};
+\draw[partial] ([xshift=6mm]Res.south) |- node[card,above,pos=0.8]{1} (rHas); \draw[total] (rHas) -- node[card,above]{N} (Sch);
+\end{tikzpicture}
+\end{document}

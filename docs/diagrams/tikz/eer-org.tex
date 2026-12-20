@@ -1,0 +1,86 @@
+% EER phần (a): người dùng, tổ chức, tài nguyên, lịch hoạt động, cấu hình và nhật ký (đối chiếu V1–V8 trên main).
+\documentclass[border=3pt]{standalone}
+\input{eer-common}
+\begin{document}
+\begin{tikzpicture}
+% ---------------- User và chuyên biệt hóa ----------------
+\node[entity] (User) at (5.6,16.4) {User};
+\node[spec] (sU) at (5.6,18.2) {d};
+\node[sub entity] (Emp) at (2.9,19.8) {Employee};
+\node[sub entity] (Mgr) at (5.6,19.8) {Manager};
+\node[sub entity] (Adm) at (8.3,19.8) {Admin};
+\draw[total] (User) -- (sU);
+\draw[subset] (sU) -- (Emp.south); \draw[subset] (sU) -- (Mgr.south); \draw[subset] (sU) -- (Adm.south);
+\node[font=\fontsize{8}{9}\selectfont\itshape, anchor=west] at ([xshift=2mm]sU.east) {role};
+\attrs{User}{u1/{\underline{id}}/2.6/18.2, u2/username/1.3/17.5, u3/email/0.9/16.75, u4/full\_name/1.1/16.0, u5/password\_hash/1.6/15.25, u6/is\_active/3.6/14.9, u7/credentials\_version/8.4/17.6}
+% ---------------- AppSettings ----------------
+\node[rel] (rUpd) at (10.6,19.8) {Updates};
+\node[entity] (App) at (13.3,19.8) {AppSettings};
+\draw[partial] (Adm) -- node[card,above]{1} (rUpd);
+\draw[partial] (rUpd) -- node[card,above]{N} (App);
+\attrs{App}{s1/{\underline{singleton\_id}}/11.4/21.1, s2/reminder\_lead\_minutes/14.4/21.2}
+% ---------------- ActivityLog ----------------
+\node[rel] (rLog) at (8.9,16.4) {Logs};
+\node[entity] (Log) at (11.9,16.4) {ActivityLog};
+\draw[partial] (User) -- node[card,above]{1} (rLog);
+\draw[partial] (rLog) -- node[card,above]{N} (Log);
+\attrs{Log}{l1/{\underline{id}}/10.6/17.7, l2/action/12.1/18.0, l3/entity\_type/13.8/17.9, l4/entity\_id/15.0/17.1, l5/metadata/15.1/16.3, l6/ip\_address/14.8/15.5, l7/created\_at/11.9/15.2}
+% ---------------- IdempotencyKey ----------------
+\node[rel] (rReq) at (8.9,13.4) {Requests};
+\node[entity] (Idem) at (11.9,13.4) {IdempotencyKey};
+\draw[partial] ([yshift=-2.5mm]User.east) -- (7.35,16.15) |- node[card,above,pos=0.75]{1} (rReq);
+\draw[total] (rReq) -- node[card,above]{N} (Idem);
+\attrs{Idem}{k1/{\underline{id}}/10.4/14.6, k4/request\_hash/13.6/14.6, k2/operation/15.2/14.0, k3/idempotency\_key/15.0/13.15, k9/expires\_at/15.3/12.35, k8/completed\_at/14.0/11.6, k5/response\_status/12.4/11.0, k6/response\_location/10.4/11.6, k7/response\_body/9.3/12.35}
+% ---------------- Department ----------------
+\node[rel] (rBel) at (5.6,13.4) {BelongsTo};
+\node[entity] (Dept) at (5.6,10.6) {Department};
+\draw[partial] (User) -- node[card,right]{N} (rBel);
+\draw[partial] (rBel) -- node[card,right]{1} (Dept);
+\attrs{Dept}{d1/{\underline{id}}/3.0/11.3, d2/name/2.9/10.3}
+% ---------------- Resource ----------------
+\node[rel] (rOwn) at (8.9,10.6) {Owns};
+\node[entity] (Res) at (8.9,7.6) {Resource};
+\draw[partial] (Dept) -- node[card,above]{1} (rOwn);
+\draw[partial] (rOwn) -- node[card,right]{N} (Res);
+\attrs{Res}{r1/{\underline{id}}/10.0/9.5, r2/name/11.4/9.7, r3/type/12.7/9.7, r4/capacity/14.1/9.5, r5/status/14.7/8.55, r6/description/6.6/9.1}
+\attrs{Res}{r7/utilization\_threshold/5.6/6.5, r8/deleted\_at/5.9/5.6, r9/MapPosition/11.3/6.3}
+\attrs{r9}{m1/map\_x/10.5/5.3, m2/map\_y/11.9/5.2, m3/map\_width/13.3/5.5, m4/map\_height/13.2/6.6}
+% ---------------- Zone ----------------
+\node[rel] (rCon) at (5.0,7.6) {Contains};
+\node[entity] (Zone) at (2.0,7.6) {Zone};
+\draw[partial] (Zone) -- node[card,above]{1} (rCon);
+\draw[total] (rCon) -- node[card,above]{N} (Res);
+\attrs{Zone}{z1/{\underline{id}}/1.0/9.0, z2/name/2.6/9.2, z3/floor/0.6/6.6, z4/building/1.4/5.8, z5/deleted\_at/3.1/5.6, z6/FloorMap/2.6/4.5}
+\attrs{z6}{f1/floor\_map\_url/1.0/3.5, f2/width/2.7/3.3, f3/height/4.0/3.6}
+% ---------------- Chuyên biệt hóa Resource ----------------
+\node[spec] (sR) at (8.9,5.2) {d};
+\node[sub entity] (Room) at (6.9,3.6) {Room};
+\node[sub entity] (Eq) at (8.9,3.6) {Equipment};
+\node[sub entity] (Desk) at (10.9,3.6) {Desk};
+\draw[total] (Res) -- (sR);
+\node[font=\fontsize{8}{9}\selectfont\itshape, anchor=east] at ([xshift=-1.5mm]sR.west) {type};
+\draw[subset] (sR) -- (Room.north); \draw[subset] (sR) -- (Eq.north); \draw[subset] (sR) -- (Desk.north);
+% ---------------- ResourceSchedule ----------------
+\node[weak rel] (rHas) at (14.6,7.6) {HasSchedule};
+\draw[partial] (Res) -- node[card,above,pos=0.93]{1} (rHas);
+\node[weak entity] (Sch) at (14.0,3.6) {ResourceSchedule};
+\draw[total] (rHas) |- node[card,right,pos=0.3]{N} ([xshift=6mm]Sch.north) ;
+\attrs{Sch}{h1/{\underline{id}}/12.1/2.6, h2/day\_of\_week/12.9/1.7, h3/TimeWindow/15.0/2.3}
+\attrs{h3}{t1/start\_time/14.15/1.1, t2/end\_time/15.9/1.1}
+% ---------------- Chú giải ----------------
+\begin{scope}[shift={(-0.3,-0.35)}, every node/.append style={font=\fontsize{8}{9}\selectfont}]
+  \draw (0,0) rectangle (7.2,2.75);
+  \node[anchor=west, font=\fontsize{8.3}{9}\selectfont\bfseries] at (0.1,2.45) {Chú giải (Elmasri \& Navathe)};
+  \node[entity, minimum width=9mm, minimum height=4.5mm, font=\fontsize{7}{8}\selectfont\bfseries, inner sep=1pt] at (0.65,1.85) {E};
+  \node[anchor=west] at (1.2,1.85) {thực thể};
+  \node[weak entity, minimum width=9mm, minimum height=4.5mm, font=\fontsize{7}{8}\selectfont\bfseries, inner sep=1pt] at (0.65,1.2) {W};
+  \node[anchor=west] at (1.2,1.2) {thực thể yếu};
+  \node[ref entity, minimum width=9mm, minimum height=4.5mm, font=\fontsize{7}{8}\selectfont\bfseries, inner sep=1pt] at (0.65,0.5) {R};
+  \node[anchor=west, align=left] at (1.2,0.5) {tham chiếu sang\\hình khác};
+  \draw[partial] (3.55,1.85) -- (4.3,1.85); \node[anchor=west] at (4.35,1.85) {tham gia tùy chọn};
+  \draw[total] (3.55,1.2) -- (4.3,1.2); \node[anchor=west] at (4.35,1.2) {tham gia bắt buộc};
+  \node[derived, minimum height=4mm, minimum width=7mm] at (3.92,0.5) {\phantom{x}};
+  \node[anchor=west] at (4.35,0.5) {thuộc tính suy diễn};
+\end{scope}
+\end{tikzpicture}
+\end{document}

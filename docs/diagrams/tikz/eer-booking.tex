@@ -1,0 +1,44 @@
+% EER phần (b): đặt chỗ, lịch sử trạng thái và cảnh báo (đối chiếu V1–V8 trên main).
+% User và Resource là thực thể tham chiếu (viền đứt); thuộc tính của chúng nằm ở phần (a).
+\documentclass[border=3pt]{standalone}
+\input{eer-common}
+\begin{document}
+\begin{tikzpicture}
+\node[ref entity, minimum width=152mm] (User) at (7.9,19.6) {User};
+\node[ref entity, minimum width=152mm] (Res) at (7.9,4.2) {Resource};
+% ---------------- Booking ----------------
+\node[entity, minimum width=58mm] (Book) at (3.5,15.2) {Booking};
+\foreach \n/\t/\x/\c in {rBk/Books/1.4/total, rCr/Creates/3.5/total, rCa/Cancels/5.6/partial} {
+  \node[rel] (\n) at (\x,17.6) {\t};
+  \draw[partial] (\n |- User.south) -- node[card,right]{1} (\n);
+  \draw[\c] (\n) -- node[card,right]{N} (\n |- Book.north);
+}
+\attrs{Book}{b1/{\underline{id}}/2.45/16.45, b2/status/4.55/16.45, b3/purpose/2.3/14.05, b4/cancel\_reason/4.35/14.0, b5/reminder\_sent\_at/2.3/12.8, b6/BookingPeriod/3.9/11.6}
+\attrs{b6}{p1/start\_time/3.0/10.5, p2/end\_time/4.6/10.25}
+\node[rel] (rRes) at (0.95,6.4) {Reserves};
+\draw[total] (rRes |- Book.south) -- node[card,right,pos=0.92]{N} (rRes);
+\draw[partial] (rRes) -- node[card,right]{1} (rRes |- Res.north);
+% ---------------- BookingStatusHistory ----------------
+\node[weak rel] (rHH) at (5.6,12.4) {HasHistory};
+\node[weak entity] (Hist) at (7.9,10.0) {BookingStatusHistory};
+\draw[total] (rHH |- Book.south) -- node[card,right]{1} (rHH);
+\draw[total] (rHH) |- node[card,above,pos=0.8]{N} (Hist.west);
+\node[rel] (rChg) at (7.9,17.6) {ChangedBy};
+\draw[partial] (rChg |- User.south) -- node[card,right]{1} (rChg);
+\draw[partial] (rChg) -- node[card,right,pos=0.95]{N} (Hist.north);
+\attrs{Hist}{h1/{\underline{id}}/5.8/8.9, h2/old\_status/6.4/8.0, h3/new\_status/8.2/7.6, h4/reason/9.7/8.5, h5/changed\_at/10.7/9.4}
+% ---------------- Alert ----------------
+\node[entity, minimum width=30mm] (Alert) at (12.0,15.2) {Alert};
+\node[rel] (rAck) at (11.0,17.6) {Acknowledges};
+\draw[partial] (rAck |- User.south) -- node[card,right]{1} (rAck);
+\draw[partial] (rAck) -- node[card,right]{N} (rAck |- Alert.north);
+\node[rel] (rTrg) at (12.0,6.4) {Triggers};
+\draw[total] (Alert) -- node[card,right,pos=0.97]{N} (rTrg);
+\draw[partial] (rTrg) -- node[card,right]{1} (rTrg |- Res.north);
+\attrs{Alert}{a1/{\underline{id}}/13.4/17.0, a2/alert\_type/15.0/16.6, a3/dedup\_key/15.3/15.75, a4/status/15.3/14.95, a5/triggered\_at/15.1/14.1, a6/acknowledged\_at/15.0/13.2, a7/resolved\_at/14.9/12.25, a8/resolution\_reason/14.1/11.2}
+\attrs{Alert}{a9/threshold\_percent/9.9/14.0, a10/booked\_minutes/9.8/13.1, a11/available\_minutes/10.0/12.2}
+\node[derived] (a12) at (10.5,11.2) {actual\_percent}; \begin{scope}[on background layer]\draw[al] (Alert) -- (a12);\end{scope}
+\attrs{Alert}{a13/EvalPeriod/13.5/10.0}
+\attrs{a13}{e1/period\_start\_local/14.4/9.0, e2/period\_end\_local/14.0/8.1}
+\end{tikzpicture}
+\end{document}

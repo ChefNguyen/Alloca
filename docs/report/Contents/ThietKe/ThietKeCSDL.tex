@@ -1,12 +1,33 @@
 \subsection{Thiết kế cơ sở dữ liệu quan hệ PostgreSQL}
 
-Cơ sở dữ liệu của Alloca được thiết kế hướng đến tính toàn vẹn tham chiếu nghiêm ngặt (sử dụng \texttt{ON DELETE RESTRICT} cho hầu hết khóa ngoại nhằm ngăn mất dữ liệu kiểm toán lịch sử), lưu trữ mọi dấu thời gian theo chuẩn UTC (\texttt{TIMESTAMPTZ}) và dùng khóa chính \texttt{UUIDv7} sinh ở tầng ứng dụng. Sơ đồ thực thể -- liên kết mở rộng (\textit{Enhanced Entity-Relationship Diagram -- EER}) theo chuẩn giáo trình Elmasri \& Navathe (gồm thực thể mạnh/yếu, liên kết hình thoi với tỷ số bản số \texttt{1}/\texttt{N}, nét đơn/đôi phân biệt tham gia tùy chọn và bắt buộc, thuộc tính đơn/phức hợp/suy diễn và quan hệ chuyên biệt hóa rời nhau \texttt{(d)} kèm ký hiệu tập con $\subset$ cho \texttt{User} và \texttt{Resource}) được trình bày tại Hình~\ref{fig:erd_diagram}.
+Cơ sở dữ liệu của Alloca được thiết kế hướng đến tính toàn vẹn tham chiếu nghiêm ngặt (sử dụng \texttt{ON DELETE RESTRICT} cho hầu hết khóa ngoại nhằm ngăn mất dữ liệu kiểm toán lịch sử), lưu trữ mọi dấu thời gian theo chuẩn UTC (\texttt{TIMESTAMPTZ}) và dùng khóa chính \texttt{UUIDv7} sinh ở tầng ứng dụng. Sơ đồ thực thể -- liên kết mở rộng (\textit{Enhanced Entity-Relationship Diagram -- EER}) theo chuẩn giáo trình Elmasri \& Navathe (gồm thực thể mạnh/yếu, liên kết hình thoi với tỷ số bản số \texttt{1}/\texttt{N}, nét đơn/đôi phân biệt tham gia tùy chọn và bắt buộc, thuộc tính đơn/phức hợp/suy diễn và quan hệ chuyên biệt hóa rời nhau \texttt{(d)} kèm ký hiệu tập con $\subset$ cho \texttt{User} và \texttt{Resource}) được trình bày theo hai mức. Hình~\ref{fig:erd_overview} là sơ đồ tổng quan, gồm đủ 13 thực thể, các liên kết, bản số và ràng buộc tham gia nhưng không vẽ thuộc tính. Thuộc tính được vẽ ở ba hình chi tiết để giữ cỡ chữ đọc được khi in: Hình~\ref{fig:erd_diagram} gồm người dùng, tổ chức, tài nguyên, lịch hoạt động, cấu hình và nhật ký; Hình~\ref{fig:erd_booking} gồm đặt chỗ, lịch sử trạng thái và cảnh báo; Hình~\ref{fig:erd_notification} gồm thông báo và bảng \texttt{notification\_outbox}. Thực thể viền đứt là tham chiếu sang phần khác. Sơ đồ lược bỏ cột thời điểm tạo và cập nhật (\texttt{created\_at}, \texttt{updated\_at}) và khóa ngoại vì đã thể hiện bằng liên kết; chi tiết cột của các bảng chính nằm ở Bảng~\ref{tab:col_users_zones}, Bảng~\ref{tab:col_bookings_alerts} và Bảng~\ref{tab:col_idempotency_keys}.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{Images/diagrams/eer-overview.pdf}
+\caption{Sơ đồ EER tổng quan của Alloca (thuộc tính xem Hình~\ref{fig:erd_diagram}--\ref{fig:erd_notification})}
+\label{fig:erd_overview}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{Images/diagrams/eer-org.pdf}
+\caption{Sơ đồ EER (a): người dùng, tổ chức, tài nguyên, lịch hoạt động, cấu hình và nhật ký}
+\label{fig:erd_diagram}
+\end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{Images/diagrams/erd.pdf}
-\caption{Sơ đồ thực thể -- liên kết mở rộng (EER -- chuẩn Elmasri \& Navathe) các thực thể nghiệp vụ của Alloca}
-\label{fig:erd_diagram}
+\includegraphics[width=\textwidth]{Images/diagrams/eer-booking.pdf}
+\caption{Sơ đồ EER (b): đặt chỗ, lịch sử trạng thái và cảnh báo}
+\label{fig:erd_booking}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{Images/diagrams/eer-notification.pdf}
+\caption{Sơ đồ EER (c): thông báo trong ứng dụng và \texttt{notification\_outbox}}
+\label{fig:erd_notification}
 \end{figure}
 
 \subsubsection{Đặc tả chi tiết lược đồ 13 bảng dữ liệu}

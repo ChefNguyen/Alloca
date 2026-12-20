@@ -1,0 +1,36 @@
+% EER phần (c): thông báo trong ứng dụng và bảng notification_outbox (đối chiếu V1–V8 trên main).
+% User, Booking, Alert là thực thể tham chiếu (viền đứt). Mỗi bản ghi tham chiếu đúng một Booking hoặc một Alert (CHECK num_nonnulls = 1).
+\documentclass[border=3pt]{standalone}
+\input{eer-common}
+\begin{document}
+\begin{tikzpicture}
+\node[ref entity, minimum width=152mm] (User) at (7.9,12.0) {User};
+\node[ref entity, minimum width=152mm] (Book) at (7.9,0.0) {Booking};
+\node[ref entity] (Alert) at (7.4,6.0) {Alert};
+\node[entity] (Noti) at (1.6,6.0) {Notification};
+\node[entity] (Out) at (13.9,6.0) {NotificationOutbox};
+% ---------------- Quan hệ ----------------
+\node[rel] (rRcv) at (1.6,9.4) {Receives};
+\draw[partial] (rRcv |- User.south) -- node[card,right]{1} (rRcv);
+\draw[total] (rRcv) -- node[card,right]{N} (Noti);
+\node[rel] (rRcp) at (13.9,9.4) {Recipient};
+\draw[partial] (rRcp |- User.south) -- node[card,right]{1} (rRcp);
+\draw[total] (rRcp) -- node[card,right]{N} (Out);
+\node[rel] (rAN) at (4.4,6.0) {AlertNotif};
+\draw[partial] (Noti) -- node[card,above,pos=0.3]{N} (rAN);
+\draw[partial] (rAN) -- node[card,above,pos=0.7]{1} (Alert);
+\node[rel] (rAO) at (10.4,6.0) {AlertOutbox};
+\draw[partial] (Alert) -- node[card,above,pos=0.3]{1} (rAO);
+\draw[partial] (rAO) -- node[card,above,pos=0.7]{N} (Out);
+\node[rel] (rBN) at (1.6,2.6) {BookingNotif};
+\draw[partial] (Noti) -- node[card,right]{N} (rBN);
+\draw[partial] (rBN) -- node[card,right]{1} (rBN |- Book.north);
+\node[rel] (rBO) at (13.9,2.6) {BookingOutbox};
+\draw[partial] (Out) -- node[card,right]{N} (rBO);
+\draw[partial] (rBO) -- node[card,right]{1} (rBO |- Book.north);
+% ---------------- Thuộc tính ----------------
+\attrs{Noti}{n1/{\underline{id}}/0.45/7.9, n2/event\_type/3.0/8.0, n7/read\_at/3.5/7.15, n3/dedup\_key/0.55/4.2, n6/is\_read/3.4/4.9, n4/title/3.3/4.0, n5/message/0.6/3.3}
+\attrs{Out}{o6/available\_at/12.2/7.9, o1/{\underline{id}}/15.4/8.0, o2/event\_type/15.4/7.15, o3/dedup\_key/12.2/4.2, o7/processed\_at/12.1/3.3, o4/payload/15.4/4.3, o5/attempts/15.3/3.4}
+\node[align=center, font=\fontsize{8.3}{9.6}\selectfont\itshape] at (7.4,4.3) {mỗi bản ghi gắn với đúng một\\Booking hoặc một Alert\\(\texttt{CHECK num\_nonnulls(\dots) = 1})};
+\end{tikzpicture}
+\end{document}
