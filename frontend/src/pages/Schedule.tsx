@@ -110,10 +110,6 @@ export function Schedule() {
 
   return (
     <section className="planner-page">
-      <div className="planner-heading">
-        <h1>Schedule</h1>
-        <p>Find a space and select a free time to book it.</p>
-      </div>
       <Reveal className="planner-surface">
         <form className="schedule-filters" aria-label="Schedule filters" onSubmit={event => {
           event.preventDefault();

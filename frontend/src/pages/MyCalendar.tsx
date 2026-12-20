@@ -60,7 +60,6 @@ export function MyCalendar() {
 
   return (
     <section className="planner-page">
-      <div className="planner-heading"><h1>My calendar</h1><p>See your reservations by day.</p></div>
       <div className="calendar-layout">
         <Reveal className="planner-surface">
           <div className="planner-toolbar">

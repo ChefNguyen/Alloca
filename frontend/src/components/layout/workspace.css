@@ -311,10 +311,7 @@
 .login-error { padding: 9px; background: var(--theme-danger-wash); color: var(--theme-danger); border-radius: 8px; font-size: 13px; }
 
 .planner-page { padding-block-end: var(--ws-section-gap); }
-.workspace-header:has(.workspace-title) + .workspace-main .planner-heading { display: none; }
-.planner-heading { margin: 0 0 20px 4px; }
-.planner-heading h1 { font-size: clamp(28px, 3.1vw, 44px); line-height: 1.06; font-weight: 550; letter-spacing: -.045em; }
-.planner-heading p, .planner-toolbar p { margin-top: 5px; color: var(--ws-muted); font-size: 13px; }
+.planner-toolbar p { margin-top: 5px; color: var(--ws-muted); font-size: 13px; }
 .planner-surface { min-width: 0; border: 1px solid var(--ws-line); background: var(--ws-panel); border-radius: var(--ws-radius-card); }
 .planner-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; }
 .planner-toolbar h2 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
@@ -348,16 +345,10 @@
 .bookings-overview-head p, .bookings-card-title p { margin-top: 2px; color: var(--ws-muted); font-size: 12px; }
 .bookings-overview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bookings-overview-total { font-size: 14px; font-weight: 650; color: var(--ws-ink); font-variant-numeric: tabular-nums; margin-right: 4px; }
-.bookings-meter { display: flex; gap: 3px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--theme-track); }
-.bookings-meter-segment { height: 100%; min-width: 6px; border-radius: 999px; }
-.bookings-meter-segment[data-status='CONFIRMED'] { background: #4CAF7D; }
-.bookings-meter-segment[data-status='COMPLETED'] { background: var(--theme-muted); }
-.bookings-meter-segment[data-status='CANCELLED'] { background: #E05252; }
 .bookings-status-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .bookings-status-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--ws-line); background: var(--theme-subtle); color: var(--ws-ink); font-size: 12px; font-weight: 550; }
 .bookings-status-pill:hover { background: var(--theme-subtle); }
 .bookings-status-pill[aria-pressed='true'] { border-color: #d97757; background: var(--theme-accent-wash); color: var(--theme-accent-ink); font-weight: 650; }
-.bookings-status-pill strong { font-variant-numeric: tabular-nums; font-weight: 700; }
 .bookings-status-dot { width: 8px; height: 8px; border-radius: 999px; flex: none; }
 .bookings-status-dot[data-status='ALL'] { background: #d97757; }
 .bookings-status-dot[data-status='CONFIRMED'] { background: #4CAF7D; }
