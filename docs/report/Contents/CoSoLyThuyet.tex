@@ -41,24 +41,62 @@ Hệ thống ứng dụng mô hình phòng thủ theo chiều sâu (\textit{defe
   \item \textbf{Amazon EC2, ECR, RDS \& S3:} Máy chủ EC2 chạy reverse proxy \textbf{Caddy} (lắng nghe trên \texttt{127.0.0.1:8081}), gắn kết bucket S3 riêng tư bằng \textbf{Mountpoint for Amazon S3} chỉ đọc tại \texttt{/srv/alloca/maps} để phục vụ ảnh mặt bằng hiệu năng cao, và chạy container Spring Boot (lắng nghe trên \texttt{127.0.0.1:8080}) kết nối tới \textbf{Amazon RDS PostgreSQL} trong subnet riêng tư qua chứng chỉ TLS (\texttt{sslmode=verify-full}).
 \end{itemize}
 
+\clearpage
 \subsection{Khảo sát các sản phẩm và giải pháp liên quan}
-Bảng~\ref{tab:related_systems} đối chiếu các tính năng được mô tả trong tài liệu chính thức của bốn sản phẩm. Nhóm dùng cùng hai tiêu chí cho mọi sản phẩm gồm đối tượng có thể đặt và cách người dùng tìm hoặc chọn tài nguyên.
+Nhóm đặt cùng một câu hỏi cho bốn sản phẩm. Khi cần một chỗ làm việc, người dùng bắt đầu từ vị trí, đồng nghiệp hay thời gian của cuộc họp? Hình minh họa dưới đây do từng nhà cung cấp công bố.
 
-\begin{table}[htbp]
-\centering
-\caption{Đối chiếu các giải pháp đặt tài nguyên theo tài liệu công khai}
-\label{tab:related_systems}
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{|p{3cm}|p{4.5cm}|p{7.2cm}|}
+\subsubsection{Robin}
+Robin cho phép quản trị viên bố trí bàn và phòng trên sơ đồ tầng [\ref{ref:robin}]. Người đặt có thể xem vị trí trước khi chọn bàn. Cách tìm này hữu ích khi cần ngồi cạnh một nhóm. Với thiết bị di động, vị trí trên sơ đồ ít giúp ích hơn lịch cho mượn.
+\begin{center}
+\includegraphics[width=.78\linewidth,height=.243\textheight,keepaspectratio]{Images/related/robin.png}
+\captionof{figure}{Sơ đồ chọn bàn do Robin công bố [\ref{ref:robin-ui}].}
+\end{center}
+
+\subsubsection{Envoy}
+Envoy hỗ trợ đặt bàn, phòng họp và chỗ đỗ xe. Màn hình đặt bàn kết hợp ngày sử dụng với vị trí. Người dùng có thể kiểm tra lựa chọn trước khi xác nhận. Đối với Alloca, bước tương ứng còn phải hiển thị người được đặt hộ để quản lý tránh đặt nhầm cho mình.
+\begin{center}
+\includegraphics[width=.78\linewidth,height=.243\textheight,keepaspectratio]{Images/related/envoy.png}
+\captionof{figure}{Thao tác giữ chỗ làm việc trên Envoy [\ref{ref:envoy}].}
+\end{center}
+
+\clearpage
+\subsubsection{Kadence}
+Kadence gợi ý chỗ gần đồng nghiệp và cho phép tổ chức khu vực theo nhóm. Cách này phù hợp khi nhân viên chỉ đến văn phòng vài ngày mỗi tuần. Việc gợi ý chỗ ngồi dựa vào lịch có mặt của đồng nghiệp. Alloca hiện chỉ lưu lịch đặt tài nguyên nên chưa thể kết luận ai có mặt tại văn phòng.
+\begin{center}
+\includegraphics[width=.78\linewidth,height=.243\textheight,keepaspectratio]{Images/related/kadence.png}
+\captionof{figure}{Gợi ý vị trí theo đồng nghiệp trong Kadence [\ref{ref:kadence}].}
+\end{center}
+
+\subsubsection{Google Calendar}
+Khi tạo sự kiện, người dùng Google Workspace có thể thêm phòng hoặc thiết bị [\ref{ref:google-rooms}]. Gợi ý phòng tận dụng thông tin tòa nhà, sức chứa và vị trí của người tham dự. Người tổ chức có thể cân nhắc phòng ngay khi lên lịch họp. Với một máy chiếu mượn riêng, Alloca cho phép chọn thiết bị và khoảng giờ mà không cần tạo sự kiện.
+\begin{center}
+\includegraphics[width=.78\linewidth,height=.243\textheight,keepaspectratio]{Images/related/google.png}
+\captionof{figure}{Danh sách phòng gợi ý trong Google Calendar [\ref{ref:google-ui}].}
+\end{center}
+
+\clearpage
+\subsubsection{Đối chiếu với yêu cầu của Alloca}
+Bảng~\ref{tab:related_systems} chỉ ghi nhận tính năng được mô tả trong các nguồn vừa dẫn. Dấu gạch ngang cho biết tài liệu khảo sát chưa đủ để kết luận về tiêu chí tương ứng. Chẳng hạn, phân khu chỗ ngồi theo nhóm và kiểm tra quyền đặt hộ theo phòng ban là hai nghiệp vụ khác nhau.
+
+\begin{center}
+\captionof{table}{Đối chiếu quy trình đặt tài nguyên và phạm vi quản lý}\label{tab:related_systems}
+\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|*{6}{>{\raggedright\arraybackslash}p{.145\linewidth}|}}
 \hline
 \rowcolor{AllocaHeaderBg}
-\textbf{Giải pháp} & \textbf{Đối tượng đặt} & \textbf{Cách tìm và đặt tài nguyên} \\ \hline
-Robin [\ref{ref:robin}] & Bàn và phòng làm việc & Cấu hình bàn và phòng trên sơ đồ tầng để người dùng chọn vị trí đặt. \\ \hline
-Envoy [\ref{ref:envoy}] & Bàn, phòng và chỗ đỗ xe & Đặt qua ứng dụng hoặc lịch làm việc, với bản đồ không gian và nhắc lịch. \\ \hline
-Kadence [\ref{ref:kadence}] & Bàn và khu vực ngồi theo nhóm & Tìm bàn qua sơ đồ hoặc gợi ý chỗ gần đồng nghiệp. Có thể phân khu cho nhóm theo ngày. \\ \hline
-Google Calendar [\ref{ref:google-rooms}] & Phòng họp và tài nguyên như máy chiếu & Chọn phòng hoặc thiết bị khi tạo sự kiện lịch trong Google Workspace. \\ \hline
-Alloca & Phòng, bàn và thiết bị & Lọc danh mục hoặc chọn trên sơ đồ tầng. Người dùng kiểm tra khung giờ và phạm vi đặt chỗ trên cùng một ứng dụng. \\ \hline
+Tiêu chí & Robin & Envoy & Kadence & Google Calendar & Alloca \\ \hline
+Điểm bắt đầu & Sơ đồ tầng & Ngày và vị trí & Nhóm làm việc & Sự kiện & Lịch chung \\ \hline
+Tài nguyên tiêu biểu & Bàn, phòng & Bàn, phòng, bãi xe & Bàn & Phòng, thiết bị & Phòng, bàn, thiết bị \\ \hline
+Tìm vị trí & Sơ đồ & Bản đồ & Gần đồng nghiệp & Gợi ý phòng & Sơ đồ khu vực \\ \hline
+Chọn thời gian & Lịch đặt & Theo ngày & Ngày đến cơ quan & Giờ họp & Ô 30 phút \\ \hline
+Đặt hộ có kiểm tra phòng ban & --- & --- & --- & --- & Quản lý cùng đơn vị \\ \hline
+Cảnh báo theo tỷ lệ đặt 7 ngày & --- & --- & --- & --- & Theo ngưỡng cấu hình \\ \hline
 \end{tabular}
-\end{table}
+\end{center}
 
-Trọng tâm của Alloca là áp dụng cùng một bộ quy tắc đặt chỗ cho ba loại tài nguyên, hỗ trợ đặt hộ đúng phạm vi phòng ban và giữ lịch sử khi quản trị viên thay đổi trạng thái hoặc lịch hoạt động. Các tiêu chí nghiệm thu của Alloca gắn với những hành vi này và được trình bày ở chương kiểm thử.
+\textbf{Quyết định thiết kế.} Nhân viên thường biết giờ cần họp trước khi biết tên phòng. Vì vậy, Alloca đặt lịch chung ở trang đầu. Sơ đồ giúp xác định phòng nằm ở đâu, còn ô giờ trống mở biểu mẫu đặt chỗ. Máy chủ kiểm tra lại quyền và lịch tại thời điểm xác nhận.
+
+Đối với quản lý, số lượt đặt dễ gây hiểu lầm khi hai phòng có thời gian mở cửa khác nhau. Chẳng hạn, cùng được đặt hai giờ, một phòng mở bốn giờ đạt 50\%, còn phòng mở tám giờ đạt 25\%. Vì vậy, báo cáo sử dụng lấy thời gian mở cửa làm mẫu số. Con số này vẫn có thể cao hơn thời gian thực tế có người trong phòng.
+
+\subsection{Kết chương}
+Chương này giới thiệu công nghệ của ba tầng. Máy chủ dùng Spring Boot 3.5.7 với PostgreSQL 16. Giao diện dùng React 19, TypeScript và Vite. Hạ tầng demo dùng AWS và Cloudflare. Qua khảo sát Robin, Envoy, Kadence và Google Calendar, nhóm rút ra hai quyết định. Lịch chung được đặt ở trang đầu, còn sơ đồ dùng để định vị phòng. Báo cáo sử dụng tính tỷ lệ thời gian đã đặt trên thời gian mở cửa thay vì đếm số lượt đặt. Chương 3 cụ thể hóa các quyết định này thành yêu cầu hệ thống.

@@ -88,3 +88,6 @@ Ngày 20/12/2026, quy trình phát hành 50594953644 trên GitHub Actions đã t
   \item Từ thư mục gốc, chạy \texttt{./backend/mvnw -f backend/pom.xml spring-boot:run}. Spring Boot áp dụng các di trú Flyway. Chạy \texttt{./backend/scripts/run-dev-seed.sh} trên cơ sở dữ liệu local nếu cần tài khoản và khu vực mẫu.
   \item Trong thư mục \texttt{frontend}, chạy \texttt{npm ci} rồi \texttt{npm run dev}. Để kiểm tra lại, dùng \texttt{npm test} và \texttt{npm run build} cho Frontend, cùng \texttt{./backend/mvnw -f backend/pom.xml test} cho Backend. Dùng mục tiêu \texttt{verify} với Docker đang chạy để thực thi bộ Testcontainers.
 \end{enumerate}
+
+\subsection{Kết chương}
+Chương này mô tả bản demo tại \url{https://alloca.hcmut.workers.dev}. Cloudflare Workers phục vụ giao diện và chuyển tiếp yêu cầu API tới máy chủ trên EC2. Dữ liệu nằm trên RDS PostgreSQL, còn ảnh sơ đồ được lưu trên S3. GitHub Actions dùng OIDC để kiểm thử và phát hành bản mới. RDS bật bảo vệ chống xóa và lưu bản sao lưu tự động trong bảy ngày. Hướng dẫn chạy lại cho phép tái hiện các kết quả kiểm thử trên máy cục bộ. Chương 9 tổng kết kết quả và hướng phát triển.

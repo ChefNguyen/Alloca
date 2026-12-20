@@ -259,14 +259,21 @@
 \newpage
 {\setstretch{1.12}\tableofcontents}
 \newpage
+\renewcommand{\listfigurename}{Danh mục hình ảnh}
+\phantomsection
+\addcontentsline{toc}{section}{\listfigurename}
 \listoffigures
 \newpage
+\renewcommand{\listtablename}{Danh mục bảng biểu}
+\phantomsection
+\addcontentsline{toc}{section}{\listtablename}
 \listoftables
 \newpage
 \input{Intro/VietTat}
 \newpage
 
 %%%%%%%%%%%%%%%%% CONTENTS %%%%%%%%%%%%%%%%%%%
+\setcounter{table}{0}
 \pagenumbering{arabic}
 \setcounter{page}{1}
 

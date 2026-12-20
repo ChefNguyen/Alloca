@@ -20,15 +20,22 @@
 Hai job chạy song song khi push lên bất kỳ nhánh nào hoặc khi mở pull request vào \texttt{main}/\texttt{develop}. Backend chạy Maven \texttt{verify} với JDK 17 và Testcontainers. Frontend dùng Node.js 24 để chạy lint, test, build và kiểm thử định tuyến Worker.
 
 \noindent\begin{minipage}{\linewidth}
-Bảng~\ref{tab:verified_test_runs} tổng hợp lần chạy GitHub Actions 50594925845 ngày 20/12/2026 tại commit \texttt{9679f5d} trên \texttt{main}. Hình~\ref{fig:evidence-ci} lưu kết quả lần chạy cũ vào ngày 17/12 tại \texttt{0ff5d9b}. Các phép đo JaCoCo và Newman ở mục~\ref{sec:local-evidence} dùng bản \texttt{0955bc9}.
+Bảng~\ref{tab:verified_test_runs} tổng hợp lần chạy GitHub Actions 50594925845 ngày 20/12/2026 tại commit \texttt{9679f5d} trên \texttt{main}. Hình~\ref{fig:evidence-ci} là trang tóm tắt của lần chạy này. Hình~\ref{fig:evidence-ci-log} trích các dòng tổng kết trong nhật ký. Phép đo JaCoCo ở mục~\ref{sec:local-evidence} dùng bản \texttt{0955bc9}. Newman và k6 chạy lại trên \texttt{9679f5d}.
 
 \medskip
 {\centering
-\includegraphics[width=\textwidth]{Images/evidence/github-ci.png}\par
-\captionof{figure}{Kết quả CI của phiên bản trước, lần chạy 49981993969.}
+\includegraphics[trim=0 0 0 180bp,clip,width=\textwidth]{Images/evidence/actions2.jpg}\par
+\captionof{figure}{GitHub Actions lần chạy 50594925845. Hai job backend và frontend đều đạt.}
 \label{fig:evidence-ci}
 }
 \end{minipage}
+
+\medskip
+{\centering
+\includegraphics[trim=0 1198bp 1724bp 180bp,clip,width=.8\textwidth]{Images/evidence/ci2.jpg}\par
+\captionof{figure}{Nhật ký lần chạy 50594925845. Surefire có 488 ca, 1 ca bỏ qua. Failsafe đạt 63 ca và Vitest đạt 90 ca.}
+\label{fig:evidence-ci-log}
+}
 
 
 \begin{longtable}{|p{3.4cm}|p{4.4cm}|p{2.5cm}|p{4.3cm}|}
@@ -92,12 +99,6 @@ Bên cạnh bộ unit test chạy tức thời, nhóm thiết kế \textbf{08 b�
 
 \noindent\begin{minipage}{\linewidth}
 \textbf{Gửi lại yêu cầu đặt chỗ (TC-CONC-06).} Cả 9 ca trong \texttt{BookingIdempotencyIT} đều đạt. Khi 10 yêu cầu giống nhau dùng chung một khóa, chỉ một yêu cầu tạo booking. Chín yêu cầu còn lại nhận lại cùng mã booking và phản hồi \texttt{201}. Bộ kiểm thử còn kiểm tra hủy lặp, nội dung khác, khóa hết hạn và khả năng thử lại sau khi giao dịch thất bại.
-\par\medskip
-{\centering
-\includegraphics[width=\linewidth]{Images/evidence/booking-idempotency.png}\par
-\captionof{figure}{Nhật ký CI lần chạy 49981993969 cho Surefire, BookingIdempotencyIT và Failsafe.}
-\label{fig:booking-idempotency}
-}
 \end{minipage}
 
 \subsection{Ma trận đối chiếu tiêu chí nghiệm thu (Acceptance Test Traceability)}
@@ -118,7 +119,7 @@ Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), 
 \endhead
 \texttt{\seqsplit{TC-TIME-01..06}} & Lưới 30 phút, độ dài 30p--8h, trong ngày \texttt{Asia/Ho\_Chi\_Minh}, không quá khứ, hạn 30 ngày, khoảng tiếp giáp hợp lệ. & \texttt{\seqsplit{BookingTimeRulesTest}}, \texttt{\seqsplit{AvailabilityCalculatorTest}}, \texttt{\seqsplit{bookingTime.ts}} test & Đạt (Unit + UI) \\ \hline
 \texttt{\seqsplit{TC-CONC-01..05}} & Đặt cùng giờ có đúng một yêu cầu thành công. Hai khung tiếp giáp đều thành công. Kiểm tra rollback và cập nhật lịch đồng thời. & \texttt{\seqsplit{BookingConcurrencyIT}}, \texttt{\seqsplit{BookingServiceTest}} & Đạt (CI + Unit) \\ \hline
-\texttt{\seqsplit{TC-CONC-06}} & Thử lại tạo và hủy với cùng khóa, đổi nội dung và thu hồi khóa hết hạn. & \texttt{\seqsplit{BookingIdempotencyIT}}, Hình~\ref{fig:booking-idempotency}. & 9/9 đạt \\ \hline
+\texttt{\seqsplit{TC-CONC-06}} & Thử lại tạo và hủy với cùng khóa, đổi nội dung và thu hồi khóa hết hạn. & \texttt{\seqsplit{BookingIdempotencyIT}}, Hình~\ref{fig:evidence-ci-log}. & 9/9 đạt \\ \hline
 \texttt{\seqsplit{TC-SCOPE-01..04}} & Kiểm tra truy vấn booking theo phòng ban hiện tại của chủ booking và giới hạn khi dùng bộ lọc hoặc truy cập trực tiếp bằng ID. & \texttt{\seqsplit{BookingQueryServiceTest}}, \texttt{\seqsplit{BookingQueryIT}}, \texttt{\seqsplit{AnalyticsServiceTest}} & Đạt (Unit + IT) \\ \hline
 \texttt{\seqsplit{TC-RESOURCE-01..02}} & Lịch mới xung đột trả \texttt{409} và giữ lịch cũ. Chặn xóa khi còn booking hoặc tài nguyên còn \texttt{AVAILABLE}. & \texttt{\seqsplit{ResourceServiceTest}}, \texttt{\seqsplit{ResourceScheduleServiceTest}}, Newman & Đạt (Unit + API) \\ \hline
 \texttt{\seqsplit{TC-NOTIF-01..08}} & Xác nhận đặt/hủy, khử trùng người nhận, loại trừ đặt phút chót, đánh dấu đọc \texttt{read\_at}, quyền đọc riêng tư. & \texttt{\seqsplit{NotificationServiceTest}}, \texttt{\seqsplit{ReminderWorkerTest}}, \texttt{\seqsplit{NotificationPersistenceIT}} & Đạt (Unit + IT) \\ \hline
@@ -127,7 +128,7 @@ Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), 
 \texttt{\seqsplit{TC-MAP-01..04}} & Chặn SVG/giả mạo bằng magic bytes, vượt 10 MiB trả 413, tra cứu theo ngày và khoảng giờ ở tầng dịch vụ. & \texttt{\seqsplit{FloorMapImageValidatorTest}}, \texttt{\seqsplit{FloorMapServiceTest}}, \texttt{\seqsplit{floormap.ui.test.tsx}} & Đạt (Unit + UI) \\ \hline
 \texttt{\seqsplit{TC-AUTH-01..04}} & Tài khoản khóa bị chặn ngay \texttt{401}, đổi mật khẩu vô hiệu refresh token, cookie HttpOnly + CSRF origin. & \texttt{\seqsplit{AuthServiceTest}}, \texttt{\seqsplit{RefreshCookieTest}}, \texttt{\seqsplit{CookieAuthCsrfFilterTest}}, \texttt{\seqsplit{AuthIT}} & Đạt (Unit + IT + JS) \\ \hline
 \texttt{\seqsplit{TC-DEPLOY-01}} & Smoke test tuyến SPA và xác thực API trên bản demo. & Hình~\ref{fig:evidence-release}. Kiểm tra trang chủ, deep link và API chưa đăng nhập. & Đạt phạm vi smoke \\ \hline
-\texttt{\seqsplit{TC-DEPLOY-02}} & Đo API tạo booking và đọc danh mục hoặc lịch trống sau khi ứng dụng khởi động ổn định. & Kế hoạch yêu cầu tải dưới 50 request đang xử lý đồng thời và thống kê độ trễ trong môi trường nghiệm thu. & Chưa đo \\ \hline
+\texttt{\seqsplit{TC-DEPLOY-02}} & Đo API tạo booking và đọc danh mục hoặc lịch trống sau khi ứng dụng khởi động ổn định. & k6 với 10 người dùng ảo và 100 lượt trên máy cục bộ, Hình~\ref{fig:evidence-k6}. & Đạt ở môi trường cục bộ \\ \hline
 \end{longtable}
 
 \subsection{Minh chứng các ca nghiệm thu tiêu biểu}
@@ -141,11 +142,11 @@ Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), 
 \label{sec:local-evidence}
 \noindent\begin{minipage}{\linewidth}
 \textbf{Kiểm tra API sửa lịch bằng Postman (\texttt{ALC-62}).}
-Bộ Postman chạy trên \texttt{0955bc9} với PostgreSQL 16. Khi lịch mới làm booking đã xác nhận rơi ngoài giờ mở cửa, API trả \texttt{409} kèm ID booking bị ảnh hưởng. Lần đọc tiếp theo xác nhận lịch cũ được giữ.
+Bộ Postman chạy trên \texttt{9679f5d} với PostgreSQL 16. Khi lịch mới làm booking đã xác nhận rơi ngoài giờ mở cửa, API trả \texttt{409} kèm ID booking bị ảnh hưởng. Lần đọc tiếp theo xác nhận lịch cũ được giữ.
 
 \medskip
 {\centering
-\includegraphics[width=\textwidth]{Images/evidence/newman-schedule.png}\par
+\includegraphics[trim=0 698bp 1904bp 180bp,clip,width=.62\textwidth]{Images/evidence/new2.jpg}\par
 \captionof{figure}{Trích kết quả Newman. Yêu cầu sửa lịch trả mã 409 và lần đọc sau xác nhận lịch cũ được giữ.}
 \label{fig:evidence-newman}
 }
@@ -165,10 +166,39 @@ JaCoCo 0.8.13 đo trên bộ Surefire của commit \texttt{0955bc9}. Lớp \text
 }
 \end{minipage}
 
+\medskip
+
+\noindent\begin{minipage}{\linewidth}
+\textbf{Đo độ trễ API bằng k6 (TC-DEPLOY-02).}
+Kịch bản k6 chạy trên \texttt{9679f5d} với PostgreSQL 16 trên cùng máy. Mười người dùng ảo thực hiện 100 lượt. Mỗi lượt tạo một booking, đọc danh mục tài nguyên và đọc lịch trống của một phòng. Cả 300 yêu cầu đều trả đúng mã trạng thái. Bảng~\ref{tab:k6} so sánh p95 với ngưỡng của \texttt{NFR-PERF-01/02}.
+
+Trước khi đo, kịch bản gửi cùng lúc 20 yêu cầu đặt một phòng trong cùng khung giờ. Chỉ một yêu cầu nhận \texttt{201}, 19 yêu cầu nhận \texttt{409}. Cơ sở dữ liệu có đúng một booking, một dòng lịch sử và một thông báo.
+
+\medskip
+{\centering
+\captionof{table}{Độ trễ đo bằng k6 trên máy cục bộ (100 lượt, 10 người dùng ảo).}\label{tab:k6}
+\begin{tabular}{|l|r|r|r|r|}
+\hline
+\rowcolor{AllocaHeaderBg}
+\textbf{API} & \textbf{Trung bình} & \textbf{p95} & \textbf{Lớn nhất} & \textbf{Ngưỡng} \\ \hline
+Tạo booking & 7,16 ms & 10,22 ms & 13,31 ms & 1 s \\ \hline
+Danh mục tài nguyên & 4,25 ms & 6,78 ms & 9,13 ms & 500 ms \\ \hline
+Lịch trống theo ngày & 4,14 ms & 5,57 ms & 8,16 ms & 500 ms \\ \hline
+\end{tabular}\par
+\medskip
+\includegraphics[trim=0 1198bp 1524bp 180bp,clip,width=.8\textwidth]{Images/evidence/k62.jpg}\par
+\captionof{figure}{Kết quả k6. Dòng thứ hai đếm phản hồi của 20 yêu cầu đặt đồng thời. Truy vấn PostgreSQL xác nhận chỉ một booking được ghi.}
+\label{fig:evidence-k6}
+}
+\end{minipage}
+
 \subsection{Giới hạn kiểm thử hiện tại}
 Các kết quả trên có ba giới hạn:
 \begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Chưa thực hiện kiểm thử chịu tải (Load/Stress Test) diện rộng:} Các mục tiêu \texttt{NFR-PERF-01/02} ($< 1\text{ s}$ tạo booking và $< 500\text{ ms}$ đọc danh mục hoặc lịch trống) chưa được đo theo quy trình của TC-DEPLOY-02.
+  \item \textbf{Độ trễ mới đo trên máy cục bộ:} Kết quả k6 không tính độ trễ mạng tới AWS và chỉ dùng 10 người dùng ảo. Nhóm chưa chạy kiểm thử chịu tải hoặc quá tải trên môi trường demo, nên \texttt{NFR-PERF-01/02} mới được xác nhận ở mức cục bộ.
   \item \textbf{Phạm vi \texttt{mvnw verify} phụ thuộc Docker:} Trong môi trường cục bộ không khởi chạy Docker Engine, các tệp \texttt{*IT.java} chỉ được thực thi trọn vẹn trên runner Ubuntu của GitHub Actions (\texttt{ci.yml}).
   \item \textbf{Kênh Email P2 và Giám sát hạ tầng ngoài:} Cơ chế Outbox đã sẵn sàng cho adapter email nhưng Phase 1 chưa đấu nối nhà cung cấp gửi thư sản xuất (SES/SendGrid); đồng thời trên AWS demo, cảnh báo EC2 mới dừng ở mức CloudWatch Status Check qua SNS (chưa triển khai mã hóa ổ EBS gốc hay kiểm tra HTTP liên tục từ bên ngoài).
 \end{itemize}
+
+\subsection{Kết chương}
+Lần chạy CI 50594925845 tại commit \texttt{9679f5d} đạt toàn bộ: Surefire 488 ca (1 ca bỏ qua), Failsafe 63 ca và Vitest 90 ca. Ma trận nghiệm thu đối chiếu từng nhóm TC với bộ kiểm thử tương ứng. Newman xác nhận yêu cầu sửa lịch gây xung đột bị từ chối với mã \texttt{409} và lịch cũ được giữ nguyên. JaCoCo cho thấy \texttt{BookingService} đạt 92,74\% số dòng và 80,56\% số nhánh. k6 đo p95 dưới 11 ms trên máy cục bộ. Các giới hạn còn lại là chưa đo trên AWS, kiểm thử tích hợp cần Docker và chưa đấu nối kênh email. Chương 8 trình bày môi trường triển khai.

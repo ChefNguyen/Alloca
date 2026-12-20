@@ -1,4 +1,4 @@
-\subsection{Cài đặt Backend}
+\subsection{Hiện thực Backend}
 
 \subsubsection{Định danh và chuẩn hóa thời gian}
 Mọi thực thể trong hệ thống thống nhất dùng định danh \texttt{UUIDv7} thông qua thư viện \texttt{com.github.f4b6a3:uuid-creator} (\texttt{6.1.1}). Lớp \texttt{com.alloca.config.TimeConfig} cung cấp bean \texttt{Clock} mặc định cấu hình theo múi giờ chuẩn \texttt{Asia/\allowbreak Ho\_Chi\_Minh} giúp toàn bộ dịch vụ nghiệp vụ và bộ lập lịch dễ dàng tiêm phụ thuộc (\textit{dependency injection}) để kiểm thử thời gian xác định trong unit test và integration test bằng đồng hồ giả lập (\texttt{MutableClock}).

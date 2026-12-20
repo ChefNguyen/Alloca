@@ -40,17 +40,24 @@ Mỗi module đều tuân theo cấu trúc gói đồng nhất gồm các gói n
 \label{fig:domain_class_diagram}
 \end{figure}
 
-\subsection{Thiết kế giao diện và Hệ thống thiết kế (Design System)}
-Giao diện người dùng của Alloca được xây dựng với phong cách tối giản hiện đại, ưu tiên tính rõ ràng của dữ liệu thời gian và khả năng nhận diện nhanh trạng thái sẵn sàng của tài nguyên vật lý:
+\clearpage
+\subsection{Thiết kế giao diện và điều hướng}
+\subsubsection{Màu sắc, kiểu chữ và thành phần dùng chung}
+Trên lịch chung, một phòng có thể kín buổi sáng nhưng còn chỗ vào buổi chiều. Nhãn trạng thái ngày chỉ tóm tắt khả năng đặt. Người dùng cần xem từng ô giờ trước khi chọn. Hình~\ref{fig:ui-style} minh họa hai bộ màu trong \texttt{theme.css} và cách kết hợp nhãn, ô dữ liệu và nút hành động. Nhãn chữ giúp phân biệt trạng thái khi in đen trắng.
+
+\begin{center}
+\includegraphics[width=\linewidth]{Images/diagrams/style-guide.pdf}
+\captionof{figure}{Bảng màu sáng và tối cùng mẫu thành phần giao diện Alloca.}\label{fig:ui-style}
+\end{center}
+
+Giao diện ưu tiên phông Plus Jakarta Sans và dùng phông hệ thống khi phông chính chưa tải xong. Tiêu đề trang thay đổi từ 26 đến 34 px theo chiều rộng màn hình. Trong trang quản trị, tiêu đề nhóm dùng cỡ 18 đến 23 px. Dòng mô tả dùng cỡ 13 px và nhãn lựa chọn dùng cỡ 12 px. Kích thước này giúp người dùng phân biệt tên màn hình, nhóm dữ liệu và giá trị của từng trường.
+
+\subsubsection{Luồng màn hình theo vai trò}
+Sau khi đăng nhập, nhân viên chọn một ô trống trên lịch chung, kiểm tra phòng và giờ rồi xác nhận. Lịch cá nhân cho biết ngày nào có cuộc hẹn. Danh sách đặt chỗ cho phép mở lịch sử hoặc hủy một lượt đặt còn hợp lệ.
+
+Quản lý có thể chuyển từ lịch cá nhân sang phạm vi phòng ban và xem số liệu của đơn vị. Quản trị viên cấu hình phòng, lịch tuần và vị trí trên bản đồ. Máy chủ kiểm tra quyền khi tiếp nhận yêu cầu, kể cả khi người dùng truy cập trực tiếp bằng địa chỉ trang.
+
 \begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Bảng màu thương hiệu (Brand Palette):} Màu cam nhấn chủ đạo \texttt{\#D97757} dùng cho các hành động chính (\textit{Primary CTA}), điểm nhấn điều hướng và trạng thái đang chọn; màu đen than \texttt{\#242424} dùng cho văn bản tiêu đề, thanh điều hướng và khung tương phản cao.
-  \item \textbf{Hệ thống màu trạng thái (Semantic Status Colors):} Các màu sau biểu diễn trạng thái tổng hợp theo ngày. Lịch chung có chú giải riêng cho từng ô thời gian.
-    \begin{itemize}[leftmargin=1.2em,nosep]
-      \item \textbf{AVAILABLE (Khả dụng hoàn toàn):} Xanh lá \texttt{\#4CAF7D} (huy hiệu nền \texttt{\#E8F5EE}, chữ \texttt{\#2E7D32}).
-      \item \textbf{PARTIAL (Khả dụng một phần theo ngày):} Hổ phách \texttt{\#E8A020} (huy hiệu nền \texttt{\#FFF3E0}, chữ \texttt{\#E65100}).
-      \item \textbf{BOOKED / UNAVAILABLE (Kín lịch / Không đặt được):} Đỏ \texttt{\#E05252} (huy hiệu nền \texttt{\#FFEBEE}, chữ \texttt{\#C62828}).
-      \item \textbf{SUSPENDED (Tạm ngưng):} Xám trung tính kèm nhãn văn bản minh họa.
-    \end{itemize}
   \item \textbf{Bản đồ định tuyến trang trên React Router v7 (\texttt{App.tsx}):}
     \begin{itemize}[leftmargin=1.2em,nosep]
       \item \texttt{/login}: Đăng nhập hệ thống.
@@ -83,3 +90,51 @@ Hình~\ref{fig:demo_floormaps} minh họa hai bản vẽ mặt bằng mẫu chu�
 \caption{Hai ảnh sơ đồ mặt bằng chuẩn PNG được lưu trữ trên S3 trong bộ dữ liệu mẫu}
 \label{fig:demo_floormaps}
 \end{figure}
+
+\clearpage
+\subsubsection{Đăng nhập và tìm giờ trống}
+Các bản phác thảo dưới đây mô hình hóa lại bố cục của phiên bản hiện tại. Nhóm giản lược dữ liệu và Việt hóa nhãn để làm rõ thứ tự thao tác. Chương 6 trình bày ảnh chụp của từng màn hình.
+
+\begin{center}
+\includegraphics[width=.96\linewidth]{Images/diagrams/wf-login.pdf}
+\captionof{figure}{Phác thảo màn hình đăng nhập.}
+\end{center}
+Biểu mẫu tập trung vào tên đăng nhập và mật khẩu. Người dùng gửi cả hai trường trong cùng một thao tác. Xem Hình~\ref{fig:ui-login}.
+
+\begin{center}
+\includegraphics[width=.96\linewidth]{Images/diagrams/wf-schedule.pdf}
+\captionof{figure}{Phác thảo màn hình lịch chung.}
+\end{center}
+Các phòng nằm trên từng hàng và thời gian chạy theo cột. Sau khi lọc khu vực, người dùng có thể so sánh nhiều phòng ở cùng một giờ. Xem Hình~\ref{fig:ui-timetable}.
+
+\clearpage
+\subsubsection{Xác nhận và tra cứu lịch cá nhân}
+Người dùng cần kiểm tra lại thông tin trước khi ghi lịch và tìm lại lượt đặt sau khi máy chủ xác nhận.
+
+\begin{center}
+\includegraphics[width=.96\linewidth]{Images/diagrams/wf-booking.pdf}
+\captionof{figure}{Phác thảo màn hình biểu mẫu đặt chỗ.}
+\end{center}
+Hộp thoại giữ lại tài nguyên và giờ đã chọn. Nếu có xung đột, người dùng cần chọn lại giờ. Khi chưa biết kết quả vì mất kết nối, yêu cầu gửi lại dùng cùng khóa. Xem Hình~\ref{fig:ui-reserve}.
+
+\begin{center}
+\includegraphics[width=.96\linewidth]{Images/diagrams/wf-calendar.pdf}
+\captionof{figure}{Phác thảo màn hình lịch cá nhân.}
+\end{center}
+Chọn ngày trong lưới tháng để xem từng cuộc hẹn ở cột bên phải. Cách bố trí này dành đủ chỗ cho tên phòng và giờ bắt đầu. Xem Hình~\ref{fig:ui-calendar}.
+
+\clearpage
+\subsubsection{Phân tích và quản trị}
+Hai màn hình phục vụ hai quyết định khác nhau. Quản lý xác định phòng thường xuyên quá tải. Quản trị viên xem lại lịch hoạt động trước khi điều chỉnh.
+
+\begin{center}
+\includegraphics[width=.96\linewidth]{Images/diagrams/wf-analytics.pdf}
+\captionof{figure}{Phác thảo màn hình phân tích sử dụng.}
+\end{center}
+Các chỉ số ở phía trên tóm tắt kỳ đang xem. Biểu đồ phía dưới giúp phân biệt thay đổi theo thời gian với phân bố trạng thái. Xem Hình~\ref{fig:ui-analytics}.
+
+\begin{center}
+\includegraphics[width=.96\linewidth]{Images/diagrams/wf-admin.pdf}
+\captionof{figure}{Phác thảo màn hình quản trị tài nguyên.}
+\end{center}
+Danh mục nằm cạnh nhóm chức năng. Thao tác sửa lịch gắn với từng hàng để người quản trị đối chiếu tên tài nguyên trước khi lưu. Xem Hình~\ref{fig:ui-assets}.

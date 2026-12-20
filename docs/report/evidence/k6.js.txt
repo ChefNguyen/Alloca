@@ -1,0 +1,32 @@
+import http from 'k6/http';
+import {Trend,Counter} from 'k6/metrics';
+import exec from 'k6/execution';
+const base='http://127.0.0.1:18671/api/v1', env=JSON.parse(open('./env.json')).values;
+const times=[new Trend('create_ms',true),new Trend('list_ms',true),new Trend('slots_ms',true)], bad=new Counter('wrong_status');
+export const options={vus:10,iterations:100,summaryTrendStats:['avg','med','p(95)','max'],batch:20,batchPerHost:20,thresholds:{wrong_status:['count==0']}};
+function post(route,data,h){return http.post(base+route,JSON.stringify(data),{headers:h})}
+function body(r,t){return {resourceId:r,startTime:'2026-12-23T'+t+':00:00+07:00',endTime:'2026-12-23T'+t+':30:00+07:00',purpose:'local benchmark'}}
+export function setup(){
+ const h={'Content-Type':'application/json',Origin:'http://localhost:5173','X-Requested-With':'Alloca'};
+ let auth=post('/auth/login',{username:'admin',password:env.find(v=>v.key==='adminPassword').value},h);
+ if(auth.status!==200)throw Error(auth.status+" "+auth.json("code"));
+ h.Authorization='Bearer '+auth.json('accessToken');
+ let rooms=[],stamp=Date.now();
+ for(let i=0;i<11;i++){
+ let res=post('/resources',{name:'Trial '+stamp+' '+i,type:'ROOM',capacity:4,zoneId:env.find(v=>v.key==='zoneId').value},h);
+ if(res.status!==201)throw Error(res.body);
+ let id=res.json('id');rooms.push(id);
+ let ok=http.put(base+'/resources/'+id+'/schedules',JSON.stringify({schedules:[{dayOfWeek:'WEDNESDAY',startTime:'08:00',endTime:'20:00'}]}),{headers:h});
+ if(ok.status!==200)throw Error(ok.body);
+ }
+ let burst=http.batch(Array.from({length:20},()=>['POST',base+'/bookings',JSON.stringify(body(rooms[10],'10')),{headers:h,responseCallback:http.expectedStatuses(201,409)}]));
+ console.log('Burst resource '+rooms[10]+' | '+burst.map(r=>r.status).join(' '));
+ console.log('HTTP 201 = '+burst.filter(r=>r.status===201).length+' | HTTP 409 = '+burst.filter(r=>r.status===409).length);
+ for(let i=0;i<10;i++){http.get(base+'/resources',{headers:h});http.get(base+'/resources/'+rooms[i]+'/availability?date=2026-12-23',{headers:h});post('/bookings',body(rooms[i],'19'),h)}
+ return {h,rooms}
+}
+export default function({h,rooms}){
+ let i=exec.scenario.iterationInTest,id=rooms[i%10],hour=String(8+Math.floor(i/10)).padStart(2,'0');
+ let rr=[post('/bookings',body(id,hour),h),http.get(base+'/resources',{headers:h}),http.get(base+'/resources/'+id+'/availability?date=2026-12-23',{headers:h})];
+ rr.forEach((r,j)=>{times[j].add(r.timings.duration);bad.add(r.status===(j===0?201:200)?0:1)})
+}

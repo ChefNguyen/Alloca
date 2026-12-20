@@ -1,4 +1,4 @@
-\section{Cài đặt và tích hợp hệ thống}
+\section{Hiện thực hệ thống}
 
 Alloca sử dụng React 19, TypeScript và Vite cho ứng dụng web, Spring Boot 3.5.7 và Java 17 cho dịch vụ phía máy chủ. Chương này trình bày cách hai tầng xử lý yêu cầu, minh họa các luồng sử dụng trên bản triển khai và mô tả hợp đồng API.
 
@@ -6,3 +6,6 @@ Alloca sử dụng React 19, TypeScript và Vite cho ứng dụng web, Spring Bo
 \input{Contents/HienThuc/Backend}
 \input{Contents/HienThuc/GiaoDien}
 \input{Contents/HienThuc/TaiLieuAPI}
+
+\subsection{Kết chương}
+Chương này trình bày cách hiện thực hai tầng của Alloca. Giao diện quản lý phiên đăng nhập, hiển thị lịch chung và gửi yêu cầu đặt chỗ. Khi nhận yêu cầu, máy chủ kiểm tra lại giờ hoạt động và các lượt đặt đã xác nhận trong cùng giao dịch. Khóa \texttt{Idempotency-Key} chặn việc tạo trùng khi người dùng gửi lại yêu cầu. Các tác vụ nền hoàn tất lượt đặt, gửi nhắc lịch và đánh giá cảnh báo. Ảnh chụp bản triển khai minh họa từng luồng sử dụng. Hợp đồng API được sinh tự động bằng SpringDoc và tra cứu qua Swagger UI. Chương 7 kiểm chứng các chức năng này.

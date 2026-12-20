@@ -1,5 +1,5 @@
 \clearpage
-\subsection{Tài liệu và tích hợp API}
+\subsection{Tài liệu API}
 
 \subsubsection{Hợp đồng OpenAPI và Swagger UI}
 \noindent\begin{minipage}{\linewidth}
@@ -31,6 +31,47 @@ Khi cập nhật lịch tuần làm một lượt đặt đã xác nhận nằm 
 API tra cứu theo ngày trả các khoảng mở cửa, ô trống và trường \texttt{reservedSlots}. Mỗi khoảng đã đặt chỉ gồm thời điểm bắt đầu và kết thúc. Khi tài nguyên tạm ngưng, ngày nằm ngoài hạn đặt hoặc không có giờ mở cửa, danh sách này rỗng.
 
 Để hiển thị tên và email, lịch đối chiếu mã tài nguyên và thời gian với các lượt đặt mà tài khoản được phép đọc. Nhân viên chỉ xem được thông tin của mình. Quản lý có thể xem thêm các lượt thuộc phòng ban mình quản lý, còn quản trị viên có phạm vi toàn hệ thống.
+
+
+\clearpage
+\subsubsection{Tra cứu hợp đồng và xác thực}
+Swagger UI đọc đặc tả do SpringDoc sinh từ mã nguồn tại commit \texttt{9679f5d}. Từ trang tổng quan, người tích hợp chọn nhóm nghiệp vụ rồi mở thao tác theo phương thức HTTP.
+\begin{center}
+\includegraphics[trim=65bp 1020bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/overview2.jpg}
+\captionof{figure}{Thông tin phiên bản và nhóm API phòng ban.}
+\end{center}
+Nhóm xác thực tách đăng nhập, làm mới phiên và đăng xuất. Biểu tượng khóa trên mỗi dòng cho biết yêu cầu xác thực mà hợp đồng khai báo.
+\begin{center}
+\includegraphics[trim=65bp 940bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/auth2.jpg}
+\captionof{figure}{Nhóm API xác thực và quản lý phiên.}
+\end{center}
+
+\clearpage
+\subsubsection{Tài nguyên và số liệu quản lý}
+Để xem một ngày còn giờ trống hay không, ứng dụng đọc lịch khả dụng theo mã tài nguyên và ngày. Lịch hoạt động tuần quy định những khoảng giờ có thể mở đặt.
+\begin{center}
+\includegraphics[trim=65bp 705bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/resources2.jpg}
+\captionof{figure}{Các thao tác trên tài nguyên và lịch hoạt động.}
+\end{center}
+Khi đọc biểu đồ và xuất tệp, người dùng cần giữ cùng khoảng ngày và phạm vi quản lý. Nếu thay một trong hai, tổng thời gian đặt giữa hai kết quả có thể khác nhau.
+\begin{center}
+\includegraphics[trim=65bp 580bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/analytics2.jpg}
+\captionof{figure}{Nhóm API thống kê và xuất dữ liệu.}
+\end{center}
+
+\clearpage
+\subsubsection{Đọc hợp đồng tạo lượt đặt}
+Khóa gửi lại thuộc phần đầu HTTP. Mã tài nguyên và hai mốc thời gian thuộc nội dung JSON. Khi người dùng đổi giờ, ứng dụng tạo yêu cầu mới với khóa khác.
+\begin{center}
+\includegraphics[trim=65bp 515bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/create2.jpg}
+\captionof{figure}{Tham số và thân yêu cầu tạo lượt đặt.}
+\end{center}
+Swagger UI hiển thị ví dụ theo lược đồ. Kết quả thực thi với dữ liệu thử nghiệm nằm ở Chương 7, trong đó có cả trường hợp nhiều yêu cầu tranh cùng một phòng.
+\begin{center}
+\includegraphics[trim=65bp 980bp 65bp 180bp,clip,width=\linewidth]{Images/evidence/response2.jpg}
+\captionof{figure}{Ví dụ dữ liệu phản hồi trong Swagger UI.}
+\end{center}
+
 
 \subsubsection{Danh mục API theo phân hệ}
 Các bảng sau nhóm các thao tác theo chức năng. Với thao tác tạo và hủy đặt chỗ, ứng dụng có thể gửi thêm \texttt{Idempotency-Key} để máy chủ nhận diện lần gửi lại cùng yêu cầu.

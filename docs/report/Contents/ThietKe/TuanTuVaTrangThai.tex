@@ -83,13 +83,13 @@ Hình~\ref{fig:notification_sequence} thể hiện cách hệ thống kết hợ
   \item \textbf{Ràng buộc một phiên cảnh báo hoạt động (V5):} Chỉ mục từng phần duy nhất \texttt{uq\_alerts\_active\_resource\_type} trên \texttt{(resource\_id, alert\_type) WHERE status IN ('OPEN', 'ACKNOWLEDGED')} thực thi ở tầng PostgreSQL bảo đảm tuyệt đối một tài nguyên chỉ có tối đa một cảnh báo đang mở, chặn hoàn toàn hiện tượng spam thông báo qua nhiều ngày liên tiếp.
 \end{enumerate}
 
-\subsubsection{Kiến trúc Sơ đồ mặt bằng 2D và Thuật toán tính màu hai bước}
-Hình~\ref{fig:floormap_flow} mô tả thiết kế ban đầu của luồng đặt chỗ từ sơ đồ. Backend vẫn cung cấp hai phép tra cứu theo ngày và theo khoảng giờ. Trong bản triển khai ngày 20/12/2026, người dùng chọn giờ trên lịch chung và dùng sơ đồ để tìm vị trí phòng như mô tả ở UC-21.
+\subsubsection{Liên kết sơ đồ mặt bằng với lịch đặt chỗ}
+Hình~\ref{fig:floormap_flow} phân biệt thao tác định vị với thao tác giữ chỗ. Backend vẫn cung cấp hai phép tra cứu theo ngày và theo khoảng giờ. Trong bản triển khai ngày 20/12/2026, người dùng chọn giờ trên lịch chung và dùng sơ đồ để tìm vị trí phòng như mô tả ở UC-21.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\textwidth,height=0.68\textheight,keepaspectratio]{Images/diagrams/floor-map-flow.png}
-\caption{Thiết kế ban đầu của luồng cấu hình và đặt chỗ trên sơ đồ}
+\includegraphics[width=0.96\textwidth,height=0.68\textheight,keepaspectratio]{Images/diagrams/schedule-flow.pdf}
+\caption{Cấu hình vị trí, chọn giờ trên lịch chung và xác nhận tại máy chủ}
 \label{fig:floormap_flow}
 \end{figure}
 

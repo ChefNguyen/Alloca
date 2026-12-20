@@ -12,3 +12,6 @@ Chương này trình bày quá trình phân tích nghiệp vụ và thiết kế
 \input{Contents/ThietKe/TuanTuVaTrangThai}
 \input{Contents/ThietKe/KienTrucHeThong}
 \input{Contents/ThietKe/ThietKeCSDL}
+
+\subsection{Kết chương}
+Chương này mô hình hóa các quy trình đặt chỗ, hủy chỗ, quản lý tài nguyên và đánh giá cảnh báo bằng BPMN 2.0. Sơ đồ tuần tự và máy trạng thái mô tả các luồng chính: xác thực, khóa \texttt{FOR UPDATE} khi đặt chỗ, thông báo bền vững và liên kết sơ đồ mặt bằng với lịch. Kiến trúc được chia theo chức năng, và mọi lỗi dùng chung định dạng \texttt{application/problem+json}. Phần giao diện gồm bảng màu, kiểu chữ và phác thảo sáu màn hình chính. Cơ sở dữ liệu gồm 13 bảng do Flyway quản lý phiên bản. Chương 6 trình bày cách hiện thực thiết kế này.

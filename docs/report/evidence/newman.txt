@@ -1,0 +1,33 @@
+newman
+
+Alloca - Schedule conflict evidence
+→ Reject a schedule that excludes the confirmed booking
+  PUT /api/v1/resources/{id}/schedules [409 Conflict, 858B, 6ms]
+  ✓  HTTP 409
+  ✓  Exact conflict code
+  ✓  Conflict identifies the confirmed booking
+
+→ Verify the original schedule was preserved
+  GET /api/v1/resources/{id}/schedules [200 OK, 535B, 5ms]
+  ✓  HTTP 200
+  ✓  Schedule unchanged after HTTP 409
+
+┌─────────────────────────┬───────────────────┬───────────────────┐
+│                         │          executed │            failed │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│              iterations │                 1 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│                requests │                 8 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│            test-scripts │                 8 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│      prerequest-scripts │                 1 │                 0 │
+├─────────────────────────┼───────────────────┼───────────────────┤
+│              assertions │                17 │                 0 │
+├─────────────────────────┴───────────────────┴───────────────────┤
+│ total run duration: 797ms                                       │
+├─────────────────────────────────────────────────────────────────┤
+│ total data received: 48.51kB (approx)                           │
+├─────────────────────────────────────────────────────────────────┤
+│ average response time: 87ms [min: 5ms, max: 315ms, s.d.: 123ms] │
+└─────────────────────────────────────────────────────────────────┘

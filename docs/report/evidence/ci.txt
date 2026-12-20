@@ -1,0 +1,16 @@
+
+✓ main CI ChefNguyen/Alloca#23 · 50594925845
+
+
+JOBS
+✓ Backend Build & Test in 1m31s (ID 156116738363)
+✓ Frontend Build & Test in 35s (ID 156116738553)
+ [WARNING] Tests run: 488, Failures: 0, Errors: 0, Skipped: 1
+ [INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0 BookingConcurrencyIT
+ [INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0 BookingIdempotencyIT
+ [INFO] Tests run: 63, Failures: 0, Errors: 0, Skipped: 0
+ [INFO] BUILD SUCCESS
+ Found 6 warnings and 0 errors.
+ ℹ pass 35
+       Tests  90 passed (90)
+ ℹ pass 4

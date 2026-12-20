@@ -31,7 +31,20 @@ Phân tích \& Sơ đồ & Tỷ lệ thời gian đã đặt theo kỳ đã ch�
 \end{tabular}
 \end{table}
 
+\subsection{Đối tượng nghiên cứu và ý nghĩa thực tiễn}
+Đề tài nghiên cứu cách xác định quyền sử dụng một tài nguyên trong một khoảng thời gian. Một lượt đặt gắn với người sử dụng, người thực hiện thao tác, tài nguyên và khoảng giờ. Khi quản lý đặt hộ nhân viên, hai người này khác nhau. Việc lưu cả hai giúp phòng ban truy lại người thực hiện khi cần đổi lịch.
+
+Xét hai nhân viên cùng mở một bảng Excel vào lúc 8 giờ. Cả hai đều thấy phòng họp trống lúc 10 giờ và gửi lời mời qua lịch cá nhân. Nếu mỗi người chỉ cập nhật bảng sau khi gửi thư, cả hai cuộc họp đều đã có người nhận lời trước khi phát hiện trùng phòng. Alloca đặt bước xác nhận tại máy chủ. Người nhận phản hồi xung đột có thể chọn giờ khác trước khi thông báo với đồng nghiệp.
+
+\subsection{Phương pháp thực hiện và đóng góp}
+Nhóm đối chiếu tài liệu của bốn sản phẩm ở Chương 2 rồi mô tả từng nghiệp vụ bằng tác nhân, điều kiện và kết quả mong đợi. Với thao tác đặt phòng, nhóm xét riêng ba tình huống có biểu hiện gần giống nhau là hai yêu cầu tranh cùng một chỗ, một yêu cầu được gửi lại và lịch mở cửa thay đổi sau khi đã có người đặt.
+
+Nhóm dùng các tình huống này để thiết kế giao dịch, lịch sử trạng thái và kiểm thử tích hợp trên PostgreSQL. Chương 7 đối chiếu phản hồi HTTP với dữ liệu sau giao dịch. Cách kiểm tra này giúp phát hiện cả trường hợp máy chủ trả đúng mã nhưng ghi thừa thông báo hoặc làm mất lịch cũ. Phần khảo sát dựa trên tài liệu công khai và tình huống minh họa. Nhóm chưa tổ chức khảo sát người dùng tại doanh nghiệp.
+
 \subsection{Bố cục báo cáo}
 Ba chương đầu giới thiệu bài toán, các hệ thống liên quan và yêu cầu của Alloca. Chương 4 đặc tả 21 ca sử dụng. Chương 5 trình bày quy trình nghiệp vụ, kiến trúc và thiết kế cơ sở dữ liệu.
 
-Chương 6 mô tả cách cài đặt Frontend, Backend và hợp đồng API, kèm ảnh chụp giao diện. Chương 7 tập hợp kết quả kiểm thử. Chương 8 mô tả môi trường triển khai trên AWS và Cloudflare. Chương 9 tổng kết những việc đã làm và các vấn đề cần kiểm chứng thêm.
+Chương 6 trình bày cách nhóm hiện thực Frontend và Backend, minh họa giao diện người dùng bằng ảnh chụp và giới thiệu tài liệu API. Chương 7 tập hợp kết quả kiểm thử. Chương 8 mô tả môi trường triển khai trên AWS và Cloudflare. Chương 9 tổng kết những việc đã làm và các vấn đề cần kiểm chứng thêm.
+
+\subsection{Kết chương}
+Chương này nêu hai vấn đề mà Alloca giải quyết. Người đặt chỗ thiếu thông tin về vị trí, sức chứa và giờ mở cửa của tài nguyên. Người quản lý thiếu thời gian có thể đặt để so sánh mức sử dụng giữa các phòng. Giai đoạn 1 giới hạn ở đặt chỗ đơn lẻ trên lưới 30 phút, thông báo trong ứng dụng, tỷ lệ thời gian đã đặt và sơ đồ mặt bằng 2D. Đặt định kỳ, phê duyệt nhiều cấp, đăng nhập SSO và gửi email được để lại cho giai đoạn sau. Chương 2 trình bày các công nghệ được sử dụng và các sản phẩm liên quan.

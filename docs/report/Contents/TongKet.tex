@@ -8,11 +8,23 @@ Kết quả tra cứu chỉ phản ánh thời điểm tải lịch. Vì vậy, 
 Quản lý có thể đối chiếu số giờ đã đặt với tổng số giờ mở cửa của phòng ban. Quản trị viên có thể kiểm tra tài nguyên vượt ngưỡng và xuất số liệu để phân tích. Kết quả này phản ánh thời gian đã đặt trên hệ thống. Muốn biết phòng có người sử dụng thực tế hay không, tổ chức cần thêm dữ liệu nhận phòng.
 
 \subsection{Giới hạn kiểm chứng}
-Các ca kiểm thử tích hợp kiểm tra xung đột lịch và việc gửi lại yêu cầu trên PostgreSQL. Nhóm chưa đo số người dùng đồng thời mà hệ thống có thể phục vụ trong giờ cao điểm. Dữ liệu minh họa ở Chương 6 thuộc môi trường demo, vì vậy chưa thể dùng tỷ lệ đặt chỗ ở đó để đánh giá nhu cầu của một tổ chức cụ thể.
+Các ca kiểm thử tích hợp kiểm tra xung đột lịch và việc gửi lại yêu cầu trên PostgreSQL. Phép đo k6 trên máy cục bộ với 10 người dùng ảo cho p95 dưới 11 ms. Tuy vậy, nhóm chưa đo số người dùng đồng thời mà hệ thống có thể phục vụ trong giờ cao điểm. Dữ liệu minh họa ở Chương 6 thuộc môi trường demo, vì vậy chưa thể dùng tỷ lệ đặt chỗ ở đó để đánh giá nhu cầu của một tổ chức cụ thể.
 
 Danh sách người tham dự hiện chỉ tồn tại trong biểu mẫu. Hệ thống chưa lưu các địa chỉ này hay gửi thư mời. Hàng đợi thông báo và việc gửi thư thành công đến hộp thư người nhận cũng cần được kiểm chứng riêng.
 
 \subsection{Hướng phát triển}
-Nhóm dự kiến bổ sung lịch nghỉ và quy tắc đặt định kỳ. Khi một buổi họp trong chuỗi trùng ngày nghỉ hoặc trùng lịch khác, người dùng cần biết chính xác buổi nào bị ảnh hưởng trước khi xác nhận.
+Nhóm đề xuất ba hướng, sắp xếp theo thứ tự thực hiện. Hướng đầu tiên bù các giới hạn đã nêu ở trên. Hướng thứ hai dùng lại các chức năng của hướng đầu tiên.
+
+\textbf{1. Đặt định kỳ, lịch nghỉ và gửi email.} Hệ thống cần cho phép đặt chuỗi buổi họp lặp lại. Lịch nghỉ giúp loại các ngày không hoạt động ra khỏi chuỗi. Khi một buổi trong chuỗi trùng ngày nghỉ hoặc trùng lịch khác, người dùng cần biết chính xác buổi nào bị ảnh hưởng trước khi xác nhận. Bảng \texttt{notification\_outbox} đã có sẵn, nên kênh email chỉ cần bổ sung bộ gửi thư (ví dụ Amazon SES) và kiểm chứng việc thư đến hộp thư người nhận.
+
+\textbf{2. Chatbot đề xuất phòng.} Người dùng nhập yêu cầu bằng ngôn ngữ tự nhiên, chẳng hạn ``phòng sáu người, chiều mai, gần khu Lotus''. Chatbot chuyển câu này thành truy vấn tài nguyên và lịch trống rồi đề xuất các phương án. Có hai ràng buộc thiết kế:
+\begin{itemize}[leftmargin=1.5em]
+  \item Chatbot chỉ đề xuất. Người dùng bấm xác nhận, và máy chủ vẫn kiểm tra xung đột như hiện nay.
+  \item Chatbot gọi API bằng quyền của người dùng đang đăng nhập, nên không xem được lượt đặt ngoài phạm vi phòng ban.
+\end{itemize}
+Nhóm sẽ xây dựng một bộ câu hỏi mẫu kèm đáp án mong đợi để đo tỷ lệ chatbot hiểu đúng yêu cầu.
+
+\textbf{3. Mở rộng sơ đồ mặt bằng 2D.} Giai đoạn 1 đã có sơ đồ cho từng khu vực. Phần mở rộng gồm hỗ trợ nhiều tầng, cho phép chọn tầng rồi xem vị trí phòng, và hiển thị trạng thái trống theo khung giờ trực tiếp trên sơ đồ.
 
 Để đo mức sử dụng thực tế, nhóm có thể thử nghiệm nhận phòng bằng mã QR tại một khu vực. Việc đối chiếu thời điểm nhận phòng với giờ đã đặt sẽ giúp xác định khoảng chờ phù hợp trước khi áp dụng quy tắc tự động trả chỗ.
+

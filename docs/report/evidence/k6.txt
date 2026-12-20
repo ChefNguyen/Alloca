@@ -1,0 +1,16 @@
+time="2026-12-20T15:10:51+07:00" level=info msg="Burst resource 01a29280-e895-71df-92d4-e6334355c4ac | 409 409 409 201 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409" 
+time="2026-12-20T15:10:51+07:00" level=info msg="HTTP 201 = 1 | HTTP 409 = 19" 
+  status   | bookings | history | notifications 
+-----------+----------+---------+---------------
+ CONFIRMED |        1 |       1 |             1
+(1 row)
+
+  █ TOTAL RESULTS 
+
+    CUSTOM
+    create_ms......................: avg=7.16ms  med=6.65ms  p(95)=10.22ms max=13.31ms 
+    list_ms........................: avg=4.25ms  med=4.01ms  p(95)=6.78ms  max=9.13ms  
+    slots_ms.......................: avg=4.14ms  med=4.1ms   p(95)=5.57ms  max=8.16ms  
+    wrong_status...................: 0      0/s
+
+    iterations.....................: 100    150.603997/s
