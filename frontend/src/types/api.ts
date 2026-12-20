@@ -39,6 +39,7 @@ export interface UserSummary {
   username: string;
   fullName: string;
   role: Role;
+  email?: string;
 }
 
 export interface User extends UserSummary {

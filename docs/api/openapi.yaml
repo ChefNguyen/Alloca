@@ -1352,6 +1352,7 @@ components:
         username: { type: string }
         fullName: { type: string }
         role: { $ref: '#/components/schemas/Role' }
+        email: { type: string, format: email, description: 'Present on booking responses, which are already limited to the caller''s permitted scope.' }
     User:
       allOf:
         - { $ref: '#/components/schemas/UserSummary' }

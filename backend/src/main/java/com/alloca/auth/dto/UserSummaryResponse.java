@@ -11,7 +11,8 @@ public record UserSummaryResponse(
         UUID id,
         String username,
         String fullName,
-        Role role
+        Role role,
+        String email
 ) {
     public static UserSummaryResponse from(User user) {
         if (user == null) {
@@ -21,7 +22,8 @@ public record UserSummaryResponse(
                 user.getId(),
                 user.getUsername(),
                 user.getFullname(),
-                user.getRole()
+                user.getRole(),
+                user.getEmail()
         );
     }
 }

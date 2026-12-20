@@ -141,6 +141,7 @@ describe('resource schedule', () => {
     expect(screen.queryByRole('img', { name: /floor map/i })).toBeNull();
     await user.hover(reserved);
     await screen.findByRole('tooltip');
+    expect(screen.getByText('Another user', { selector: 'dd' })).toBeTruthy();
     expect(screen.getByText('Annex · 2 · West')).toBeTruthy();
     expect(screen.getByText('6 seats', { selector: 'dd' })).toBeTruthy();
     expect(screen.getByRole('img', { name: '2D floor map for West' }).getAttribute('src')).toBe('/west-plan.png');
@@ -149,6 +150,25 @@ describe('resource schedule', () => {
     await user.click(screen.getByRole('button', { name: 'View 2D floor map for Jamboree' }));
     const map = await screen.findByRole('dialog', { name: 'Floor map for Jamboree' });
     expect(within(map).getByRole('img', { name: '2D floor map for West' })).toBeTruthy();
+  });
+
+  it('names the booker on a reserved cell only when the bookings API returns that booking to the caller', async () => {
+    const user = userEvent.setup();
+    const reservedEnd = '2026-12-19T03:30:00.000Z';
+    vi.mocked(getAvailability).mockResolvedValue({
+      ...availability, operatingWindows: [{ startTime, endTime: '2026-12-19T04:00:00.000Z' }],
+      reservedSlots: [{ startTime: endTime, endTime: reservedEnd }],
+    });
+    vi.mocked(listBookings).mockResolvedValue(page([{ ...reserve('visible', 'Sync', 'colleague'),
+      user: { id: 'colleague', username: 'colleague', fullName: 'Lan Tran', role: 'EMPLOYEE', email: 'lan@alloca.test' },
+      startTime: endTime, endTime: reservedEnd }]));
+    renderPlanner(<Schedule />);
+    expect(listBookings).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'CONFIRMED', from: '2026-12-18T17:00:00.000Z', to: '2026-12-19T17:00:00.000Z',
+    }));
+    await user.hover(await screen.findByRole('button', { name: 'Reserved Jamboree, 09:30–10:30' }));
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip.textContent).toContain('Reserved by Lan Tran · lan@alloca.test');
   });
 
   it('keeps the time grid visible while availability loads', async () => {
