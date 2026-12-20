@@ -116,13 +116,10 @@ export const MyBookings: React.FC = () => {
   };
   const refreshPage = () => { setReload(r => r + 1); setNow(Date.now()); };
 
-  const confirmedCount = records.filter(item => item.status === 'CONFIRMED').length;
-  const completedCount = records.filter(item => item.status === 'COMPLETED').length;
-  const cancelledCount = records.filter(item => item.status === 'CANCELLED').length;
-  const statusSegments: { key: BookingStatus; label: string; count: number }[] = [
-    { key: 'CONFIRMED', label: 'Confirmed', count: confirmedCount },
-    { key: 'COMPLETED', label: 'Completed', count: completedCount },
-    { key: 'CANCELLED', label: 'Cancelled', count: cancelledCount },
+  const statusSegments: { key: BookingStatus; label: string }[] = [
+    { key: 'CONFIRMED', label: 'Confirmed' },
+    { key: 'COMPLETED', label: 'Completed' },
+    { key: 'CANCELLED', label: 'Cancelled' },
   ];
   const toggleStatusFilter = (next: BookingStatus | '') => {
     setStatus(currentStatus => currentStatus === next ? '' : next);
@@ -142,22 +139,15 @@ export const MyBookings: React.FC = () => {
           <button type="button" className="workspace-primary" onClick={onOpenBookingModal}><Plus size={15} aria-hidden="true" /> New reservation</button>
         </div>
       </div>
-      <div className="bookings-meter" aria-hidden="true">
-        {records.length > 0 && statusSegments.filter(seg => seg.count > 0).map(seg => (
-          <span key={seg.key} className="bookings-meter-segment" data-status={seg.key} style={{ flexGrow: seg.count }} />
-        ))}
-      </div>
       <div className="bookings-status-pills" role="group" aria-label="Filter by reservation status">
         <button type="button" className="bookings-status-pill" aria-pressed={status === ''} onClick={() => { setStatus(''); setPage(0); }}>
           <span className="bookings-status-dot" data-status="ALL" aria-hidden="true" />
           <span>All</span>
-          <strong>{metadata?.totalElements ?? records.length}</strong>
         </button>
         {statusSegments.map(seg => (
           <button key={seg.key} type="button" className="bookings-status-pill" aria-pressed={status === seg.key} onClick={() => toggleStatusFilter(seg.key)}>
             <span className="bookings-status-dot" data-status={seg.key} aria-hidden="true" />
             <span>{seg.label}</span>
-            <strong>{seg.count}</strong>
           </button>
         ))}
       </div>

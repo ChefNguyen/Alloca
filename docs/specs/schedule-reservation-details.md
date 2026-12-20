@@ -10,10 +10,11 @@ Make Schedule the primary way to book a space and show useful room context aroun
 - Open the existing reservation form from the full area of a free slot, prefilled with the resource, date, start and end.
 - Distinguish confirmed reservations from other unavailable slots using confirmed time ranges from the availability API.
 - Show room type, location, capacity, description, reservation time and an optional 2D preview on booked cells. Provide a map action in Bookings when a map exists.
+- Show the booker's name and email on a booked cell only when the caller may already read that booking (admin: all; manager: own and same-department owners; employee: own). Other booked cells say "Another user".
 
 ## Out of scope
 
-- Exposing other users’ identities or booking purposes in shared availability.
+- Exposing booker identities beyond the existing booking read scope, or booking purposes, in shared availability.
 - Changing authorization, operating hours, the booking horizon or booking confirmation rules.
 - Adding floor map assets or modifying the admin map editor.
 

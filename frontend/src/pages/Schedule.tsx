@@ -10,7 +10,8 @@ import { ReservedSlot } from '@/components/booking/ReservedSlot';
 import { Reveal } from '@/components/layout/WorkspaceMotion';
 import { businessDate, businessTime, dateAfter } from '@/lib/bookingTime';
 import { cardDelay, workspaceMotion } from '@/lib/workspaceMotion';
-import { getAvailability, type Availability } from '@/services/bookingApi';
+import { collectPages } from '@/lib/collectPages';
+import { getAvailability, listBookings, type Availability, type BookingRecord } from '@/services/bookingApi';
 import { listDepartments, listResources, listZones } from '@/services/resourceApi';
 import type { Department, Resource, ResourceType, Zone } from '@/types/api';
 
@@ -60,6 +61,7 @@ export function Schedule() {
   const [zones, setZones] = useState<Zone[]>([]);
   const [departments, setDepartments] = useState<Department[] | null>();
   const [result, setResult] = useState<ScheduleResult>();
+  const [visibleBookings, setVisibleBookings] = useState<{ key: string; items: BookingRecord[] }>();
   const key = JSON.stringify([date, name, zone, type, departmentId, capacity, page, bookingRevision, reload]);
   const current = result?.key === key ? result : undefined;
 
@@ -92,6 +94,23 @@ export function Schedule() {
     return () => { active = false; };
   }, [key, date, name, zone, type, departmentId, capacity, page]);
 
+  // The bookings API applies the caller's scope: admins see all, managers their department, employees their own.
+  const bookingsKey = JSON.stringify([date, bookingRevision, reload]);
+  useEffect(() => {
+    let active = true;
+    collectPages(page => listBookings({
+      page, size: 100, status: 'CONFIRMED',
+      from: new Date(date + 'T00:00:00+07:00').toISOString(),
+      to: new Date(dateAfter(date, 1) + 'T00:00:00+07:00').toISOString(),
+    }), () => active).then(items => {
+      if (active) setVisibleBookings({ key: bookingsKey, items });
+    }).catch(() => {
+      if (active) setVisibleBookings({ key: bookingsKey, items: [] });
+    });
+    return () => { active = false; };
+  }, [bookingsKey, date]);
+  const ownerBookings = visibleBookings?.key === bookingsKey ? visibleBookings.items : [];
+
   const goToDate = (nextDate: string) => {
     setDraft(previous => ({ ...previous, date: nextDate }));
     setFilters(previous => ({ ...previous, date: nextDate }));
@@ -110,10 +129,6 @@ export function Schedule() {
 
   return (
     <section className="planner-page">
-      <div className="planner-heading">
-        <h1>Schedule</h1>
-        <p>Find a space and select a free time to book it.</p>
-      </div>
       <Reveal className="planner-surface">
         <form className="schedule-filters" aria-label="Schedule filters" onSubmit={event => {
           event.preventDefault();
@@ -200,8 +215,10 @@ export function Schedule() {
                           if (reservation) {
                             if (index > 0 && reservation.start < time) return null;
                             const span = Math.min(columns.length - index, Math.ceil((reservation.end - time) / SLOT_MILLIS));
+                            const owner = ownerBookings.find(booking => booking.resource.id === resource.id
+                              && Date.parse(booking.startTime) < reservation.end && Date.parse(booking.endTime) > reservation.start)?.user;
                             return <td key={time} colSpan={span} data-slot="reserved">
-                              <ReservedSlot resource={resource} slot={reservation.slot} typeLabel={TYPE_LABELS[resource.type]} zone={resourceZone} />
+                              <ReservedSlot resource={resource} slot={reservation.slot} typeLabel={TYPE_LABELS[resource.type]} zone={resourceZone} owner={owner} />
                             </td>;
                           }
                           const slot = availability.resourceStatus === 'AVAILABLE' ? free.get(time) : undefined;

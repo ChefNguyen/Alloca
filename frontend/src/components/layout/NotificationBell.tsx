@@ -131,7 +131,7 @@ export const NotificationBell: React.FC = () => {
             <button type="button" disabled={loading || count === 0} onClick={() => void mutate()}>Mark all as read</button>
           </header>
           <div className="notification-scroll" aria-busy={loading}>
-            {loading && <p className="notification-message" role="status">Loading?</p>}
+            {loading && <p className="notification-message" role="status">Loading…</p>}
             {error && <p className="notification-message" role="alert">
               {error} <button type="button" onClick={() => setRevision(value => value + 1)}>Retry</button>
             </p>}
