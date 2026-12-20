@@ -38,23 +38,18 @@
 }
 \end{usecasespec}
 
-\begin{usecasespec}{UC-21: Xem sơ đồ tương tác và đặt chỗ trực quan hai bước}
-\ucrow{Tác nhân}{Nhân viên, Quản lý, Quản trị viên.}
-\ucrow{Mô tả}{Quan sát trạng thái khả dụng của toàn bộ tài nguyên trong một khu vực theo ngày (bước 1) và thu hẹp theo khoảng giờ cụ thể để click đặt chỗ trực tiếp (bước 2).}
-\ucrow{Điều kiện kích hoạt}{Người dùng mở chế độ sơ đồ tương tác tại \texttt{/\allowbreak find-resource}.}
-\ucrow{Tiền điều kiện}{Người dùng đã đăng nhập; khu vực được chọn đã cấu hình ảnh mặt bằng.}
-\ucrow{Hậu điều kiện}{Hiển thị lớp phủ SVG chính xác theo kích thước màn hình; nếu người dùng chọn khung giờ trống và click vào marker Xanh lá, mở hộp thoại đặt chỗ với thông tin được điền sẵn.}
+\begin{usecasespec}{UC-21: Xem vị trí phòng trên sơ đồ mặt bằng}
+\ucrow{Tác nhân}{Nhân viên, quản lý, quản trị viên.}
+\ucrow{Mô tả}{Người dùng đối chiếu phòng họp đã đặt với vị trí trên mặt bằng của khu vực.}
+\ucrow{Điều kiện kích hoạt}{Người dùng xem một ô đã đặt trên lịch chung hoặc mở sơ đồ từ danh sách đặt chỗ.}
+\ucrow{Tiền điều kiện}{Tài khoản đã đăng nhập. Phòng có thông tin khu vực và ảnh mặt bằng phù hợp.}
+\ucrow{Hậu điều kiện}{Người dùng xác định được vị trí phòng. Trạng thái lượt đặt giữ nguyên.}
 \ucrow{Luồng tương tác chính}{
-1. \textbf{Bước 1 (Tổng quan ngày):} Người dùng chọn Khu vực và Ngày (\texttt{localDate}). Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability?\allowbreak date=...}.\newline
-2. Backend tính trạng thái từng tài nguyên gắn marker trong ngày: Xanh lá (trống toàn bộ slot hợp lệ), Vàng (trống một phần $\ge 30$p), Đỏ (kín hoặc không còn slot hợp lệ), Xám (\texttt{SUSPENDED}), Ẩn (\texttt{DELETED}).\newline
-3. Giao diện vẽ ảnh nền cùng lớp SVG overlay theo \texttt{viewBox = "0 0 floorMapWidth floorMapHeight"} kèm nhãn chữ/chú giải.\newline
-4. \textbf{Bước 2 (Khoảng giờ cụ thể):} Người dùng chọn \texttt{startTime} và \texttt{endTime}. Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak zones/\allowbreak \{zoneId\}/\allowbreak map-availability/\allowbreak check?\allowbreak startTime=...\allowbreak \&endTime=...}.\newline
-5. Backend đánh giá nhị phân: Xanh lá (\texttt{available = true}) nếu khoảng chọn hoàn toàn đặt được, hoặc Đỏ (\texttt{available = false}) nếu vướng lịch/ngoài giờ/tạm ngưng (tuyệt đối không hiển thị màu Vàng).\newline
-6. Người dùng nhấp vào một marker màu Xanh lá để mở ngay biểu mẫu \texttt{BookingModal} đã điền sẵn tài nguyên và khung giờ.
+1. Người dùng chọn ngày và tìm phòng trên lịch.\newline
+2. Ứng dụng hiển thị thông tin phòng, khoảng giờ đã đặt và ảnh mặt bằng nếu có.\newline
+3. Nếu người xem có quyền đọc lượt đặt, ứng dụng hiển thị tên và email của người đặt. Ngoài phạm vi này, ứng dụng hiển thị \textit{Another user}.\newline
+4. Người dùng đối chiếu vị trí trên ảnh với tên phòng và khu vực.
 }
-\ucrow{Luồng thay thế}{Ở bước 1, nhấp marker xanh hoặc vàng sẽ mở hộp thoại đặt chỗ với tài nguyên và ngày đã chọn. Người dùng chọn giờ trong hộp thoại. Để mở trang chi tiết tài nguyên, người dùng bấm \textit{Full Technical Profile} trong bảng thông tin cạnh sơ đồ.}
-\ucrow{Luồng ngoại lệ}{
--- \textbf{Khoảng thời gian chọn ở Bước 2 nhỏ hơn 30 phút hoặc sai múi giờ/quá 8 giờ:} Trả về \texttt{400 Bad Request}.\newline
--- \textbf{Trong thời gian người dùng nhìn bản đồ, tài nguyên vừa bị người khác đặt xong:} Khi bấm xác nhận đặt chỗ, giao dịch \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak bookings} với \texttt{SELECT FOR UPDATE} sẽ trả về \texttt{409 Conflict} an toàn.
-}
+\ucrow{Luồng thay thế}{Trong danh sách đặt chỗ, người dùng có thể mở sơ đồ của phòng họp đã xác nhận khi có dữ liệu vị trí. Để tạo lượt đặt mới, người dùng chọn ô trống trên lịch theo UC-12.}
+\ucrow{Luồng ngoại lệ}{Khi khu vực chưa có sơ đồ, ứng dụng vẫn hiển thị thông tin phòng và thời gian. Ô đã đặt không mở biểu mẫu tạo lượt đặt.}
 \end{usecasespec}

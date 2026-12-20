@@ -1,7 +1,7 @@
 \begin{usecasespec}{UC-12: Đặt chỗ tài nguyên cho bản thân}
 \ucrow{Tác nhân}{Nhân viên, Quản lý, Quản trị viên.}
 \ucrow{Mô tả}{Tạo đặt chỗ mới cho chính tài khoản đang đăng nhập trên một tài nguyên khả dụng với khoảng thời gian tuân thủ toàn bộ quy tắc lưới 30 phút và kiểm soát tương tranh.}
-\ucrow{Điều kiện kích hoạt}{Người dùng gửi biểu mẫu đặt chỗ từ trang tìm kiếm, chi tiết tài nguyên hoặc marker trên sơ đồ 2D.}
+\ucrow{Điều kiện kích hoạt}{Người dùng gửi biểu mẫu đặt chỗ sau khi chọn ô trống trên lịch chung hoặc mở trang chi tiết tài nguyên.}
 \ucrow{Tiền điều kiện}{Người dùng đã đăng nhập (\texttt{is\_active = true}). Khoảng $[start, end)$ chia hết cho 30 phút, thời lượng 30p--8h, cùng một ngày \texttt{Asia/\allowbreak Ho\_Chi\_Minh}, $start > now_{server}$, không quá 30 ngày kể từ hiện tại.}
 \ucrow{Hậu điều kiện}{Tạo bản ghi \texttt{bookings} với \texttt{status = 'CONFIRMED'}, bản ghi \texttt{booking\_status\_history}, và tạo thông báo xác nhận bền vững cho chủ booking; trả về \texttt{201 Created}.}
 \ucrow{Luồng tương tác chính}{
@@ -118,7 +118,7 @@
 
 \begin{usecasespec}{UC-18: Xem phân tích sử dụng, xu hướng, cảnh báo và xuất CSV}
 \ucrow{Tác nhân}{Quản lý (Manager -- theo phòng ban sở hữu tài nguyên), Quản trị viên (Admin -- toàn hệ thống).}
-\ucrow{Mô tả}{Theo dõi tỷ lệ thời gian đã đặt theo tuần/tháng, biểu đồ xu hướng theo ngày bắt đầu, quản lý cảnh báo quá tải 7 ngày và xuất dữ liệu báo cáo CSV.}
+\ucrow{Mô tả}{Theo dõi tỷ lệ thời gian đã đặt trong 7, 30 hoặc 90 ngày đến hết hôm qua, xem xu hướng và phân bố trạng thái, quản lý cảnh báo quá tải 7 ngày và xuất dữ liệu báo cáo CSV.}
 \ucrow{Điều kiện kích hoạt}{Manager hoặc Admin truy cập trang \texttt{/\allowbreak analytics}.}
 \ucrow{Tiền điều kiện}{Vai trò \texttt{MANAGER} hoặc \texttt{ADMIN}. Nếu Manager không gắn phòng ban nào, không có quyền xem dữ liệu của phòng ban khác.}
 \ucrow{Hậu điều kiện}{Hiển thị báo cáo/biểu đồ chính xác theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh}; xác nhận cảnh báo chuyển trạng thái \texttt{OPEN} $\to$ \texttt{ACKNOWLEDGED}; tải xuống tệp \texttt{.csv} khi yêu cầu.}

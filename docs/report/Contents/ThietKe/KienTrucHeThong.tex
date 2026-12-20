@@ -44,7 +44,7 @@ Mỗi module đều tuân theo cấu trúc gói đồng nhất gồm các gói n
 Giao diện người dùng của Alloca được xây dựng với phong cách tối giản hiện đại, ưu tiên tính rõ ràng của dữ liệu thời gian và khả năng nhận diện nhanh trạng thái sẵn sàng của tài nguyên vật lý:
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{Bảng màu thương hiệu (Brand Palette):} Màu cam nhấn chủ đạo \texttt{\#D97757} dùng cho các hành động chính (\textit{Primary CTA}), điểm nhấn điều hướng và trạng thái đang chọn; màu đen than \texttt{\#242424} dùng cho văn bản tiêu đề, thanh điều hướng và khung tương phản cao.
-  \item \textbf{Hệ thống màu trạng thái (Semantic Status Colors):} Chuẩn hóa xuyên suốt giữa bảng danh mục, huy hiệu trạng thái và marker SVG trên sơ đồ tầng:
+  \item \textbf{Hệ thống màu trạng thái (Semantic Status Colors):} Các màu sau biểu diễn trạng thái tổng hợp theo ngày. Lịch chung có chú giải riêng cho từng ô thời gian.
     \begin{itemize}[leftmargin=1.2em,nosep]
       \item \textbf{AVAILABLE (Khả dụng hoàn toàn):} Xanh lá \texttt{\#4CAF7D} (huy hiệu nền \texttt{\#E8F5EE}, chữ \texttt{\#2E7D32}).
       \item \textbf{PARTIAL (Khả dụng một phần theo ngày):} Hổ phách \texttt{\#E8A020} (huy hiệu nền \texttt{\#FFF3E0}, chữ \texttt{\#E65100}).
@@ -54,11 +54,12 @@ Giao diện người dùng của Alloca được xây dựng với phong cách t
   \item \textbf{Bản đồ định tuyến trang trên React Router v7 (\texttt{App.tsx}):}
     \begin{itemize}[leftmargin=1.2em,nosep]
       \item \texttt{/login}: Đăng nhập hệ thống.
-      \item \texttt{/}: Trang tổng quan \texttt{Dashboard} hiển thị danh sách tài nguyên nhanh và các thao tác cơ bản.
-      \item \texttt{/find-resource}: Danh mục tài nguyên với bộ lọc theo loại, khu vực và trạng thái, kết hợp bản đồ tầng tương tác 2D (\texttt{FloorMapViewer}).
+      \item \texttt{/} và \texttt{/schedule} mở lịch chung. Đường dẫn cũ \texttt{/find-resource} chuyển về \texttt{/}.
+      \item \texttt{/my-calendar} hiển thị lịch tháng và các lượt đặt của ngày được chọn. Trang \texttt{/overview} vẫn truy cập được bằng đường dẫn trực tiếp.
+      \item \texttt{/help} cung cấp hướng dẫn sử dụng và phím tắt.
       \item \texttt{/resources/:id}: Xem chi tiết tài nguyên và lịch hoạt động theo tuần. Nút \textit{Book this Resource} mở hộp thoại để chọn ngày và xem khung giờ trống.
       \item \texttt{/my-bookings}: Xem lịch sử, lọc theo trạng thái và khoảng ngày, sắp xếp, phân trang và hủy đặt chỗ. Manager có phòng ban và Admin có thể chọn phạm vi xem theo quyền.
-      \item \texttt{/profile}: Hồ sơ cá nhân và đổi mật khẩu.
+      \item \texttt{/profile}: Hồ sơ cá nhân, giao diện và đổi mật khẩu.
       \item \texttt{/analytics} (chỉ \texttt{MANAGER} và \texttt{ADMIN}): Biểu đồ tỷ lệ sử dụng, xu hướng đặt chỗ, danh sách cảnh báo quá tải và xuất CSV.
       \item \texttt{/administration} (chỉ \texttt{ADMIN}): Bảng điều khiển quản trị tài nguyên, lịch hoạt động, khu vực, tải sơ đồ tầng \& gán tọa độ marker (\texttt{FloorMapEditorModal}), phòng ban, người dùng và cấu hình nhắc lịch.
     \end{itemize}

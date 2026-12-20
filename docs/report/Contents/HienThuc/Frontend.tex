@@ -1,23 +1,22 @@
 \subsection{Cài đặt Frontend}
+\subsubsection{Điều hướng và quản lý phiên}
+Sau khi đăng nhập, người dùng mở lịch chung tại \texttt{/}. Thanh bên và ô tìm trang chỉ hiển thị các chức năng phù hợp với vai trò. Chẳng hạn, nhân viên có thể mở lịch cá nhân nhưng không thấy trang quản trị. Máy chủ kiểm tra quyền riêng cho mỗi yêu cầu.
 
-\subsubsection{Bố cục ứng dụng và quản lý phiên}
-Trên Frontend, bộ khung giao diện được dựng thống nhất theo bảng màu Alloca (\texttt{\#D97757} cam nhấn, \texttt{\#242424} than chì) với các thành phần bố cục dùng chung tại \texttt{src/\allowbreak components/\allowbreak layout/\allowbreak }:
-\begin{itemize}[leftmargin=1.5em]
-  \item \texttt{AppLayout.tsx}, \texttt{Sidebar.tsx} và \texttt{Header.tsx}: Tổ chức thanh điều hướng bên theo vai trò (\texttt{SidebarContext.tsx} nhớ trạng thái đóng/mở, ẩn các mục \textit{Analytics} đối với \texttt{EMPLOYEE} và \textit{Administration} đối với \texttt{EMPLOYEE}/\texttt{MANAGER}) kết hợp thanh tiêu đề hiển thị vai trò, chuông thông báo và hồ sơ người dùng.
-  \item \texttt{src/\allowbreak lib/\allowbreak api.ts} và \texttt{src/\allowbreak lib/\allowbreak bookingTime.ts}: Cài đặt trình bao bọc \texttt{fetch} hợp nhất xử lý đính kèm header \texttt{Authorization: Bearer <accessToken>}, tự động thử làm mới token một lần duy nhất khi gặp mã \texttt{401} (gom các request \texttt{401} đồng thời vào chung một lời gọi \texttt{/\allowbreak auth/\allowbreak refresh}), giải mã phản hồi lỗi \texttt{ErrorResponse} và quy đổi thời gian form sang múi giờ UTC+7 độc lập với múi giờ trình duyệt của người dùng.
-  \item \textbf{Quản lý phiên trong bộ nhớ (\texttt{authStorage.ts}, \texttt{AuthContext.tsx}, \texttt{Login.tsx}):}
-    Lưu Access Token thuần trong bộ nhớ JavaScript qua external store, chủ động xóa khóa cũ \texttt{alloca.session} nếu còn sót lại trong Web Storage, dùng biến đếm \texttt{sessionVersion} ngăn phản hồi \texttt{/\allowbreak refresh} đến muộn ghi đè trạng thái đã đăng xuất hoặc phiên tài khoản mới đăng nhập.
-\end{itemize}
+Trong hồ sơ, người dùng chọn giao diện sáng, tối hoặc theo thiết bị. Trình duyệt lưu lựa chọn này trên máy và áp dụng khi tải trang. Mục trợ giúp tập hợp hướng dẫn đặt chỗ và phím tắt.
 
-\subsubsection{Tìm kiếm tài nguyên và gửi yêu cầu đặt chỗ}
-    Danh mục \texttt{FindResource.tsx} có phân trang và ba bộ lọc theo loại, khu vực và trạng thái. API danh mục còn hỗ trợ từ khóa, phòng ban và sức chứa tối thiểu. Trang chi tiết hiển thị lịch mở cửa theo tuần. Người dùng bấm \textit{Book this Resource} để chọn ngày và xem các slot trống trong hộp thoại đặt chỗ. Trang \texttt{/\allowbreak administration} có các tab quản trị tài nguyên, khu vực, phòng ban và người dùng.
+Ứng dụng giữ access token trong bộ nhớ. Khi nhiều yêu cầu cùng nhận mã 401, lớp gọi API dùng chung một lần làm mới phiên. Biến \texttt{sessionVersion} giúp ứng dụng bỏ qua phản hồi đến muộn nếu người dùng đã đăng xuất hoặc chuyển tài khoản.
 
-Để tránh tạo hoặc hủy lặp khi gửi lại yêu cầu, hai thành phần \texttt{BookingModal} và \texttt{MyBookings} giữ nguyên khóa \texttt{Idempotency-Key} khi mất kết nối hoặc nhận lỗi \texttt{5xx}. Nếu người dùng thay đổi nội dung rồi gửi lại hoặc lần trước kết thúc bằng lỗi \texttt{4xx}, trình duyệt dùng khóa mới.
+\subsubsection{Lịch chung và biểu mẫu đặt chỗ}
+Thành phần \texttt{Schedule} hiển thị tài nguyên theo hàng và thời gian theo cột. Người dùng lọc theo vị trí, tên, loại, phòng ban, ngày và sức chứa. Trường \textit{Category} sử dụng mã phòng ban \texttt{departmentId}. Nút xóa bộ lọc đưa lịch về ngày hiện tại với loại tài nguyên là phòng.
 
-\subsubsection{Sơ đồ tương tác và bảng phân tích}
-\begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Trình biên tập tọa độ và Bản đồ đặt chỗ trực quan (\texttt{FloorMapEditorModal.tsx}, \texttt{FloorMapViewer.tsx}):}
-    Admin sử dụng \texttt{FloorMapEditorModal} để kéo/vẽ hoặc click định vị từng tài nguyên trực tiếp lên ảnh nền, tự động quy đổi tọa độ chuột màn hình sang hệ tọa độ pixel gốc của ảnh trước khi gọi \texttt{PATCH /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{id\}}. Ở phía người dùng, \texttt{FloorMapViewer} dựng lớp phủ \texttt{<svg viewBox="0 0 width height">} khớp tuyệt đối lên ảnh nền kèm chú giải nhãn chữ cho cả người khiếm thị màu. Khi đang ở chế độ khung giờ cụ thể (Bước 2), người dùng nhấp vào một marker màu xanh lá (\texttt{\#4CAF7D}) sẽ kích hoạt thẳng \texttt{BookingModal} điền sẵn tài nguyên, ngày và khoảng giờ vừa chọn (\texttt{ALC-57}).
-  \item \textbf{Bảng điều khiển Analytics UI (\texttt{Analytics.tsx}):}
-    Hiển thị các thẻ chỉ số tổng quan (tỷ lệ sử dụng trung bình, số giờ đặt, số cảnh báo đang mở), biểu đồ phân bổ theo loại và xu hướng theo ngày, danh sách cảnh báo kèm nút \textit{Xác nhận đã xem (Acknowledge)} gọi \texttt{POST /\allowbreak api/\allowbreak v1/\allowbreak alerts/\allowbreak \{alertId\}/\allowbreak acknowledge}, bộ chọn kỳ tuần/tháng, bộ lọc phòng ban (khóa đúng phòng ban đối với Manager) và nút tải xuống CSV.
-\end{itemize}
+Khi người dùng chọn một ô trống, biểu mẫu nhận tài nguyên và khoảng thời gian của ô đó. Người gửi yêu cầu và người được đặt hộ là hai trường riêng. Biểu mẫu kiểm tra định dạng và loại bỏ địa chỉ trùng trong danh sách người tham dự. Các địa chỉ chỉ tồn tại trong lúc nhập, không đi kèm yêu cầu tạo lượt đặt.
+
+Nếu mất kết nối hoặc gặp lỗi \texttt{5xx}, trình duyệt giữ lại \texttt{Idempotency-Key} để thử lại. Khi nội dung thay đổi hoặc lần gửi trước trả về lỗi \texttt{4xx}, trình duyệt tạo khóa mới.
+
+\subsubsection{Lịch cá nhân và sơ đồ phòng}
+Trang \texttt{MyCalendar} hiển thị số lượt đặt của người dùng theo ngày trong tháng. Khi chọn một ngày, người dùng thấy lịch chi tiết bên cạnh và có thể chuyển sang \texttt{MyBookings} để tra cứu lịch sử.
+
+Quản trị viên lưu tọa độ tài nguyên theo kích thước ảnh gốc. Với phòng đã xác nhận và có sơ đồ phù hợp, người dùng có thể mở vị trí phòng từ danh sách đặt chỗ. Trên lịch chung, ô đã đặt hiển thị thông tin phòng và khoảng giờ. Quyền xem tên và email phụ thuộc vào phạm vi đọc lượt đặt.
+
+\subsubsection{Phân tích sử dụng}
+Trang phân tích chia tổng số phút đã đặt cho tổng số phút hoạt động của các tài nguyên trong kỳ. Một phòng mở cửa lâu hơn có trọng số lớn hơn trong phép tính này. Nếu tổng thời gian hoạt động bằng không, giao diện hiển thị \texttt{N/A}. Biểu đồ xu hướng và phân bố trạng thái giúp người quản lý đối chiếu số giờ đặt với số lượt đặt.

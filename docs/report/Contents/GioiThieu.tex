@@ -1,29 +1,14 @@
 \section{Giới thiệu đề tài}
 
-\subsection{Bối cảnh và động lực thực tiễn}
-Trong mô hình vận hành hiện đại của các doanh nghiệp, viện nghiên cứu và cơ sở giáo dục -- đặc biệt sau sự phổ biến của mô hình làm việc kết hợp (\textit{hybrid work}) và không gian chia sẻ (\textit{hot-desking}) -- nhu cầu quản lý và phân bổ tài nguyên vật lý như phòng họp, chỗ ngồi làm việc (\textit{desk}) và trang thiết bị dùng chung ngày càng trở nên cấp thiết. Tuy nhiên, tại nhiều tổ chức vừa và nhỏ (\textit{SME}), quy trình đặt phòng và điều phối thiết bị vẫn đang phụ thuộc vào các công cụ phân tán như bảng tính dùng chung, tin nhắn nội bộ hoặc lịch cá nhân không gắn với quy tắc nghiệp vụ của tài nguyên vật lý.
+\subsection{Bối cảnh sử dụng}
+Một nhóm cần phòng họp sáu người trong một giờ. Nếu lịch chỉ ghi tên phòng và người đặt, nhóm phải hỏi thêm phòng nằm ở tầng nào, có đủ chỗ hay không và có mở cửa trong khoảng giờ dự kiến không. Khi một người đổi lịch mà quên cập nhật bảng dùng chung, những người khác có thể bỏ qua một phòng đang trống.
 
-Cách quản lý thủ công hoặc thiếu chuyên biệt này dẫn đến năm hạn chế cốt lõi:
-\begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{Xung đột đặt chỗ đồng thời (Double-booking):} Khi nhiều nhân viên cùng đặt một phòng họp vào cùng khung giờ, việc kiểm tra thiếu cơ chế khóa tương tranh ở mức cơ sở dữ liệu dễ tạo ra hai bản ghi xác nhận chồng lấn nhau.
-  \item \textbf{Thiếu trực quan theo không gian mặt bằng:} Người dùng chỉ nhìn thấy tên phòng dạng văn bản thay vì quan sát trực tiếp vị trí phòng họp/bàn làm việc trên sơ đồ mặt bằng tầng (\textit{floor plan}) gắn trạng thái trống theo ngày và theo khung giờ cụ thể.
-  \item \textbf{Rời rạc trong phân quyền theo cơ cấu phòng ban:} Các tổ chức có nhiều phòng ban cần mô hình quản lý linh hoạt cho phép nhân viên tự phục vụ, Quản lý (\textit{Manager}) có thể đặt hộ hoặc hủy đặt chỗ cho nhân viên thuộc phòng ban mình quản lý, trong khi tài nguyên dùng chung và tài nguyên phòng ban vẫn minh bạch về phạm vi sở hữu.
-  \item \textbf{Thất lạc lịch sử kiểm toán và thiếu số liệu đánh giá hiệu suất:} Tổ chức không có cơ sở định lượng về \textit{tỷ lệ thời gian đã đặt (booked time ratio / utilization rate)} theo chu kỳ tuần/tháng để nhận diện phòng họp quá tải cần cảnh báo hoặc mở rộng.
-  \item \textbf{Rủi ro sai lệch múi giờ và vận hành nền:} Hệ thống đặt lịch dễ phát sinh lỗi khi người dùng mở trình duyệt ở múi giờ khác với múi giờ vận hành thực tế của văn phòng, hoặc khi máy chủ tạm ngừng hoạt động làm sót tác vụ nhắc lịch và hoàn tất đặt chỗ quá giờ.
-\end{enumerate}
-
-Xuất phát từ bài toán thực tế đó, nhóm đã thiết kế và xây dựng hệ thống \textbf{Alloca} (\textit{Shared Resource Booking System -- SRBS}) cho đề tài \textbf{HK261-DAGD1-214}: \textit{``Phát triển hệ thống quản lý tài nguyên vật lý và đặt lịch không gian làm việc cho một tổ chức''}.
+Với người quản lý, danh sách lượt đặt còn thiếu một thông tin quan trọng. Hai phòng có cùng số giờ đặt nhưng giờ mở cửa khác nhau sẽ có tỷ lệ sử dụng khác nhau. Muốn so sánh hai phòng, người quản lý cần biết cả thời gian đã đặt lẫn thời gian có thể đặt trong cùng một kỳ.
 
 \subsection{Mục tiêu đề tài}
-Mục tiêu tổng quát của đề tài là phát triển hoàn chỉnh một hệ thống web tập trung cho Giai đoạn 1 (Phase 1 / MVP hoàn chỉnh về mặt kỹ thuật) đáp ứng đồng thời tính chính xác nghiệp vụ, an toàn tương tranh, bảo mật phiên web và khả năng triển khai thực tế:
-\begin{itemize}[leftmargin=1.5em]
-  \item Xây dựng hạ tầng xác thực và phân quyền chặt chẽ với ba vai trò (\texttt{EMPLOYEE}, \texttt{MANAGER}, \texttt{ADMIN}), thực thi kiểm tra trạng thái kích hoạt tài khoản theo thời gian thực, vô hiệu hóa refresh token khi đổi mật khẩu qua bộ đếm \texttt{credentials\_version}, bảo vệ cookie trình duyệt bằng \texttt{HttpOnly} và chống tấn công CSRF.
-  \item Thiết kế động cơ đặt chỗ và kiểm soát thời gian thống nhất trên múi giờ nghiệp vụ \texttt{Asia/Ho\_Chi\_Minh} (UTC+7), biểu diễn khoảng đặt nửa mở $[start, end)$ theo lưới 30 phút và sử dụng khóa bi quan (\texttt{SELECT ... FOR UPDATE}) trong PostgreSQL để loại bỏ hoàn toàn xung đột đặt trùng lịch.
-  \item Phát triển phân hệ quản lý tài nguyên, lịch hoạt động theo tuần, khu vực (\textit{Zone}) và phòng ban (\textit{Department}) với cơ chế xóa mềm an toàn và ngăn sửa đổi lịch hoạt động gây vô hiệu hóa các đặt chỗ đang có hiệu lực.
-  \item Xây dựng phân hệ thông báo bền vững nội bộ (in-app notifications) kết hợp outbox, cùng ba tiến trình nền tự động phục hồi sau khởi động lại (nhắc lịch sắp tới, hoàn tất đặt chỗ hết giờ, đánh giá cảnh báo sử dụng 7 ngày hoàn tất gần nhất với cơ chế chống gửi lặp \textit{single active episode}).
-  \item Hiện thực hóa sơ đồ mặt bằng tương tác 2D an toàn (tải ảnh PNG/JPEG có kiểm tra \textit{magic bytes}, chặn tải SVG trực tiếp để phòng chống XSS, vẽ lớp phủ marker SVG phía client với quy trình đặt chỗ trực quan 2 bước).
-  \item Đóng gói quy trình CI/CD tự động qua GitHub Actions và triển khai bản thử nghiệm vận hành công khai trên hạ tầng AWS kết hợp Cloudflare Workers Static Assets và Cloudflare Tunnel.
-\end{itemize}
+Alloca tập hợp thông tin tài nguyên và giờ hoạt động trên một lịch chung. Nhân viên có thể chọn giờ trống và xem lại lịch của mình. Người quản lý được đặt hộ và xử lý lượt đặt trong phạm vi phòng ban. Quản trị viên cấu hình tài nguyên, sơ đồ mặt bằng và các quy tắc nhắc lịch.
+
+Ở phía máy chủ, nhóm tập trung vào việc xử lý hai yêu cầu trùng giờ, bảo vệ thông tin người đặt và kiểm tra các thay đổi lịch hoạt động có ảnh hưởng đến lượt đặt đã xác nhận. Ở phía báo cáo, nhóm tính tỷ lệ thời gian đã đặt và theo dõi những tài nguyên vượt ngưỡng trong bảy ngày đã kết thúc.
 
 \subsection{Phạm vi thực hiện}
 Nhằm bảo đảm chiều sâu kỹ thuật và hoàn thành đúng tiến độ học kỳ, phạm vi hệ thống được xác định rõ giữa \textbf{Trong phạm vi (Giai đoạn 1)} và \textbf{Ngoài phạm vi (Định hướng Giai đoạn 2)} tại Bảng~\ref{tab:scope_phase1}.
@@ -42,68 +27,11 @@ Xác thực \& Tài khoản & Đăng nhập/đăng xuất nội bộ (BCrypt), A
 Tài nguyên \& Lịch & Ba loại tài nguyên (\texttt{ROOM}, \texttt{DESK}, \texttt{EQUIPMENT}), sở hữu theo Department hoặc Shared, lịch hoạt động tuần, trạng thái \texttt{AVAILABLE}/\texttt{SUSPENDED}/\texttt{DELETED}. & Lịch nghỉ lễ đặc biệt theo năm (holiday calendar), chuỗi lịch định kỳ phức tạp, bảo trì định kỳ tự động. \\ \hline
 Đặt chỗ \& Khóa & Đặt đơn lẻ trên lưới 30 phút (30 phút -- 8 giờ, trong ngày, tối đa trước 30 ngày), đặt hộ bởi Manager/Admin, hủy trước giờ bắt đầu, khóa bi quan \texttt{FOR UPDATE}. & Đặt chuỗi lặp lại (\textit{recurring booking}), quy trình phê duyệt nhiều cấp (\textit{approval workflow}), tự động hủy nếu không check-in (\textit{no-show release}), cảm biến IoT. \\ \hline
 Thông báo \& Nền & Thông báo in-app bền vững, bảng \texttt{notification\_outbox}, job hoàn tất mỗi phút, job nhắc lịch (lead time 1--1440 phút), job cảnh báo ngày lúc 00:05. & Kênh gửi email SMTP/SES thương mại hoàn chỉnh (Phase 1 chỉ dựng giao diện trừu tượng và outbox, chưa đấu nối gửi mail sản xuất), Push/WebSocket thời gian thực. \\ \hline
-Phân tích \& Sơ đồ & Tỷ lệ thời gian đã đặt theo tuần/tháng, xu hướng đặt chỗ, xuất CSV, cảnh báo vượt ngưỡng 7 ngày (mặc định 85\%, tùy chỉnh từng tài nguyên), sơ đồ 2D PNG/JPEG + marker SVG. & Bản đồ đa tầng 3D/CAD tương tác, xuất báo cáo PDF trực tiếp trên server (Phase 1 ưu tiên xuất CSV chuẩn hóa), dự báo nhu cầu bằng học máy. \\ \hline
+Phân tích \& Sơ đồ & Tỷ lệ thời gian đã đặt theo kỳ đã chọn, xu hướng đặt chỗ, xuất CSV, cảnh báo vượt ngưỡng 7 ngày (mặc định 85\%, tùy chỉnh từng tài nguyên), sơ đồ 2D PNG/JPEG + marker SVG. & Bản đồ đa tầng 3D/CAD tương tác, xuất báo cáo PDF trực tiếp trên server (Phase 1 ưu tiên xuất CSV chuẩn hóa), dự báo nhu cầu bằng học máy. \\ \hline
 \end{tabular}
 \end{table}
 
-\subsection{Phân công công việc và phân định phần chung -- phần riêng}
-Đồ án được thực hiện bởi nhóm gồm 03 sinh viên với mô hình phối hợp liên chức năng (\textit{cross-functional full-stack}): toàn bộ các thành viên cùng tham gia thiết kế đặc tả tổng thể, kiến trúc cơ sở dữ liệu và hợp đồng API; sau đó mỗi thành viên chịu trách nhiệm trọn vẹn từ tầng Domain, Service, Controller, Unit/Integration Test đến giao diện React và tài liệu đặc tả miền cho các phân hệ được giao. Sự phân tách giữa phần nội dung chung của nhóm và đóng góp riêng của từng sinh viên được tổng hợp tại Bảng~\ref{tab:work_split}.
-
-\begin{longtable}{|p{3.2cm}|p{3.0cm}|p{5.8cm}|p{2.6cm}|}
-\caption{Bảng phân công công việc chung và đóng góp riêng của từng thành viên}
-\label{tab:work_split} \\
-\hline
-\rowcolor{AllocaHeaderBg}
-\textbf{Thành viên (MSSV)} & \textbf{Phạm vi đảm nhiệm} & \textbf{Các hạng mục công việc cụ thể (Mã công việc)} & \textbf{Tỷ trọng / Vai trò} \\
-\hline
-\endfirsthead
-\hline
-\rowcolor{AllocaHeaderBg}
-\textbf{Thành viên (MSSV)} & \textbf{Phạm vi} & \textbf{Các hạng mục cụ thể} & \textbf{Vai trò} \\
-\hline
-\endhead
-\textbf{Phần chung của cả 3 thành viên} & Kiến trúc, Đặc tả, DB \& Kiểm thử tích hợp &
-\begin{itemize}[leftmargin=1.1em,nosep]
-  \item Phân tích yêu cầu, biên soạn \texttt{SRS.md}, \texttt{business-rules.md}, \texttt{test-plan.md}.
-  \item Thiết kế ERD ban đầu (12 bảng), baseline Flyway \texttt{V1\_\_initial\_schema.sql}, hợp đồng \texttt{openapi.yaml}.
-  \item Thiết kế bộ 15 sơ đồ PlantUML chuẩn hóa (gồm Chen ERD, Class Diagram, Use Case, Sequence, Activity, State, Architecture) và hệ thống Design System (\texttt{\#D97757}, \texttt{\#242424}).
-  \item Đồng bộ hợp nhất các nhánh tính năng vào \texttt{develop}/\texttt{main} và hoàn thiện báo cáo.
-\end{itemize} & Nền tảng chung (100\% đồng thuận) \\ \hline
-\textbf{Nguyễn Thanh Tân} \newline (MSSV: 2353079) & Xác thực, Đặt chỗ, Thông báo \& Triển khai AWS/Cloudflare &
-\begin{itemize}[leftmargin=1.1em,nosep]
-  \item Phân hệ Auth \& RBAC (\texttt{ALC-8}, \texttt{ALC-9}, \texttt{ALC-25..27}): JWT Filter kiểm tra \texttt{is\_active}, \texttt{credentials\_version}, phiên trình duyệt với HttpOnly cookie + CSRF origin guard.
-  \item Động cơ Booking Engine (\texttt{ALC-34..41}): Kiểm tra quy tắc 30p--8h, \texttt{SELECT FOR UPDATE}, tạo/hủy/lịch sử/đặt hộ, job hoàn tất (\texttt{BookingCompletionJob}).
-  \item Phân hệ Notification \& Settings (\texttt{ALC-42..46}): Bảng thông báo, \texttt{notification\_outbox}, \texttt{NotificationDeliveryJob}.
-  \item Hạ tầng triển khai AWS (EC2, ECR, RDS, S3, Caddy, SSM) + Cloudflare Workers VPC + dữ liệu demo RDS.
-\end{itemize} & Thành viên 2 (Full-stack \& Cloud Ops) \\ \hline
-\textbf{Nguyễn Hồng Huy} \newline (MSSV: 2352392) & Tài nguyên, Khu vực, Lịch hoạt động, CI \& OpenAPI &
-\begin{itemize}[leftmargin=1.1em,nosep]
-  \item Quản lý hồ sơ cá nhân và tìm kiếm/lọc người dùng (\texttt{ALC-28}, \texttt{ALC-33}).
-  \item CRUD Tài nguyên, trạng thái \texttt{AVAILABLE}/\texttt{SUSPENDED}/\texttt{DELETED}, xóa mềm an toàn (\texttt{ALC-29}).
-  \item Lịch hoạt động theo tuần (\texttt{ALC-30}) với cơ chế khóa ngăn sửa lịch gây xung đột booking tương lai.
-  \item Quản lý Zone (xóa mềm V3) và Department (\texttt{ALC-31}); trang danh mục \& chi tiết tài nguyên (\texttt{ALC-32}).
-  \item Tích hợp SpringDoc OpenAPI / Swagger UI + \texttt{OpenApiConfigTest} (\texttt{ALC-61}) và workflow CI (\texttt{ALC-60}).
-\end{itemize} & Thành viên 3 (Full-stack \& CI/API Docs) \\ \hline
-\textbf{Hồ Trọng Nghĩa} \newline (MSSV: 2252526) & Phân tích sử dụng, Cảnh báo, Sơ đồ 2D \& BPMN &
-\begin{itemize}[leftmargin=1.1em,nosep]
-  \item Động cơ thống kê Utilization \& Booking Trends (\texttt{ALC-48}, \texttt{ALC-49}), tính toán cắt khoảng nửa mở trên kỳ Tuần/Tháng.
-  \item Tiến trình nền đánh giá cảnh báo 7 ngày \texttt{AlertEvaluationJob} và vòng đời 1 phiên hoạt động V5 (\texttt{ALC-50}).
-  \item Giao diện Dashboard telemetry Admin (\texttt{ALC-51}), phạm vi Manager theo phòng ban (\texttt{ALC-52}), xuất báo cáo CSV (\texttt{ALC-53}).
-  \item Phân hệ Sơ đồ mặt bằng tương tác 2D (\texttt{ALC-54..57}): kiểm tra magic bytes PNG/JPEG, lưu trữ Hybrid S3/Local, kéo thả map tọa độ pixel, bản đồ SVG 2 bước và click-to-book prefill.
-  \item Mô hình hóa 04 quy trình nghiệp vụ chuẩn BPMN 2.0.
-\end{itemize} & Thành viên 1 (Full-stack \& Analytics/Map) \\ \hline
-\end{longtable}
-
 \subsection{Bố cục báo cáo}
-Phần nội dung chính của báo cáo được tổ chức thành 09 chương liên kết chặt chẽ theo vòng đời kỹ nghệ phần mềm:
-\begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Chương 1 -- Giới thiệu đề tài:} Trình bày bài toán thực tiễn, mục tiêu, phạm vi và phân công trách nhiệm giữa các thành viên.
-  \item \textbf{Chương 2 -- Cơ sở lý thuyết và Các hệ thống liên quan:} Trình bày nền tảng công nghệ được lựa chọn cùng bảng đối chiếu các giải pháp đặt chỗ trên thị trường.
-  \item \textbf{Chương 3 -- Đặc tả yêu cầu hệ thống:} Hệ thống hóa tác nhân, module, yêu cầu chức năng (\texttt{FR}), phi chức năng (\texttt{NFR}) và các quy tắc nghiệp vụ cốt lõi (\texttt{BR}).
-  \item \textbf{Chương 4 -- Đặc tả chi tiết các Use Case:} Trình bày sơ đồ Use Case tổng quát, ma trận RBAC và bảng đặc tả chính thức cho toàn bộ 21 Use Case (\texttt{UC-01} đến \texttt{UC-21}).
-  \item \textbf{Chương 5 -- Phân tích và Thiết kế hệ thống:} Phân tích quy trình nghiệp vụ BPMN 2.0, các sơ đồ tuần tự và trạng thái, giải pháp kỹ thuật chuyên sâu, kiến trúc hệ thống, thiết kế giao diện và thiết kế cơ sở dữ liệu 13 bảng qua 08 phiên bản migration.
-  \item \textbf{Chương 6 -- Cài đặt và tích hợp hệ thống.} Trình bày Frontend, Backend, giao diện người dùng trên bản triển khai và tài liệu API theo phân hệ.
-  \item \textbf{Chương 7 -- Kiểm thử và Đánh giá hệ thống:} Mô tả chiến lược kiểm thử, kết quả thực thi unit test, integration test với Testcontainers PostgreSQL 16, kiểm thử Frontend/Worker và ma trận đối chiếu tiêu chí nghiệm thu.
-  \item \textbf{Chương 8 -- Triển khai hệ thống:} Trình bày kiến trúc vận hành thực tế trên AWS và Cloudflare Workers VPC, luồng CI/CD qua GitHub OIDC, cùng cơ chế sao lưu và rollback.
-  \item \textbf{Chương 9 -- Tổng kết và Hướng phát triển:} Đánh giá mức độ hoàn thành của nhóm và từng cá nhân, chỉ ra các giới hạn của Phase 1 và đề xuất hướng mở rộng Phase 2.
-\end{itemize}
+Ba chương đầu giới thiệu bài toán, các hệ thống liên quan và yêu cầu của Alloca. Chương 4 đặc tả 21 ca sử dụng. Chương 5 trình bày quy trình nghiệp vụ, kiến trúc và thiết kế cơ sở dữ liệu.
+
+Chương 6 mô tả cách cài đặt Frontend, Backend và hợp đồng API, kèm ảnh chụp giao diện. Chương 7 tập hợp kết quả kiểm thử. Chương 8 mô tả môi trường triển khai trên AWS và Cloudflare. Chương 9 tổng kết những việc đã làm và các vấn đề cần kiểm chứng thêm.

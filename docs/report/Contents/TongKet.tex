@@ -1,45 +1,18 @@
-\section{Tổng kết và Hướng phát triển}
+\section{Tổng kết và hướng phát triển}
 
-\subsection{Kết quả đạt được của nhóm và từng thành viên}
-Qua thời gian nghiên cứu, thiết kế và hiện thực trong học kỳ 261, nhóm đề tài \textbf{HK261-DAGD1-214} đã hoàn thành toàn bộ các mục tiêu đặt ra cho Giai đoạn 1 của hệ thống quản lý tài nguyên vật lý và đặt lịch không gian làm việc \textbf{Alloca}:
-\begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Hoàn thiện hệ thống tài liệu kỹ thuật đồng bộ:} Từ tài liệu đặc tả yêu cầu (\texttt{SRS.md}), bộ quy tắc nghiệp vụ khóa (\texttt{business-rules.md}), đặc tả miền chi tiết (\texttt{docs/specs/*}), 15 sơ đồ PlantUML chuẩn hóa (gồm Chen ERD và Class Diagram), 04 sơ đồ quy trình BPMN 2.0, đặc tả OpenAPI 3 (\texttt{openapi.yaml}) cho đến kế hoạch và biên bản kiểm thử.
-  \item \textbf{Xây dựng kiến trúc ứng dụng hoàn chỉnh và bảo mật:} Kết hợp thành công Java 17 / Spring Boot 3.5.7 / PostgreSQL 16 với React 19 / TypeScript / Vite 8, áp dụng chuẩn hóa mô-đun \textit{package-by-feature} và hệ thống phản hồi lỗi thống nhất \texttt{ErrorResponse}.
-  \item \textbf{Giải quyết triệt để các bài toán nghiệp vụ cốt lõi:} Kiểm soát tương tranh đặt trùng bằng khóa bi quan \texttt{SELECT ... FOR UPDATE}, quản lý phiên trình duyệt an toàn (Memory Access Token + HttpOnly Refresh Cookie + CSRF Guard + \texttt{credentials\_version}), động cơ thông báo bền vững và các tác vụ nền idempotent, tính toán tỷ lệ thời gian đã đặt theo phép cắt nửa mở kèm cảnh báo 1 phiên hoạt động V5, và bản đồ tương tác 2D an toàn PNG/JPEG + lớp phủ SVG hai bước.
-  \item \textbf{Kiểm chứng tự động và triển khai đám mây thực tế:} CI ghi nhận 487 ca Surefire đạt, 1 ca bỏ qua, 63 ca tích hợp đạt, 84 kiểm thử Frontend và 4 kiểm thử Worker đạt. Nhóm xây dựng quy trình phát hành tự động từ GitHub Actions OIDC lên AWS (EC2/ECR/RDS/S3) và Cloudflare Workers VPC.
-\end{itemize}
+\subsection{Kết quả đạt được}
+Người dùng có thể xem lịch nhiều tài nguyên trên cùng một màn hình, chọn giờ trống và kiểm tra lại lượt đặt trong lịch cá nhân. Hai màn hình trả lời hai câu hỏi khác nhau. Lịch chung cho biết phòng nào còn trống, còn lịch cá nhân cho biết người dùng đã đặt những gì trong ngày.
 
-Bảng~\ref{tab:final_contribution} tổng kết mức độ hoàn thành và phạm vi đóng góp độc lập của 03 thành viên trong nhóm.
+Kết quả tra cứu chỉ phản ánh thời điểm tải lịch. Vì vậy, khi nhận yêu cầu đặt chỗ, máy chủ kiểm tra lại giờ hoạt động và các lượt đặt đã xác nhận trong giao dịch. Cơ chế này xử lý trường hợp hai người cùng chọn một ô trống. Khóa \texttt{Idempotency-Key} xử lý trường hợp khác, khi chính người dùng gửi lại yêu cầu do chưa nhận được phản hồi.
 
-\begin{table}[htbp]
-\centering
-\caption{Bảng tổng kết đóng góp cá nhân và phần việc chung trong nhóm}
-\label{tab:final_contribution}
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{|p{3.6cm}|p{8.4cm}|p{2.8cm}|}
-\hline
-\rowcolor{AllocaHeaderBg}
-\textbf{Thành viên} & \textbf{Đóng góp kỹ thuật nổi bật} & \textbf{Mức độ hoàn thành} \\
-\hline
-\textbf{Hồ Trọng Nghĩa} \newline (MSSV: 2252526) & Toàn bộ phân hệ Analytics, Utilization, Trends, CSV Export \& Daily Alert Lifecycle (\texttt{ALC-48..53}); toàn bộ phân hệ Sơ đồ mặt bằng 2D PNG/JPEG/SVG \& Click-to-book (\texttt{ALC-54..57}); bộ 04 sơ đồ BPMN 2.0. & 100\% Phase 1 \\ \hline
-\textbf{Nguyễn Thanh Tân} \newline (MSSV: 2353079) & Toàn bộ phân hệ Xác thực, RBAC, HttpOnly Cookie \& CSRF (\texttt{ALC-8/9/25..27}); Động cơ Booking, Khóa bi quan \texttt{FOR UPDATE}, Đặt hộ, Hủy \& Job Hoàn tất (\texttt{ALC-34..41}); Thông báo \& Nhắc lịch (\texttt{ALC-42..46}); Triển khai AWS/Cloudflare \& Demo RDS. & 100\% Phase 1 \\ \hline
-\textbf{Nguyễn Hồng Huy} \newline (MSSV: 2352392) & Toàn bộ phân hệ Hồ sơ \& Lọc người dùng (\texttt{ALC-28/33}); Quản trị Tài nguyên, Vòng đời xóa mềm, Lịch hoạt động tuần \& bảo vệ xung đột, Zone xóa mềm, Phòng ban (\texttt{ALC-29..32}); SpringDoc OpenAPI \& \texttt{OpenApiConfigTest} (\texttt{ALC-61}); GitHub Actions CI (\texttt{ALC-60}). & 100\% Phase 1 \\ \hline
-\textbf{Phần chung cả nhóm} & Phân tích yêu cầu, chốt quy tắc nghiệp vụ \texttt{business-rules.md}, thiết kế Chen ERD 12 bảng \& Flyway \texttt{V1}, bộ 15 sơ đồ PlantUML (gồm Class Diagram), Design System, tích hợp toàn trình và kiểm thử hồi quy chéo giữa các module. & Hoàn thành đầy đủ \\ \hline
-\end{tabular}
-\end{table}
+Quản lý có thể đối chiếu số giờ đã đặt với tổng số giờ mở cửa của phòng ban. Quản trị viên có thể kiểm tra tài nguyên vượt ngưỡng và xuất số liệu để phân tích. Kết quả này phản ánh thời gian đã đặt trên hệ thống. Muốn biết phòng có người sử dụng thực tế hay không, tổ chức cần thêm dữ liệu nhận phòng.
 
-\subsection{Hạn chế của Giai đoạn 1 và Bài học kinh nghiệm}
-\begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Giới hạn về kiểm thử tải và vận hành Email sản xuất:} Hệ thống mới hoàn thiện khung Outbox và thiết kế chịu tải ở mức kiến trúc, chưa tích hợp nhà cung cấp gửi email thương mại (Amazon SES/SMTP) và chưa chạy benchmark chịu tải hàng trăm yêu cầu/giây trên cụm RDS thật.
-  \item \textbf{Thiếu lịch nghỉ lễ đặc thù và đặt lịch lặp lại:} Giai đoạn 1 sử dụng lịch hoạt động cố định theo 7 thứ trong tuần và đặt đơn lẻ từng phiên để tối ưu độ tin cậy khóa tương tranh.
-  \item \textbf{Bài học về kỷ luật đặc tả trước khi lập trình:} Việc xây dựng \texttt{docs/specs/*.md}, \texttt{business-rules.md} và khóa hợp đồng \texttt{openapi.yaml} từ sớm giúp ba thành viên phát triển song song Backend và Frontend với rất ít xung đột hợp nhất, đồng thời \texttt{OpenApiConfigTest} đã phát hiện kịp thời các thiếu sót tài liệu ngay trên CI.
-\end{itemize}
+\subsection{Giới hạn kiểm chứng}
+Các ca kiểm thử tích hợp kiểm tra xung đột lịch và việc gửi lại yêu cầu trên PostgreSQL. Nhóm chưa đo số người dùng đồng thời mà hệ thống có thể phục vụ trong giờ cao điểm. Dữ liệu minh họa ở Chương 6 thuộc môi trường demo, vì vậy chưa thể dùng tỷ lệ đặt chỗ ở đó để đánh giá nhu cầu của một tổ chức cụ thể.
 
-\subsection{Định hướng phát triển trong Giai đoạn 2 (Phase 2+)}
-Từ nền tảng vững chắc của Giai đoạn 1, hệ thống Alloca có thể mở rộng thuận lợi theo bốn hướng chiến lược:
-\begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{Tích hợp phần cứng IoT / QR Check-in và Tự động thu hồi chỗ trống:} Gắn màn hình bảng hiệu nhỏ hoặc mã QR tại cửa phòng họp để nhân viên xác nhận hiện diện khi bắt đầu sử dụng; tự động giải phóng phòng (\textit{no-show auto-release}) sau 15 phút nếu không có check-in, giúp đo \textit{mức độ sử dụng thực tế} bên cạnh \textit{tỷ lệ thời gian đã đặt}.
-  \item \textbf{Mở rộng động cơ đặt chỗ lặp lại và Lịch nghỉ lễ doanh nghiệp:} Hỗ trợ đặt chuỗi định kỳ hàng tuần kèm cơ chế giải quyết xung đột từng ngày ngoại lệ và bảng cấu hình ngày lễ toàn tổ chức.
-  \item \textbf{Hoàn thiện kênh thông báo thời gian thực và Email sản xuất:} Đấu nối worker tiêu thụ bảng \texttt{notification\_outbox} để gửi email qua Amazon SES với cơ chế \textit{exponential backoff retry}, kết hợp Server-Sent Events (SSE) hoặc WebSocket thay thế cơ chế polling 60 giây hiện tại.
-  \item \textbf{Tăng cường bảo mật hạ tầng và khả năng quan sát:} Bật mã hóa ổ EBS gốc trên EC2, tích hợp giám sát HTTP liên tục từ bên ngoài và xây dựng bảng theo dõi Prometheus/Grafana cho độ trễ truy vấn khóa và hàng đợi tác vụ nền.
-\end{enumerate}
+Danh sách người tham dự hiện chỉ tồn tại trong biểu mẫu. Hệ thống chưa lưu các địa chỉ này hay gửi thư mời. Hàng đợi thông báo và việc gửi thư thành công đến hộp thư người nhận cũng cần được kiểm chứng riêng.
+
+\subsection{Hướng phát triển}
+Nhóm dự kiến bổ sung lịch nghỉ và quy tắc đặt định kỳ. Khi một buổi họp trong chuỗi trùng ngày nghỉ hoặc trùng lịch khác, người dùng cần biết chính xác buổi nào bị ảnh hưởng trước khi xác nhận.
+
+Để đo mức sử dụng thực tế, nhóm có thể thử nghiệm nhận phòng bằng mã QR tại một khu vực. Việc đối chiếu thời điểm nhận phòng với giờ đã đặt sẽ giúp xác định khoảng chờ phù hợp trước khi áp dụng quy tắc tự động trả chỗ.

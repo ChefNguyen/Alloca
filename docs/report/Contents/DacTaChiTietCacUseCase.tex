@@ -1,7 +1,7 @@
 \section{Đặc tả chi tiết các Use Case}
 
 \subsection{Sơ đồ Use Case tổng quát và Ma trận phân quyền}
-Hệ thống Alloca được thiết kế xoay quanh ba nhóm tác nhân chính có quan hệ kế thừa phân cấp: \textbf{Nhân viên (\texttt{EMPLOYEE})}, \textbf{Quản lý (\texttt{MANAGER})} và \textbf{Quản trị viên (\texttt{ADMIN})}. Hình~\ref{fig:usecase_overview} minh họa sơ đồ Use Case tổng quát chuẩn UML 2.x với một biên hệ thống duy nhất (\textit{Hệ thống Alloca}), các ca sử dụng nguyên tử và quan hệ \texttt{<<include>>} / \texttt{<<extend>>} giữa thao tác đặt chỗ, tra cứu lịch trống, đặt chỗ trên sơ đồ mặt bằng 2D và đặt chỗ hộ cùng phòng ban. Trong khi đó, Hình~\ref{fig:rbac_matrix} nhấn mạnh phân cấp vai trò và ranh giới phạm vi dữ liệu giữa quyền cá nhân, quyền phòng ban của \textit{chủ đặt chỗ} (\textit{owner department scope}) và quyền quản trị toàn hệ thống.
+Hình~\ref{fig:usecase_overview} mô tả các chức năng của nhân viên, quản lý và quản trị viên trong thiết kế ban đầu. Ở bản triển khai hiện tại, thao tác đặt chỗ bắt đầu từ lịch chung. Sơ đồ mặt bằng giúp người dùng xem vị trí phòng (UC-21). Hình~\ref{fig:rbac_matrix} phân biệt quyền trên dữ liệu cá nhân, phòng ban của người được đặt chỗ và toàn hệ thống.
 
 \begin{figure}[htbp]
 \centering
@@ -17,7 +17,7 @@ Hệ thống Alloca được thiết kế xoay quanh ba nhóm tác nhân chính 
 \label{fig:rbac_matrix}
 \end{figure}
 
-Để đặc tả đầy đủ chi tiết cài đặt tới từng ca sử dụng nguyên tử (khớp với 50 đường dẫn REST API của hệ thống), các ca sử dụng trên Hình~\ref{fig:usecase_overview} được chi tiết hóa thành \textbf{21 Use Case (\texttt{UC-01} đến \texttt{UC-21})} chia theo ba nhóm chính:
+Báo cáo chia 21 ca sử dụng thành các nhóm sau.
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{Nhóm 1 -- Xác thực, Tài khoản và Phòng ban:} \texttt{UC-01} đến \texttt{UC-05}.
   \item \textbf{Nhóm 2 -- Tài nguyên, Khu vực, Lịch hoạt động và Sơ đồ 2D:} \texttt{UC-06} đến \texttt{UC-11} và \texttt{UC-19} đến \texttt{UC-21}.

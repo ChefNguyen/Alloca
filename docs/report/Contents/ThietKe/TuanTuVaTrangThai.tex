@@ -84,17 +84,17 @@ Hình~\ref{fig:notification_sequence} thể hiện cách hệ thống kết hợ
 \end{enumerate}
 
 \subsubsection{Kiến trúc Sơ đồ mặt bằng 2D và Thuật toán tính màu hai bước}
-Hình~\ref{fig:floormap_flow} trình bày cả hai luồng cấu hình sơ đồ bởi Admin và luồng đặt chỗ trực quan hai bước của người dùng.
+Hình~\ref{fig:floormap_flow} mô tả thiết kế ban đầu của luồng đặt chỗ từ sơ đồ. Backend vẫn cung cấp hai phép tra cứu theo ngày và theo khoảng giờ. Trong bản triển khai ngày 20/12/2026, người dùng chọn giờ trên lịch chung và dùng sơ đồ để tìm vị trí phòng như mô tả ở UC-21.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.96\textwidth,height=0.68\textheight,keepaspectratio]{Images/diagrams/floor-map-flow.png}
-\caption{Sơ đồ tuần tự cấu hình sơ đồ mặt bằng và đặt chỗ hai bước}
+\caption{Thiết kế ban đầu của luồng cấu hình và đặt chỗ trên sơ đồ}
 \label{fig:floormap_flow}
 \end{figure}
 
 \textbf{Hai quyết định kỹ thuật then chốt trong phân hệ Floor Map:}
 \begin{itemize}[leftmargin=1.5em]
   \item \textbf{An toàn tệp tải lên qua Magic Bytes:} Thay vì tin tưởng phần mở rộng tệp hoặc header \texttt{Content-Type}, \texttt{FloorMapImageValidator} kiểm tra trực tiếp byte chữ ký đầu tệp PNG (\texttt{89 50 4E 47 0D 0A 1A 0A}) và JPEG (\texttt{FF D8 FF}), sau đó giải mã thực sự bằng \texttt{ImageIO} để trích xuất kích thước pixel gốc \texttt{(width, height)}. Tệp SVG hoặc HTML giả mạo ảnh bị từ chối ngay tại tầng domain.
-  \item \textbf{Co giãn đáp ứng không sai lệch tọa độ (Pixel-to-SVG ViewBox):} Bảng \texttt{zones} lưu \texttt{floor\_map\_width} và \texttt{floor\_map\_height}, còn \texttt{resources} lưu tọa độ pixel gốc \texttt{(map\_x, map\_y, map\_width, map\_height)}. Khi render, thẻ \texttt{<svg>} phủ lên thẻ \texttt{<img>} sử dụng đúng thuộc tính \texttt{viewBox="0 0 \{floor\_map\_width\} \{floor\_map\_height\}"}. Nhờ đó, dù người dùng mở ứng dụng trên màn hình desktop 4K hay máy tính xách tay nhỏ, trình duyệt tự động co giãn marker theo đúng tỷ lệ hình học của ảnh nền với độ sai lệch bằng không.
+  \item \textbf{Co giãn đáp ứng không sai lệch tọa độ (Pixel-to-SVG ViewBox):} Bảng \texttt{zones} lưu \texttt{floor\_map\_width} và \texttt{floor\_map\_height}, còn \texttt{resources} lưu tọa độ pixel gốc \texttt{(map\_x, map\_y, map\_width, map\_height)}. Khi render, thẻ \texttt{<svg>} phủ lên thẻ \texttt{<img>} sử dụng đúng thuộc tính \texttt{viewBox="0 0 \{floor\_map\_width\} \{floor\_map\_height\}"}. Nhờ đó, dù người dùng mở ứng dụng trên màn hình desktop 4K hay máy tính xách tay nhỏ, trình duyệt tự động co giãn marker theo đúng tỷ lệ hình học của ảnh nền.
 \end{itemize}

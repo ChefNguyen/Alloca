@@ -78,11 +78,11 @@
 \begin{usecasespec}{UC-10: Tìm kiếm và xem chi tiết tài nguyên}
 \ucrow{Tác nhân}{Nhân viên, Quản lý, Quản trị viên.}
 \ucrow{Mô tả}{Tra cứu, lọc tài nguyên theo nhiều điều kiện và xem trang chi tiết tài nguyên kèm lịch hoạt động tuần.}
-\ucrow{Điều kiện kích hoạt}{Người dùng mở trang \texttt{/\allowbreak find-resource}, Dashboard hoặc \texttt{/\allowbreak resources/\allowbreak \{id\}}.}
+\ucrow{Điều kiện kích hoạt}{Người dùng mở lịch chung hoặc chọn tài nguyên từ danh sách đặt chỗ.}
 \ucrow{Tiền điều kiện}{Người dùng đã xác thực.}
 \ucrow{Hậu điều kiện}{Trả về trang danh sách tài nguyên phân trang hoặc thông tin chi tiết kèm danh sách khung giờ mở cửa.}
 \ucrow{Luồng tương tác chính}{
-1. Ở chế độ danh sách, người dùng lọc theo loại tài nguyên (\texttt{type}), khu vực (\texttt{zoneId}) hoặc trạng thái (\texttt{status}).\newline
+1. Người dùng chọn ngày và lọc tài nguyên theo vị trí, tên, loại, phòng ban hoặc sức chứa.\newline
 2. Frontend gọi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak resources} với bộ lọc đã chọn và tham số phân trang.\newline
 3. Hệ thống tự động loại bỏ tài nguyên \texttt{DELETED} khỏi danh mục thông thường và trả về kết quả.\newline
 4. Người dùng chọn một tài nguyên để xem chi tiết qua \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{resourceId\}}.
@@ -96,15 +96,15 @@
 \begin{usecasespec}{UC-11: Tra cứu khung giờ trống theo ngày}
 \ucrow{Tác nhân}{Nhân viên, Quản lý, Quản trị viên.}
 \ucrow{Mô tả}{Tính toán và hiển thị các khoảng thời gian và slot 30 phút còn trống có thể đặt được của một tài nguyên vào một ngày cụ thể theo múi giờ \texttt{Asia/\allowbreak Ho\_Chi\_Minh}.}
-\ucrow{Điều kiện kích hoạt}{Người dùng bấm \textit{Book this Resource} tại trang chi tiết tài nguyên để mở hộp thoại đặt chỗ, rồi chọn ngày trong hộp thoại.}
+\ucrow{Điều kiện kích hoạt}{Người dùng chọn ngày trên lịch chung hoặc trong biểu mẫu đặt chỗ.}
 \ucrow{Tiền điều kiện}{Tài nguyên chưa bị xóa mềm; ngày tra cứu hợp lệ (\texttt{YYYY-MM-DD}).}
-\ucrow{Hậu điều kiện}{Trả về danh sách các khoảng trống liên tục (\textit{free intervals}) và lưới slot 30 phút hợp lệ.}
+\ucrow{Hậu điều kiện}{Lịch hiển thị giờ mở cửa, các ô trống và khoảng đã đặt. Dữ liệu khả dụng không chứa danh tính người đặt.}
 \ucrow{Luồng tương tác chính}{
-1. Khi mở hộp thoại đặt chỗ hoặc thay đổi ngày trong hộp thoại, Frontend gửi \texttt{GET /\allowbreak api/\allowbreak v1/\allowbreak resources/\allowbreak \{resourceId\}/\allowbreak availability?\allowbreak date=YYYY-MM-DD}.\newline
+1. Khi ngày thay đổi, ứng dụng gọi API \texttt{availability} của tài nguyên với ngày đã chọn.\newline
 2. Backend quy đổi ngày địa phương \texttt{Asia/\allowbreak Ho\_Chi\_Minh}, lấy lịch mở cửa của thứ tương ứng trong tuần.\newline
 3. Hợp nhất các cửa sổ tiếp giáp, cắt bỏ phần thời gian $\le now_{server}$ và phần nằm ngoài giới hạn 30 ngày.\newline
 4. Lấy tập booking \texttt{CONFIRMED} giao với ngày đó, thực hiện phép trừ tập khoảng nửa mở để tính các khoảng trống $\ge 30$ phút và chia lưới 30 phút.\newline
-5. Hộp thoại dùng danh sách slot khả dụng để người dùng chọn giờ bắt đầu và kết thúc. Danh sách rỗng khi tài nguyên đang \texttt{SUSPENDED} hoặc đóng cửa.
+5. Lịch phân biệt ô còn trống với khoảng đã đặt. Chọn ô trống sẽ mở biểu mẫu. Tài nguyên tạm ngưng hoặc đóng cửa không có ô để đặt.
 }
 \ucrow{Luồng thay thế}{Không có.}
 \ucrow{Luồng ngoại lệ}{

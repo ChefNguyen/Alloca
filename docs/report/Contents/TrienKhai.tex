@@ -72,12 +72,12 @@ Bên cạnh cấu hình hạ tầng, bộ dữ liệu mẫu trình diễn (\text
 
 \subsection{Chạy lại bản kiểm chứng và truy vết bản demo}
 \noindent\begin{minipage}{\linewidth}
-CI đã kiểm thử \texttt{Idempotency-Key} trên \texttt{main} tại \texttt{0ff5d9b}. Bản demo dưới đây được phát hành trước khi tính năng này được hợp nhất. Hình~\ref{fig:evidence-release} ghi kết quả workflow phát hành 49783347083, chạy từ \texttt{main} tại \texttt{2a574d4} ngày 16/12/2026. Bước smoke test kiểm tra trang chủ, tải trực tiếp \texttt{/my-bookings} và nhận \texttt{401} khi gọi \texttt{/api/v1/auth/me} mà chưa đăng nhập.
+Ngày 20/12/2026, quy trình phát hành 50594953644 trên GitHub Actions đã triển khai thành công commit \texttt{9679f5d} của nhánh \texttt{main}. Đây là phiên bản có lịch chung, lịch cá nhân và khóa \texttt{Idempotency-Key}. Hình~\ref{fig:evidence-release} minh họa phép kiểm tra định tuyến trong lần phát hành trước, số 49783347083 ngày 16/12/2026 tại \texttt{2a574d4}.
 
 \medskip
 {\centering
 \includegraphics[width=\textwidth]{Images/evidence/github-release.png}\par
-\captionof{figure}{Kết quả bước kiểm tra định tuyến trong workflow phát hành từ \texttt{main}.}
+\captionof{figure}{Kiểm tra định tuyến trong lần phát hành ngày 16/12/2026.}
 \label{fig:evidence-release}
 }
 \end{minipage}

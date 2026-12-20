@@ -27,6 +27,11 @@ Với các API yêu cầu xác thực, ứng dụng gửi access token trong tr�
 
 Khi cập nhật lịch tuần làm một lượt đặt đã xác nhận nằm ngoài giờ hoạt động, máy chủ trả về mã 409. Ứng dụng cần hiển thị xung đột để quản trị viên điều chỉnh lịch. Kết quả kiểm tra trường hợp này nằm ở mục~\ref{sec:local-evidence}.
 
+\subsubsection{Dữ liệu lịch và phạm vi xem người đặt}
+API tra cứu theo ngày trả các khoảng mở cửa, ô trống và trường \texttt{reservedSlots}. Mỗi khoảng đã đặt chỉ gồm thời điểm bắt đầu và kết thúc. Khi tài nguyên tạm ngưng, ngày nằm ngoài hạn đặt hoặc không có giờ mở cửa, danh sách này rỗng.
+
+Để hiển thị tên và email, lịch đối chiếu mã tài nguyên và thời gian với các lượt đặt mà tài khoản được phép đọc. Nhân viên chỉ xem được thông tin của mình. Quản lý có thể xem thêm các lượt thuộc phòng ban mình quản lý, còn quản trị viên có phạm vi toàn hệ thống.
+
 \subsubsection{Danh mục API theo phân hệ}
 Các bảng sau nhóm các thao tác theo chức năng. Với thao tác tạo và hủy đặt chỗ, ứng dụng có thể gửi thêm \texttt{Idempotency-Key} để máy chủ nhận diện lần gửi lại cùng yêu cầu.
 \begin{longtable}{|p{1.5cm}|p{5.8cm}|p{2.7cm}|p{4.6cm}|}

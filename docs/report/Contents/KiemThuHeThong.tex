@@ -20,12 +20,12 @@
 Hai job chạy song song khi push lên bất kỳ nhánh nào hoặc khi mở pull request vào \texttt{main}/\texttt{develop}. Backend chạy Maven \texttt{verify} với JDK 17 và Testcontainers. Frontend dùng Node.js 24 để chạy lint, test, build và kiểm thử định tuyến Worker.
 
 \noindent\begin{minipage}{\linewidth}
-Mốc kiểm chứng là commit \texttt{0ff5d9b} của nhánh \texttt{main}. Hình~\ref{fig:evidence-ci} trích nhật ký CI ngày 17/12/2026, lần chạy 49981993969. Kết quả JaCoCo và Newman tại mục~\ref{sec:local-evidence} được đo riêng trên \texttt{0955bc9}.
+Bảng~\ref{tab:verified_test_runs} tổng hợp lần chạy GitHub Actions 50594925845 ngày 20/12/2026 tại commit \texttt{9679f5d} trên \texttt{main}. Hình~\ref{fig:evidence-ci} lưu kết quả lần chạy cũ vào ngày 17/12 tại \texttt{0ff5d9b}. Các phép đo JaCoCo và Newman ở mục~\ref{sec:local-evidence} dùng bản \texttt{0955bc9}.
 
 \medskip
 {\centering
 \includegraphics[width=\textwidth]{Images/evidence/github-ci.png}\par
-\captionof{figure}{GitHub CLI xác nhận hai job CI trên \texttt{main} hoàn tất thành công.}
+\captionof{figure}{Kết quả CI của phiên bản trước, lần chạy 49981993969.}
 \label{fig:evidence-ci}
 }
 \end{minipage}
@@ -47,8 +47,8 @@ Mốc kiểm chứng là commit \texttt{0ff5d9b} của nhánh \texttt{main}. Hì
 Backend Unit và WebMvc & Maven Surefire, JUnit 5, Mockito & \textbf{488 ca}, 487 đạt, 1 bỏ qua & \texttt{DevSeedRunnerTest} được vô hiệu hóa để chỉ chạy khi cần seed. \\ \hline
 Backend Integration & Maven Failsafe, Testcontainers PostgreSQL 16 & \textbf{63/63 đạt} & GitHub Actions, 8 lớp tích hợp và di trú Flyway V1--V8. \\ \hline
 Frontend API Logic & Node test runner & \textbf{35/35 đạt} & GitHub Actions kiểm tra API client và phiên trình duyệt. \\ \hline
-Frontend UI Suite & Vitest và Testing Library & \textbf{49/49 đạt} & GitHub Actions, 8 tệp kiểm thử giao diện. \\ \hline
-Frontend Build và Lint & TypeScript, Vite, Oxlint & \textbf{Build đạt} & GitHub Actions ghi nhận 7 cảnh báo lint, 0 lỗi. \\ \hline
+Frontend UI Suite & Vitest và Testing Library & \textbf{90/90 đạt} & GitHub Actions, 13 tệp kiểm thử giao diện. \\ \hline
+Frontend Build và Lint & TypeScript, Vite, Oxlint & \textbf{Build đạt} & GitHub Actions ghi nhận 6 cảnh báo lint, 0 lỗi. \\ \hline
 Cloudflare Worker & \texttt{worker.test.mjs} & \textbf{4/4 đạt} & GitHub Actions kiểm tra proxy, SPA fallback và phản hồi 502. \\ \hline
 \end{longtable}
 
@@ -76,7 +76,7 @@ Bảng~\ref{tab:backend_test_breakdown} liệt kê phân bổ chi tiết số ca
 \texttt{notification} & \texttt{NotificationControllerTest}, \texttt{NotificationQueryServiceTest}, \texttt{ReminderWorkerTest} & 26 & 26 đạt \\ \hline
 \texttt{resource} & \texttt{ResourceControllerTest}, \texttt{ResourceServiceTest}, \texttt{ResourceScheduleServiceTest} & 106 & 106 đạt \\ \hline
 \texttt{util} & \texttt{BcryptHashGeneratorTest}, \texttt{DevSeedRunnerTest} & 2 & 1 đạt, 1 bỏ qua \\ \hline
-\textbf{Tổng} & Các ca Surefire trên \texttt{0ff5d9b} & \textbf{488} & 487 đạt, 1 bỏ qua \\ \hline
+\textbf{Tổng} & Các ca Surefire trên \texttt{9679f5d} & \textbf{488} & 487 đạt, 1 bỏ qua \\ \hline
 \end{longtable}
 
 \subsection{Bộ kiểm thử tích hợp PostgreSQL 16 (Failsafe / Testcontainers)}
@@ -124,7 +124,7 @@ Dựa trên tài liệu kế hoạch kiểm thử (\texttt{docs/test-plan.md}), 
 \texttt{\seqsplit{TC-NOTIF-01..08}} & Xác nhận đặt/hủy, khử trùng người nhận, loại trừ đặt phút chót, đánh dấu đọc \texttt{read\_at}, quyền đọc riêng tư. & \texttt{\seqsplit{NotificationServiceTest}}, \texttt{\seqsplit{ReminderWorkerTest}}, \texttt{\seqsplit{NotificationPersistenceIT}} & Đạt (Unit + IT) \\ \hline
 \texttt{\seqsplit{TC-JOB-01..04}} & Hoàn tất tự động \texttt{changed\_by=null}, bỏ qua nhắc trễ quá 5 phút, quét bù khi restart không trùng lặp. & \texttt{\seqsplit{BookingCompletionWorkerTest}}, \texttt{\seqsplit{BookingCompletionIT}}, \texttt{\seqsplit{ReminderConcurrencyIT}} & Đạt (Unit + IT) \\ \hline
 \texttt{\seqsplit{TC-STAT-01..06}} & Bỏ qua \texttt{CANCELLED}, cắt khoảng nửa mở, mẫu số 0 trả \texttt{null}, ngưỡng $> 85\%$ tuyệt đối, chống spam V5, xuất CSV. & \texttt{\seqsplit{AnalyticsServiceTest}}, \texttt{\seqsplit{AlertEvaluationJobTest}}, \texttt{\seqsplit{AlertNotificationIT}} & Đạt (Unit + IT) \\ \hline
-\texttt{\seqsplit{TC-MAP-01..04}} & Chặn SVG/giả mạo bằng magic bytes, vượt 10 MiB trả 413, quy trình 2 bước (4 màu $\to$ 2 màu), click-to-book. & \texttt{\seqsplit{FloorMapImageValidatorTest}}, \texttt{\seqsplit{FloorMapServiceTest}}, \texttt{\seqsplit{floormap.ui.test.tsx}} & Đạt (Unit + UI) \\ \hline
+\texttt{\seqsplit{TC-MAP-01..04}} & Chặn SVG/giả mạo bằng magic bytes, vượt 10 MiB trả 413, tra cứu theo ngày và khoảng giờ ở tầng dịch vụ. & \texttt{\seqsplit{FloorMapImageValidatorTest}}, \texttt{\seqsplit{FloorMapServiceTest}}, \texttt{\seqsplit{floormap.ui.test.tsx}} & Đạt (Unit + UI) \\ \hline
 \texttt{\seqsplit{TC-AUTH-01..04}} & Tài khoản khóa bị chặn ngay \texttt{401}, đổi mật khẩu vô hiệu refresh token, cookie HttpOnly + CSRF origin. & \texttt{\seqsplit{AuthServiceTest}}, \texttt{\seqsplit{RefreshCookieTest}}, \texttt{\seqsplit{CookieAuthCsrfFilterTest}}, \texttt{\seqsplit{AuthIT}} & Đạt (Unit + IT + JS) \\ \hline
 \texttt{\seqsplit{TC-DEPLOY-01}} & Smoke test tuyến SPA và xác thực API trên bản demo. & Hình~\ref{fig:evidence-release}. Kiểm tra trang chủ, deep link và API chưa đăng nhập. & Đạt phạm vi smoke \\ \hline
 \texttt{\seqsplit{TC-DEPLOY-02}} & Đo API tạo booking và đọc danh mục hoặc lịch trống sau khi ứng dụng khởi động ổn định. & Kế hoạch yêu cầu tải dưới 50 request đang xử lý đồng thời và thống kê độ trễ trong môi trường nghiệm thu. & Chưa đo \\ \hline
