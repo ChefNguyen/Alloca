@@ -26,7 +26,7 @@ public final class IdempotencyHasher {
 
     public static String forCreateBooking(UUID actorId, BookingCreateRequest request) {
         UUID effectiveUserId = request.userId() != null ? request.userId() : actorId;
-        return sha256(
+        String original = sha256(
                 "create-booking-v1",
                 formatUuid(request.resourceId()),
                 formatUuid(effectiveUserId),
@@ -34,6 +34,9 @@ public final class IdempotencyHasher {
                 formatInstant(request.endTime()),
                 normalizeText(request.purpose())
         );
+        // Preserve retries for requests created before guest lists were supported.
+        return request.attendees().isEmpty() ? original
+                : sha256("create-booking-guests-v1", original, sha256(request.attendees().toArray(String[]::new)));
     }
 
     public static String forCancelBooking(UUID bookingId, BookingCancelRequest request) {

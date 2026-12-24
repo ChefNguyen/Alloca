@@ -68,7 +68,7 @@ public class BookingController {
      */
     @Operation(
             summary = "Create booking",
-            description = "Creates a confirmed booking after pessimistic locking and overlap validation. "
+            description = "Creates a confirmed booking after locking and overlap validation. Optional room guests count toward capacity with the owner. "
                     + "Supports an optional Idempotency-Key header (24h TTL) to safely replay committed responses."
     )
     @PostMapping("/bookings")

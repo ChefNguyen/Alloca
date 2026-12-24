@@ -2,6 +2,10 @@ package com.alloca.booking.domain;
 
 import com.alloca.auth.domain.User;
 import com.alloca.resource.domain.Resource;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
+import java.util.ArrayList;
+import java.util.List;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -56,6 +60,11 @@ public class Booking {
 
     @Column(columnDefinition = "text")
     private String purpose;
+
+    @ElementCollection
+    @CollectionTable(name = "booking_attendees", joinColumns = @JoinColumn(name = "booking_id"))
+    @Setter(AccessLevel.NONE)
+    private List<BookingAttendee> attendees = new ArrayList<>();
 
     @Column(name = "cancel_reason", columnDefinition = "text")
     private String cancelReason;

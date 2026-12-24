@@ -58,6 +58,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Check SMTP delivery configuration
+        working-directory: .
+        run: bash deploy/aws/mail-env.test.sh
+
       - name: Test Cloudflare Worker routing
         working-directory: .
-        run: node --test deploy/cloudflare/worker.test.mjs
+        run: node --test deploy/cloudflare/worker.test.mjs deploy/check-availability.test.mjs

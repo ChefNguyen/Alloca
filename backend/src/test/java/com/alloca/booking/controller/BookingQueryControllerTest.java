@@ -47,10 +47,11 @@ class BookingQueryControllerTest {
     @Test void detailMatchesFlatOpenApiAndHistorySupportsSystemActor() throws Exception {
         var booking = new BookingResponse(id, null, null, null, null, Instant.EPOCH, Instant.EPOCH.plusSeconds(3600), BookingStatus.COMPLETED, null, null, null, null, Instant.EPOCH);
         var history = List.of(new BookingStatusHistoryResponse(id, BookingStatus.CONFIRMED, BookingStatus.COMPLETED, null, null, Instant.EPOCH));
-        when(service.get(eq(id), any())).thenReturn(new BookingDetailResponse(booking, history));
+        when(service.get(eq(id), any())).thenReturn(new BookingDetailResponse(booking, history, List.of("guest@example.test")));
         when(service.history(eq(id), any())).thenReturn(history);
         mvc.perform(get("/api/v1/bookings/{id}", id).with(employee())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id.toString())).andExpect(jsonPath("$.booking").doesNotExist())
+                .andExpect(jsonPath("$.attendees[0]").value("guest@example.test"))
                 .andExpect(jsonPath("$.statusHistory[0].newStatus").value("COMPLETED"));
         mvc.perform(get("/api/v1/bookings/{id}/history", id).with(employee())).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].changedBy").isEmpty());

@@ -12,7 +12,8 @@ public record ResourceAvailabilityResponse(
         ResourceStatus resourceStatus,
         List<TimeSlotResponse> operatingWindows,
         List<TimeSlotResponse> availableSlots,
-        List<TimeSlotResponse> reservedSlots
+        List<TimeSlotResponse> reservedSlots,
+        boolean invitationsEnabled
 ) {
 }
 

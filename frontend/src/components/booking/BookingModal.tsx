@@ -50,6 +50,11 @@ const BookingForm: React.FC<BookingModalProps> = ({
   const [start, setStart] = useState(() => initialStartTime ? new Date(initialStartTime).toISOString() : '');
   const [end, setEnd] = useState(() => initialEndTime ? new Date(initialEndTime).toISOString() : '');
   const [purpose, setPurpose] = useState('');
+  const [attendees, setAttendees] = useState<string[]>([]);
+  const [guestEmail, setGuestEmail] = useState('');
+  const selected = (resources ?? options).find(resource => resource.id === resourceId);
+  const guestLimit = selected?.type === 'ROOM' ? Math.min(50, selected.capacity - 1) : 0;
+  const guestsReady = !guestEmail.trim() && attendees.length <= guestLimit;
   const [ownerId, setOwnerId] = useState('');
   const [ownerPage, setOwnerPage] = useState(0);
   const [owners, setOwners] = useState<BookingOwner[]>([]);
@@ -110,7 +115,7 @@ const BookingForm: React.FC<BookingModalProps> = ({
   const current = availability?.key === key ? availability : null;
   const slots = current?.value?.availableSlots ?? [];
   const ends = availableEnds(slots, start);
-  const ready = current?.value?.resourceStatus === 'AVAILABLE' && slots.some(slot => slot.startTime === start) && ends.includes(end);
+  const ready = guestsReady && current?.value?.resourceStatus === 'AVAILABLE' && slots.some(slot => slot.startTime === start) && ends.includes(end);
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (submittingRef.current || !ready) return;
@@ -120,6 +125,7 @@ const BookingForm: React.FC<BookingModalProps> = ({
       ...(canDelegate && ownerId ? { userId: ownerId } : {}),
       startTime: start,
       endTime: end,
+      ...(attendees.length ? { attendees: [...attendees].sort() } : {}),
       ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
     };
     const signature = JSON.stringify(payload);
@@ -137,6 +143,8 @@ const BookingForm: React.FC<BookingModalProps> = ({
         setError(message(e));
       } else {
         idempotencyRef.current = null;
+        const guestError = e.fieldErrors.find(field => field.field.startsWith('attendees'));
+        if (guestError) { setError(guestError.message); return; }
         setError(e instanceof ApiError && e.status === 409
           ? 'This time was just booked by someone else. Availability has been refreshed; choose another slot.' : message(e));
         setStart(''); setEnd(''); setRefresh(value => value + 1);
@@ -163,7 +171,10 @@ const BookingForm: React.FC<BookingModalProps> = ({
         </div>
         <label className="reservation-form-row"><span className="reservation-row-label">Resource
           {resourcesLoading && <span role="status" className="reservation-note">Loading resources…</span>}</span>
-          <WorkspaceSelect aria-label="Resource" className={inputClass} value={resourceId} disabled={submitting || resourcesLoading} required onChange={e => { setResourceId(e.target.value); setStart(''); setEnd(''); }}>
+          <WorkspaceSelect aria-label="Resource" className={inputClass} value={resourceId} disabled={submitting || resourcesLoading} required onChange={e => {
+            setResourceId(e.target.value); setStart(''); setEnd(''); setError(null);
+            setAttendees([]); setGuestEmail('');
+          }}>
           <option value="">Select a resource</option>
           {options.map(resource => <option key={resource.id} value={resource.id} disabled={resource.status !== 'AVAILABLE'}>{resource.name} · {resource.type}{resource.status !== 'AVAILABLE' ? ` (${resource.status})` : ''}</option>)}
           </WorkspaceSelect></label>
@@ -191,7 +202,9 @@ const BookingForm: React.FC<BookingModalProps> = ({
             <option value="">Select end</option>{ends.map(value => <option key={value} value={value}>{businessTime(value)}</option>)}
         </WorkspaceSelect></label>
         <label className="reservation-form-row">Reservation title<input className={inputClass} value={purpose} placeholder="Add a title (optional)" maxLength={500} disabled={submitting} onChange={e => setPurpose(e.target.value)} /></label>
-        <ReservationAttendees disabled={submitting} />
+        {guestLimit > 0 && <ReservationAttendees key={resourceId} disabled={submitting} limit={guestLimit}
+          attendees={attendees} setAttendees={addresses => { setAttendees(addresses); setError(null); }}
+          email={guestEmail} setEmail={setGuestEmail} invitationsEnabled={!!current?.value?.invitationsEnabled} />}
         <footer className="reservation-footer">
           <p className="reservation-note">Slots are not held until confirmation. Reservations last 30 minutes to 8 hours.</p>
           <button type="submit" disabled={!ready || submitting} className="workspace-primary">
