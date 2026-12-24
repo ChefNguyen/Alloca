@@ -57,7 +57,7 @@ const chooseTime = async () => {
   fireEvent.change(screen.getByLabelText('End time', { selector: 'select' }), { target: { value: slot('10:00') } });
 };
 
-it('shows the requester and keeps validated guest addresses in the form draft', async () => {
+it('sends the saved guest list with the reservation', async () => {
   const user = userEvent.setup();
   renderForm();
   expect(screen.getByText('Requester')).toBeTruthy();
@@ -72,19 +72,45 @@ it('shows the requester and keeps validated guest addresses in the form draft', 
   expect(screen.getByRole('alert').textContent).toBe('Enter a valid email address.');
   await user.clear(attendees);
   await user.type(attendees, 'guest@example.test{Enter}');
-  expect(within(screen.getByRole('list', { name: 'Attendee draft' })).getByText('guest@example.test')).toBeTruthy();
+  expect(within(screen.getByRole('list', { name: 'Guests' })).getByText('guest@example.test')).toBeTruthy();
   await user.type(attendees, 'GUEST@example.test');
   await user.click(addGuest);
   expect(screen.getByRole('alert').textContent).toBe('This attendee is already on the list.');
   await user.click(screen.getByRole('button', { name: 'Remove guest@example.test' }));
-  expect(screen.queryByRole('list', { name: 'Attendee draft' })).toBeNull();
+  expect(screen.queryByRole('list', { name: 'Guests' })).toBeNull();
   await user.clear(attendees);
   await user.type(attendees, 'person@example.test{Enter}');
   await chooseTime();
   await user.click(screen.getByRole('button', { name: 'Confirm reservation' }));
   expect(api.createBooking).toHaveBeenCalledExactlyOnceWith({
-    resourceId: 'room', startTime: slot('09:00'), endTime: slot('10:00'),
+    resourceId: 'room', startTime: slot('09:00'), endTime: slot('10:00'), attendees: ['person@example.test'],
   }, 'idem-key-1');
+});
+
+it('counts the owner, blocks an unadded guest and clears guests when switching to a desk', async () => {
+  renderForm({ resources: [{ ...resource, capacity: 2 }, { ...resource, id: 'desk', type: 'DESK' }] });
+  await chooseTime();
+  const email = screen.getByRole('textbox', { name: 'Attendees' }) as HTMLInputElement;
+  const confirm = screen.getByRole('button', { name: 'Confirm reservation' }) as HTMLButtonElement;
+  expect(screen.getByText(/saved without email/)).toBeTruthy();
+  await userEvent.type(email, 'Guest@example.test');
+  expect(confirm.disabled).toBe(true);
+  await userEvent.type(email, '{Enter}');
+  expect(confirm.disabled).toBe(false);
+  expect(email.disabled).toBe(true);
+  expect(screen.getByText(/Guest limit reached/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Resource', { selector: 'select' }), { target: { value: 'desk' } });
+  expect(screen.queryByRole('textbox', { name: 'Attendees' })).toBeNull();
+  await chooseTime();
+  await userEvent.click(confirm);
+  expect(vi.mocked(api.createBooking).mock.calls[0][0]).not.toHaveProperty('attendees');
+});
+
+it('renders saved guests in authorized details', async () => {
+  vi.mocked(api.getBooking).mockResolvedValue({ ...booking, attendees: ['guest@example.test'], statusHistory: [] });
+  renderList();
+  await userEvent.click(await screen.findByRole('button', { name: 'Details & history' }));
+  expect(await screen.findByText('guest@example.test')).toBeTruthy();
 });
 
 describe('My Bookings with real asynchronous API commands', () => {

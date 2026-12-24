@@ -4,6 +4,7 @@ import com.alloca.auth.domain.Role;
 import com.alloca.auth.domain.User;
 import com.alloca.auth.repository.UserRepository;
 import com.alloca.auth.security.UserPrincipal;
+import com.alloca.booking.domain.BookingAttendee;
 import com.alloca.booking.domain.Booking;
 import com.alloca.booking.dto.*;
 import com.alloca.booking.repository.BookingRepository;
@@ -76,7 +77,8 @@ public class BookingQueryService {
 
     public BookingDetailResponse get(UUID id, UserPrincipal principal) {
         Booking booking = authorizedBooking(id, actor(principal));
-        return new BookingDetailResponse(BookingResponse.from(booking), historyFor(booking.getId()));
+        return new BookingDetailResponse(BookingResponse.from(booking), historyFor(booking.getId()),
+                booking.getAttendees().stream().map(BookingAttendee::getEmail).sorted().toList());
     }
 
     public List<BookingStatusHistoryResponse> history(UUID id, UserPrincipal principal) {

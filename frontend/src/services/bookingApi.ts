@@ -5,7 +5,7 @@ export interface BookingRecord extends Booking {
   cancelledBy: UserSummary | null;
   cancelReason: string | null;
 }
-export interface BookingDetails extends BookingRecord { statusHistory: BookingStatusHistory[] }
+export interface BookingDetails extends BookingRecord { statusHistory: BookingStatusHistory[]; attendees: string[] }
 export interface BookingPage<T = BookingRecord> {
   items: T[];
   page: { number: number; size: number; totalElements: number; totalPages: number; first: boolean; last: boolean };
@@ -17,11 +17,11 @@ export interface BookingFilters {
 export interface Availability {
   resourceId: string; date: string; timezone: string; resourceStatus: string;
   operatingWindows: TimeSlot[]; availableSlots: TimeSlot[];
-  reservedSlots?: TimeSlot[];
+  reservedSlots?: TimeSlot[]; invitationsEnabled?: boolean;
 }
 export interface TimeSlot { startTime: string; endTime: string }
 export interface CreateBookingInput {
-  resourceId: string; userId?: string; startTime: string; endTime: string; purpose?: string;
+  resourceId: string; userId?: string; startTime: string; endTime: string; purpose?: string; attendees?: string[];
 }
 const query = (params: object) => {
   const result = new URLSearchParams();

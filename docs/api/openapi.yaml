@@ -1601,7 +1601,7 @@ components:
         endTime: { type: string, format: date-time }
     ResourceAvailability:
       type: object
-      required: [resourceId, date, timezone, resourceStatus, operatingWindows, availableSlots, reservedSlots]
+      required: [resourceId, date, timezone, resourceStatus, operatingWindows, availableSlots, reservedSlots, invitationsEnabled]
       properties:
         resourceId: { type: string, format: uuid }
         date: { type: string, format: date }
@@ -1613,6 +1613,7 @@ components:
         availableSlots:
           type: array
           items: { $ref: '#/components/schemas/TimeSlot' }
+        invitationsEnabled: { type: boolean, description: Calendar email is configured for new room guests. }
         reservedSlots:
           type: array
           description: Confirmed reservation ranges clipped to the requested business day. Empty for suspended resources, dates outside the booking window, and days without operating hours.
@@ -1683,6 +1684,12 @@ components:
           description: Bỏ trống để đặt cho người đang đăng nhập
         startTime: { type: string, format: date-time }
         endTime: { type: string, format: date-time }
+        attendees:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          description: Room guests only. The owner occupies one seat and cannot be added. Addresses are trimmed and matched case-insensitively.
+          items: { type: string, format: email, maxLength: 254 }
         purpose: { type: string, maxLength: 500 }
     BookingCancelRequest:
       type: object
@@ -1720,8 +1727,11 @@ components:
       allOf:
         - { $ref: '#/components/schemas/Booking' }
         - type: object
-          required: [statusHistory]
+          required: [statusHistory, attendees]
           properties:
+            attendees:
+              type: array
+              items: { type: string, format: email }
             statusHistory:
               type: array
               items: { $ref: '#/components/schemas/BookingStatusHistory' }

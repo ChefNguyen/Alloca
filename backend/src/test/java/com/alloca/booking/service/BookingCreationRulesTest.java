@@ -65,6 +65,24 @@ class BookingCreationRulesTest {
                 LocalTime.of(start, 0), LocalTime.of(end, 0));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"duplicate", "capacity", "owner", "desk"})
+    void rejectsGuestRuleViolationsBeforeSaving(String reason) {
+        stubActorAndLock();
+        resource.setType(reason.equals("desk") ? ResourceType.DESK : ResourceType.ROOM);
+        resource.setCapacity(reason.equals("capacity") ? 1 : 3);
+        var guests = switch (reason) {
+            case "duplicate" -> List.of("A@example.test", " a@EXAMPLE.test ");
+            case "owner" -> List.of("OWNER@test.invalid");
+            default -> List.of("guest@example.test");
+        };
+        var input = new BookingCreateRequest(resource.getId(), null, NOW.plusSeconds(3600),
+                NOW.plusSeconds(7200), "Review", guests);
+        assertThatThrownBy(() -> service.createBooking(input, principal)).isInstanceOfSatisfying(ApiException.class,
+                error -> assertThat(error.getFieldErrors().get(0).field()).isEqualTo("attendees"));
+        verifyNoInteractions(bookings, histories, notifications);
+    }
+
     @Test
     void rejectsTimeThatPassedWhileWaitingForResourceLock() {
         Instant start = NOW.plusSeconds(1800);

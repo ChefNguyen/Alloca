@@ -6,6 +6,9 @@ import com.alloca.auth.repository.UserRepository;
 import com.alloca.auth.security.UserPrincipal;
 import com.alloca.booking.domain.AvailabilityCalculator;
 import com.alloca.booking.domain.Booking;
+import com.alloca.booking.domain.BookingAttendee;
+import com.alloca.resource.domain.ResourceType;
+import org.springframework.beans.factory.annotation.Value;
 import com.alloca.booking.domain.BookingStatus;
 import com.alloca.booking.domain.BookingStatusHistory;
 import com.alloca.booking.domain.BookingTimeRules;
@@ -49,6 +52,9 @@ import org.springframework.transaction.annotation.Isolation;
 public class BookingService {
 
     private static final Duration SLOT_DURATION = Duration.ofMinutes(30);
+
+    @Value("${spring.mail.host:}")
+    private String mailHost = "";
 
     private final ResourceRepository resourceRepository;
     private final ResourceScheduleRepository scheduleRepository;
@@ -140,7 +146,8 @@ public class BookingService {
                     resource.getStatus(),
                     operatingWindowResponses,
                     List.of(),
-                    List.of()
+                    List.of(),
+                    !mailHost.isBlank()
             );
         }
 
@@ -189,7 +196,8 @@ public class BookingService {
                 resource.getStatus(),
                 operatingWindowResponses,
                 availableSlotResponses,
-                reservedSlotResponses
+                reservedSlotResponses,
+                !mailHost.isBlank()
         );
     }
 
@@ -304,6 +312,22 @@ public class BookingService {
                     "Resource is not available for booking. Current status: " + resource.getStatus());
         }
 
+        var guests = request.attendees();
+        if (!guests.isEmpty()) {
+            if (resource.getType() != ResourceType.ROOM) {
+                throw ApiException.invalidField("attendees", "Guests can only be added to rooms.");
+            }
+            if (guests.size() + 1 > resource.getCapacity()) {
+                throw ApiException.invalidField("attendees", "The room must fit the owner and all guests.");
+            }
+            if (guests.stream().distinct().count() != guests.size()) {
+                throw ApiException.invalidField("attendees", "Each guest may only be added once.");
+            }
+            if (guests.stream().anyMatch(targetUser.getEmail()::equalsIgnoreCase)) {
+                throw ApiException.invalidField("attendees", "The booking owner is already included.");
+            }
+        }
+
         // 5. Kiểm tra giờ hoạt động (Operating Hours)
         short dayOfWeek = (short) startDate.getDayOfWeek().getValue();
         List<ResourceSchedule> schedules = scheduleRepository
@@ -339,6 +363,7 @@ public class BookingService {
                 request.purpose(),
                 now
         );
+        guests.forEach(email -> booking.getAttendees().add(new BookingAttendee(email, !mailHost.isBlank())));
         Booking savedBooking = bookingRepository.save(booking);
 
         BookingStatusHistory history = new BookingStatusHistory(

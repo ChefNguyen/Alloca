@@ -1,23 +1,21 @@
-# Reservation form and attendee draft
+# Reservation guests, calendar invitations and verification
 
 ## Goal
-
-Make the reservation requester and time fields easier to scan and let users prepare an attendee list in the form.
+Save guests with a room booking, invite each guest privately and send an update when cancelled. Verify the full workflow in Chromium and monitor public application reachability.
 
 ## In scope
-
-- Round all four corners of the Schedule timeline scroll container.
-- Show the signed-in requester and retain the separate, role-gated booking owner picker.
-- Rearrange the existing form around resource, date, time, title and attendees. Add and remove email addresses in the current form.
+- Preserve the requester and delegated owner picker. The owner uses one seat. Rooms accept up to the remaining capacity and at most 50 additional guest addresses. Validate format, duplicates and owner address on the server.
+- Persist normalized addresses atomically with the booking. Return addresses only in authorized booking details. Include guests in idempotency matching, independent of order and case.
+- With SMTP configured, queue one calendar request per guest. Send cancellation with the same UID and higher sequence for a previously sent request. Stop after five attempts or the start time. When disabled, store guests without sending or backfilling mail.
+- Run browser tests with isolated PostgreSQL and captured SMTP, and a read-only scheduled HTTPS check of the public frontend and authenticated API boundary.
 
 ## Out of scope
-
-- Gmail API configuration, delivery, contact lookup and storage of attendee emails.
-- Recurrence, catering and changes to the reservation API or booking rules.
+RSVP tracking, contact lookup, recurring events, changing booking ownership, provisioning production mail accounts and payment for new cloud services.
 
 ## Acceptance criteria
+- Reject malformed, repeated, over-capacity, owner and non-room guests. Existing requests with no guests keep working.
+- Creation, replay, history and cancellation work with per-recipient ICS attachments. No guest addresses in list responses, logs or other guests' mail. Failed SMTP cannot roll back a reservation.
+- Exercise desktop and mobile UI against disposable services. Public reachability checks fail on an incorrect status or body and never submit credentials.
 
-- The Schedule frame uses an even border while both scroll axes and sticky table headers remain available.
-- The form displays the requester. Its existing role checks, validation and confirmed payload continue to work.
-- Valid email addresses can be added and removed. Invalid and duplicate addresses show inline feedback.
-- The form explains that attendees are a draft and invitations are not sent in this version.
+## Deployment
+Use the protected aws-demo environment. Pass SMTP settings only to the deployment step. Keep secret values out of Run Command history and job logs. Reject partial configuration and line breaks. Check authenticated STARTTLS on startup when mail is configured. Keep the previous container available for rollback. Report the Flyway schema version from the new container without printing application logs.

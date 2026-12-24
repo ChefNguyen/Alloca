@@ -58,6 +58,20 @@ class BookingControllerTest {
     @MockitoBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    @Test
+    void rejectsInvalidGuestAddressesAndOversizedListsBeforeBooking() throws Exception {
+        for (String guests : List.of("[null]", "[\"bad\"]", "[\"a@b\"]", "[\"a@example.test\\r\\nBcc: x@y.test\"]",
+                "[\"" + "a".repeat(250) + "@x.test\"]", "[" + "\"guest@example.test\",".repeat(50) + "\"z@example.test\"]")) {
+            String payload = """
+                    {"resourceId":"%s","startTime":"2030-06-10T02:00:00Z",
+                     "endTime":"2030-06-10T03:00:00Z","attendees":%s}
+                    """.formatted(UUID.randomUUID(), guests);
+            mvc.perform(post("/api/v1/bookings").with(employee()).contentType(MediaType.APPLICATION_JSON).content(payload))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        }
+        org.mockito.Mockito.verifyNoInteractions(bookingService);
+    }
+
     @BeforeEach
     void passRequestsThroughMockedJwtFilter() throws Exception {
         passThrough(jwtAuthenticationFilter);
@@ -78,7 +92,7 @@ class BookingControllerTest {
 
         ResourceAvailabilityResponse response = new ResourceAvailabilityResponse(
                 resourceId, date, "Asia/Ho_Chi_Minh", ResourceStatus.AVAILABLE,
-                List.of(window), List.of(slot), List.of(reserved));
+                List.of(window), List.of(slot), List.of(reserved), true);
 
         when(bookingService.getResourceAvailability(eq(resourceId), eq(date), eq(30)))
                 .thenReturn(response);
@@ -97,6 +111,7 @@ class BookingControllerTest {
                 .andExpect(jsonPath("$.availableSlots.length()").value(1))
                 .andExpect(jsonPath("$.reservedSlots[0].startTime").value("2026-11-02T02:00:00Z"))
                 .andExpect(jsonPath("$.reservedSlots[0].endTime").value("2026-11-02T03:00:00Z"))
+                .andExpect(jsonPath("$.invitationsEnabled").value(true))
                 .andExpect(jsonPath("$.reservedSlots[0].user").doesNotExist())
                 .andExpect(jsonPath("$.reservedSlots[0].purpose").doesNotExist());
     }

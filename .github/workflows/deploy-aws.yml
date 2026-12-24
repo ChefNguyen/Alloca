@@ -87,26 +87,27 @@ jobs:
         shell: bash
         env:
           BACKEND_IMAGE: ${{ steps.image.outputs.uri }}
+          SPRING_MAIL_HOST: ${{ secrets.SPRING_MAIL_HOST }}
+          SPRING_MAIL_PORT: ${{ secrets.SPRING_MAIL_PORT }}
+          SPRING_MAIL_USERNAME: ${{ secrets.SPRING_MAIL_USERNAME }}
+          SPRING_MAIL_PASSWORD: ${{ secrets.SPRING_MAIL_PASSWORD }}
+          ALLOCA_INVITATIONS_FROM: ${{ secrets.ALLOCA_INVITATIONS_FROM }}
         run: |
+          set -euo pipefail
           script=$(base64 -w 0 deploy/aws/deploy-backend.sh)
-          printf -v command 'echo %q | base64 -d | bash -s -- %q %q' "$script" "$BACKEND_IMAGE" "$AWS_REGION"
-          command_id=$(aws ssm send-command --instance-ids "$EC2_INSTANCE_ID" \
-            --document-name AWS-RunShellScript --parameters "$(jq -n --arg command "$command" '{commands:[$command],executionTimeout:["420"]}')" \
-            --query Command.CommandId --output text)
-          for attempt in {1..90}; do
-            status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$EC2_INSTANCE_ID" \
-              --query Status --output text 2>/dev/null) || status=Pending
-            case "$status" in
-              Success) exit 0 ;;
-              Failed|Cancelled|TimedOut|Cancelling)
-                aws ssm get-command-invocation --command-id "$command_id" --instance-id "$EC2_INSTANCE_ID" \
-                  --query '{Status:Status,Error:StandardErrorContent}'
-                exit 1 ;;
-            esac
-            sleep 5
-          done
-          echo "Timed out waiting for Systems Manager command $command_id" >&2
-          exit 1
+          printf -v command 'echo %s | base64 -d | bash -s -- %s %s' "$script" "$BACKEND_IMAGE" "$AWS_REGION"
+          if [[ -n "$SPRING_MAIL_HOST$SPRING_MAIL_PORT$SPRING_MAIL_USERNAME$SPRING_MAIL_PASSWORD$ALLOCA_INVITATIONS_FROM" ]]; then
+            bash deploy/aws/mail-env.sh >/dev/null
+            release="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            cert="$RUNNER_TEMP/mail-recipient.pem"
+            printf 'echo %s | base64 -d | bash -s -- %s' "$(base64 -w 0 deploy/aws/prepare-mail.sh)" "$release" \
+              | bash deploy/aws/ssm-command.sh >"$cert"
+            sealed=$(bash deploy/aws/mail-env.sh | openssl cms -encrypt -binary -outform DER -aes-256-gcm "$cert" | base64 -w 0)
+            command+=" $release $sealed"
+          else
+            echo "::notice::SMTP secrets are absent. Using the EC2 environment."
+          fi
+          printf '%s' "$command" | bash deploy/aws/ssm-command.sh
       - name: Deploy frontend and routing Worker to Cloudflare
         shell: bash
         env:

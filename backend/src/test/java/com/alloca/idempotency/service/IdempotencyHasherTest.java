@@ -18,6 +18,20 @@ class IdempotencyHasherTest {
     private final UUID bookingId = UUID.fromString("01933f10-0000-7000-8000-000000000004");
 
     @Test
+    void considersGuestMembershipButIgnoresOrderAndCase() {
+        var start = Instant.EPOCH;
+        var end = start.plusSeconds(3600);
+        var first = new BookingCreateRequest(resourceId, null, start, end, null,
+                java.util.List.of("a@example.test", "B@example.test"));
+        var replay = new BookingCreateRequest(resourceId, null, start, end, null,
+                java.util.List.of(" b@example.test ", "a@example.test"));
+        var other = new BookingCreateRequest(resourceId, null, start, end, null, java.util.List.of("a@example.test"));
+        assertThat(IdempotencyHasher.forCreateBooking(actorId, first))
+                .isEqualTo(IdempotencyHasher.forCreateBooking(actorId, replay))
+                .isNotEqualTo(IdempotencyHasher.forCreateBooking(actorId, other));
+    }
+
+    @Test
     @DisplayName("Create hash treats omitted userId identically to explicit self userId")
     void createHashNormalizesNullUserIdToActorId() {
         Instant start = Instant.parse("2030-06-10T02:00:00Z");

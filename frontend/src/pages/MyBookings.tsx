@@ -282,6 +282,10 @@ const BookingHistoryDialog = ({ id, onClose }: { id: string; onClose: () => void
       {result?.data && <><p className="font-medium">{result.data.resource.name} · {result.data.status}</p>
         <p className="text-xs text-[color:var(--theme-muted)]">Owner: {result.data.user.fullName} · Created by: {result.data.createdBy.fullName}</p>
         {result.data.cancelledBy && <p className="text-xs text-[color:var(--theme-muted)]">Cancelled by: {result.data.cancelledBy.fullName}</p>}
+        {!!result.data.attendees?.length && <div className="text-sm">
+          <p className="font-medium">Guests ({result.data.attendees.length})</p>
+          <ul className="break-all text-[color:var(--theme-muted)]">{result.data.attendees.map(email => <li key={email}>{email}</li>)}</ul>
+        </div>}
         <ol className="space-y-4">{result.data.statusHistory.map(entry => <li key={entry.id} className="border-l-2 border-[#D97757] pl-3 text-sm">
           <p className="font-medium">{entry.oldStatus ? `${entry.oldStatus} → ` : ''}{entry.newStatus}</p><p className="text-xs text-[color:var(--theme-muted)]">{formatBookingDate(entry.changedAt)} {businessTime(entry.changedAt)} · {entry.changedBy?.fullName ?? 'System'}</p>
           {entry.reason && <p className="text-xs mt-1">{entry.reason}</p>}
