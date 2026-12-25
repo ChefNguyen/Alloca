@@ -49,7 +49,7 @@ GitHub environment `aws-demo` chỉ cho `main` deploy. Role AWS tin cậy audien
 | `CLOUDFLARE_VPC_SERVICE_ID` | ID của `alloca-ec2-http` |
 | `CLOUDFLARE_API_TOKEN` (secret) | Token phát hành Worker |
 
-Chạy [Deploy Alloca to AWS and Cloudflare](../../.github/workflows/deploy-aws.yml) từ `main`. Workflow kiểm tra backend, frontend và Worker, rồi phát hành image ECR theo SHA, cập nhật backend bằng SSM và deploy Worker cùng frontend lên Cloudflare. Cuối cùng, workflow kiểm tra trang đầu, tải trực tiếp trang đặt chỗ và xác minh API trả HTTP 401 khi chưa đăng nhập.
+[Deploy Alloca to AWS and Cloudflare](../../.github/workflows/deploy-aws.yml) tự chạy sau khi CI thành công cho commit mới nhất trên `main`. Để triển khai lại, chọn **Run workflow** và nhánh `main`. Workflow kiểm tra backend, frontend và Worker, rồi phát hành image ECR theo SHA, cập nhật backend bằng SSM và deploy Worker cùng frontend lên Cloudflare. Cuối cùng, workflow kiểm tra trang đầu, tải trực tiếp trang đặt chỗ và xác minh API trả HTTP 401 khi chưa đăng nhập.
 
 ## 5. Nghiệm thu và rollback
 
