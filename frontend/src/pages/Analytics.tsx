@@ -2,6 +2,8 @@ import { AnalyticsRanking, BookingStatusFigure, BookingTrendFigure, WeekdayFigur
 import { WorkspaceSelection } from '@/components/layout/WorkspaceSelection';
 import { WorkspaceSelect } from '@/components/layout/WorkspaceFields';
 import React, { useEffect, useMemo, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import type { WorkspaceContext } from '@/components/layout/AppLayout';
 import { AnimatedMetric, Reveal } from '@/components/layout/WorkspaceMotion';
 import { useAuth } from '@/context/AuthContext';
 import { collectPages } from '@/lib/collectPages';
@@ -20,6 +22,7 @@ const reportDays = { '7d': 7, '30d': 30, '90d': 90 } as const;
 
 export const Analytics: React.FC = () => {
   const { user, role } = useAuth();
+  const { refreshRevision = 0 } = useOutletContext<Partial<WorkspaceContext> | null>() ?? {};
   const isAdmin = role === 'ADMIN';
   const isManager = role === 'MANAGER';
 
@@ -46,7 +49,7 @@ export const Analytics: React.FC = () => {
         .then((depts) => setDepartments(depts))
         .catch(() => {});
     }
-  }, [isAdmin]);
+  }, [isAdmin, refreshRevision]);
 
   // Load resources for dropdown (filtered by department if applicable)
   useEffect(() => {
@@ -62,7 +65,7 @@ export const Analytics: React.FC = () => {
       })
       .catch(() => { if (active) setResources([]); });
     return () => { active = false; };
-  }, [isAdmin, isManager, user?.department, selectedDeptId]);
+  }, [isAdmin, isManager, user?.department, selectedDeptId, refreshRevision]);
 
   // Effective department ID for querying analytics API
   const effectiveDeptId = useMemo(() => {
@@ -73,7 +76,7 @@ export const Analytics: React.FC = () => {
   }, [isManager, user?.department, selectedDeptId]);
 
   const canLoad = isAdmin || (isManager && !!effectiveDeptId);
-  const reportKey = JSON.stringify([user?.id, role, effectiveDeptId, selectedResourceId, reportPeriod, revision]);
+  const reportKey = JSON.stringify([user?.id, role, effectiveDeptId, selectedResourceId, reportPeriod, revision, refreshRevision]);
   const current = report?.key === reportKey ? report : undefined;
   const currentAlerts = alertReport?.key === reportKey ? alertReport : undefined;
   const metrics = useMemo(() => current?.metrics ?? [], [current]);

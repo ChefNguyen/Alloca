@@ -293,4 +293,37 @@ describe('personal calendar', () => {
     await within(screen.getByRole('complementary', { name: 'Monday 21 December' })).findByText('Project check-in');
     expect(listBookings).toHaveBeenCalledTimes(2);
   });
+
+  it('filters by resource type, renders cancelled bookings with cancelled styling, and updates day from Next 7 days', async () => {
+    const deskCancelled = {
+      ...reserve('desk-cancel', 'Desk standup', 'owner'),
+      status: 'CANCELLED' as const,
+      startTime: '2026-12-19T04:00:00Z',
+      endTime: '2026-12-19T05:00:00Z',
+      resource: { ...reserve('desk-cancel', 'Desk standup', 'owner').resource, id: 'res-desk', name: 'Focus Desk 04', type: 'DESK' as const },
+    };
+    const roomUpcoming = {
+      ...reserve('room-next', 'Design review', 'owner'),
+      startTime: '2026-12-21T02:00:00Z',
+      endTime: '2026-12-21T03:00:00Z',
+    };
+    vi.mocked(listBookings).mockResolvedValue(page([deskCancelled, roomUpcoming]));
+
+    renderPlanner(<MyCalendar />);
+    const agenda = screen.getByRole('complementary', { name: 'Saturday 19 December' });
+    const cancelledLink = await within(agenda).findByRole('link', { name: 'Focus Desk 04' });
+    expect(cancelledLink.getAttribute('data-cancelled')).toBe('true');
+
+    // Next 7 days counts only active (non-cancelled) bookings: 1 total (Monday 21 Dec).
+    const next7 = screen.getByRole('complementary', { name: 'Next 7 days' });
+    expect(next7.querySelector('.calendar-next7-total')?.textContent).toBe('1');
+
+    // Clicking Monday in Next 7 days selects Monday 21 December in the agenda.
+    fireEvent.click(within(next7).getByRole('button', { name: /Mon, Monday 21 December, 1 reservation/i }));
+    await within(screen.getByRole('complementary', { name: 'Monday 21 December' })).findByText('Design review');
+
+    // Filtering to Desks hides the room reservation on Monday and reveals 0 active in Next 7 days.
+    fireEvent.click(screen.getByRole('button', { name: 'Desks' }));
+    await within(screen.getByRole('complementary', { name: 'Monday 21 December' })).findByText('No reservations for this day.');
+  });
 });

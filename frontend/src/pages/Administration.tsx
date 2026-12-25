@@ -1,6 +1,8 @@
 import { WorkspaceSelection } from '@/components/layout/WorkspaceSelection';
 import { Reveal } from '@/components/layout/WorkspaceMotion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import type { WorkspaceContext } from '@/components/layout/AppLayout';
 import { FloorMapEditorModal } from '@/components/admin/FloorMapEditorModal';
 import { ResourceFormModal, ResourceFormValues } from '@/components/admin/ResourceFormModal';
 import { ResourceRowActions } from '@/components/admin/ResourceRowActions';
@@ -60,6 +62,7 @@ const describeError = (error: unknown): string => {
 };
 
 export const Administration: React.FC = () => {
+  const { refreshRevision = 0 } = useOutletContext<Partial<WorkspaceContext> | null>() ?? {};
   const [activeTab, setActiveTab] = useState<
     'resources' | 'zones' | 'users' | 'departments' | 'settings'
   >('resources');
@@ -94,7 +97,7 @@ export const Administration: React.FC = () => {
     }).catch(error => { if (active) setSettingsError(describeError(error)); })
       .finally(() => { if (active) setSettingsLoading(false); });
     return () => { active = false; };
-  }, [activeTab, settingsRevision]);
+  }, [activeTab, settingsRevision, refreshRevision]);
 
   const reloadSettings = () => {
     setSettingsLoading(true);
@@ -178,7 +181,7 @@ export const Administration: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [loadResources, loadUsers]);
+  }, [loadResources, loadUsers, refreshRevision]);
 
   const closeForm = () => {
     setEditing(undefined);

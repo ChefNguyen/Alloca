@@ -36,28 +36,32 @@ const timeAgo = (instant: string) => {
   return `${Math.floor(age / 1440)}d ago`;
 };
 
-export const NotificationBell: React.FC = () => {
+export const NotificationBell: React.FC<{ refreshRevision?: number }> = ({ refreshRevision = 0 }) => {
   const { user } = useAuth();
-  return <UserNotifications key={user?.id} userId={user?.id} />;
+  return <UserNotifications key={user?.id} userId={user?.id} refreshRevision={refreshRevision} />;
 };
 
-const UserNotifications = ({ userId }: { userId?: string }) => {
+const UserNotifications = ({ userId, refreshRevision = 0 }: { userId?: string; refreshRevision?: number }) => {
   const reduced = useWorkspaceReducedMotion();
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState<number | null>(null);
   const [countError, setCountError] = useState(false);
   const countPendingRefresh = useRef(false);
-  const [response, setResponse] = useState<{ key: string; items: NotificationRecord[]; last: boolean; failed?: boolean }>();
+  const [response, setResponse] = useState<{ key: string; scope: string; items: NotificationRecord[]; last: boolean; failed?: boolean }>();
   const [page, setPage] = useState(0);
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [pendingId, setPendingId] = useState<string | 'all' | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
-  const key = `${page}/${unreadOnly}/${revision}`;
+  const scope = `${page}/${unreadOnly}`;
+  const key = `${scope}/${revision}/${refreshRevision}`;
   const current = response?.key === key ? response : undefined;
-  const loading = saving || !current;
-  const items = current?.items ?? [];
-  const last = current?.last ?? true;
+  const visibleResponse = response && !response.failed ? response : undefined;
+  const initialLoading = !response || (response.failed && !current);
+  const refreshing = !initialLoading && !current;
+  const busy = pendingId !== null;
+  const items = visibleResponse?.items ?? [];
+  const last = visibleResponse?.last ?? true;
   const error = current?.failed ? 'Could not load notifications.' : saveError;
   const reload = () => {
     setSaveError(null);
@@ -97,34 +101,56 @@ const UserNotifications = ({ userId }: { userId?: string }) => {
   }, [userId, refreshCount]);
 
   useEffect(() => {
+    if (refreshRevision === 0) return;
+    if (countBusy.current === generation.current) countPendingRefresh.current = true;
+    else void refreshCount();
+  }, [refreshRevision, refreshCount]);
+
+  useEffect(() => {
     if (!open) return;
     let active = true; const version = getSessionVersion(); const request = generation.current;
     notificationApi.list(page, unreadOnly ? false : undefined).then(result => {
       if (active && getSessionVersion() === version && generation.current === request) {
-        if (result.items.length === 0 && page > 0) { setPage(current => current - 1); return; }
-        setResponse({ key, items: result.items, last: result.page.last });
+        if (result.items.length === 0 && page > 0) { setPage(currentPage => currentPage - 1); return; }
+        setResponse({ key, scope, items: result.items, last: result.page.last });
       }
     }).catch(() => {
       if (active && getSessionVersion() === version && generation.current === request) {
-        setResponse({ key, items: [], last: true, failed: true });
+        setResponse({ key, scope, items: [], last: true, failed: true });
       }
     });
     void refreshCount();
     return () => { active = false; };
-  }, [open, page, unreadOnly, key, refreshCount]);
+  }, [open, page, unreadOnly, key, scope, refreshCount]);
 
   const mutate = async (id?: string) => {
     const version = getSessionVersion(); const request = generation.current;
-    setSaveError(null); setSaving(true);
+    setSaveError(null);
+    setPendingId(id ?? 'all');
     try {
       if (id) await notificationApi.markRead(id); else await notificationApi.markAllRead();
       if (getSessionVersion() === version && generation.current === request) {
+        setResponse(previous => {
+          if (!previous || previous.failed) return previous;
+          const nextItems = id
+            ? unreadOnly
+              ? previous.items.filter(item => item.id !== id)
+              : previous.items.map(item => (item.id === id ? { ...item, isRead: true } : item))
+            : unreadOnly
+              ? []
+              : previous.items.map(item => ({ ...item, isRead: true }));
+          return { ...previous, items: nextItems };
+        });
+        setCount(previous => {
+          if (previous === null) return previous;
+          return id ? Math.max(0, previous - 1) : 0;
+        });
         reload();
         if (countBusy.current === request) countPendingRefresh.current = true;
         else void refreshCount();
       }
     } catch { if (getSessionVersion() === version && generation.current === request) setSaveError('Could not update notifications. Please retry.'); }
-    finally { if (getSessionVersion() === version && generation.current === request) setSaving(false); }
+    finally { if (getSessionVersion() === version && generation.current === request) setPendingId(null); }
   };
 
   return <Popover.Root open={open} onOpenChange={next => { if (next) reload(); setOpen(next); }}>
@@ -141,46 +167,52 @@ const UserNotifications = ({ userId }: { userId?: string }) => {
         <motion.div {...popoverMotion(Boolean(reduced))}>
           <header className="notification-header">
             <h2>Notifications</h2>
-            <button type="button" disabled={loading || count === 0} onClick={() => void mutate()}>Mark all as read</button>
+            <button type="button" disabled={initialLoading || busy || count === 0} onClick={() => void mutate()}>
+              {pendingId === 'all' ? 'Marking…' : 'Mark all as read'}
+            </button>
           </header>
-          <div className="notification-scroll" aria-busy={loading}>
-            {loading && <p className="notification-message" role="status">Loading…</p>}
+          <div className="notification-scroll" aria-busy={initialLoading || busy}>
+            {initialLoading && <p className="notification-message" role="status">Loading…</p>}
             {error && <p className="notification-message" role="alert">
               {error} <button type="button" onClick={reload}>Retry</button>
             </p>}
-            {!loading && !error && !items.length && <p className="notification-message">
+            {!initialLoading && !refreshing && !error && !items.length && <p className="notification-message">
               {unreadOnly ? 'No unread notifications.' : 'No notifications yet.'}
             </p>}
-            {!error && <ul className="notification-list">
-              {items.map(item => {
-                const Icon = notificationIcons[item.type] ?? Bell;
-                const message = displayMessage(item);
-                const content = <>
-                  <span className="notification-icon"><Icon aria-hidden="true" size={18} /></span>
-                  <span className="notification-copy">
-                    <strong>{item.title}</strong>
-                    <span className="notification-description" title={message}>{message}</span>
-                  </span>
-                  <time dateTime={item.createdAt}>{timeAgo(item.createdAt)}</time>
-                </>;
-                return <li key={item.id}>
-                  {item.isRead ? <div className="notification-row">{content}</div> :
-                    <button type="button" className="notification-row" data-unread disabled={loading}
-                      aria-label={`Mark ${item.title} as read`} onClick={() => void mutate(item.id)}>
-                      <span className="sr-only">Unread</span>
-                      {content}
-                    </button>}
-                </li>;
-              })}
-            </ul>}
+            {!initialLoading && !error && items.length > 0 && (
+              <ul className="notification-list" data-refreshing={refreshing && response?.scope !== scope ? 'true' : undefined}>
+                {items.map(item => {
+                  const Icon = notificationIcons[item.type] ?? Bell;
+                  const message = displayMessage(item);
+                  const rowPending = pendingId === item.id || pendingId === 'all';
+                  const content = <>
+                    <span className="notification-icon"><Icon aria-hidden="true" size={18} /></span>
+                    <span className="notification-copy">
+                      <strong>{item.title}</strong>
+                      <span className="notification-description">{message}</span>
+                    </span>
+                    <time dateTime={item.createdAt}>{timeAgo(item.createdAt)}</time>
+                  </>;
+                  return <li key={item.id}>
+                    {item.isRead ? <div className="notification-row">{content}</div> :
+                      <button type="button" className="notification-row" data-unread data-pending={rowPending ? 'true' : undefined}
+                        disabled={busy} aria-busy={rowPending || undefined}
+                        aria-label={`Mark ${item.title} as read`} onClick={() => void mutate(item.id)}>
+                        <span className="sr-only">Unread</span>
+                        {content}
+                      </button>}
+                  </li>;
+                })}
+              </ul>
+            )}
           </div>
           <footer className="notification-footer">
             <label><input type="checkbox" checked={unreadOnly}
               onChange={event => { setUnreadOnly(event.target.checked); setPage(0); reload(); }} /> Unread only</label>
             {(page > 0 || !last) && <div className="notification-pages">
-              <button type="button" disabled={page === 0 || loading} onClick={() => setPage(p => p - 1)}>Previous</button>
+              <button type="button" disabled={page === 0 || initialLoading || busy} onClick={() => setPage(p => p - 1)}>Previous</button>
               <span>Page {page + 1}</span>
-              <button type="button" disabled={last || loading} onClick={() => setPage(p => p + 1)}>Next</button>
+              <button type="button" disabled={last || initialLoading || busy} onClick={() => setPage(p => p + 1)}>Next</button>
             </div>}
           </footer>
         </motion.div>
