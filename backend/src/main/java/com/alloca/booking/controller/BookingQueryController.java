@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -37,7 +38,17 @@ public class BookingQueryController {
         return service.list(principal, new BookingSearchFilter(from, to, resourceId, userId, departmentId, status), page, size, sort);
     }
 
-    @Operation(summary = "Get booking detail by ID")
+    @Operation(summary = "Count bookings by status", description = "Uses the same owner and department permissions as the booking list, across all pages and statuses.")
+    @GetMapping("/status-counts")
+    public Map<BookingStatus, Long> statusCounts(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            @RequestParam(required = false) UUID userId) {
+        return service.statusCounts(principal, new BookingSearchFilter(from, to, null, userId, null, null));
+    }
+
+    @Operation(summary = "Get booking detail by ID", description = "Includes guest addresses only within the authorized booking scope.")
     @GetMapping("/{bookingId}")
     public BookingDetailResponse get(@PathVariable UUID bookingId, @AuthenticationPrincipal UserPrincipal principal) {
         return service.get(bookingId, principal);

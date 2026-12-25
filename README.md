@@ -19,7 +19,31 @@ documents that define the team backlog, API contract, data model, and diagrams.
 
 ## Run locally
 
-### Frontend
+### One command from the repository root (Recommended)
+
+Start both the backend (`http://localhost:8080`) and frontend (`http://localhost:5173`) together from the root directory:
+
+```powershell
+# PowerShell / Windows
+.\dev.ps1
+```
+
+```bash
+# macOS / Linux / Git Bash
+./dev.sh
+```
+
+Or via root npm scripts:
+
+```powershell
+npm run dev           # both services
+npm run dev:backend   # backend only
+npm run dev:frontend  # frontend only
+```
+
+### Run services separately
+
+#### Frontend
 
 ```powershell
 cd frontend
@@ -29,7 +53,7 @@ npm run dev
 
 Use `npm run lint` and `npm run build` before opening a pull request.
 
-### Backend
+#### Backend
 
 ```powershell
 .\backend\mvnw.cmd -f .\backend\pom.xml spring-boot:run
@@ -75,6 +99,25 @@ No Map Zone) so resources can be created in the Administration page.
 > These passwords are public. Use them only against a local or throwaway database and never
 > seed them into a shared, staging or production environment. Seed data lives in
 > `backend/scripts/dev-seed.sql` and is intentionally not a Flyway migration.
+
+## Booking verification
+
+Use JDK 17, Node 24, Docker and PowerShell 7 for the full regression run. Windows uses installed Chrome. On Linux, install Chromium with `npx playwright install --with-deps chromium` from `frontend` first.
+
+```powershell
+.\backend\mvnw.cmd -f backend/pom.xml verify
+npm --prefix frontend ci
+npm --prefix frontend run build
+pwsh -File scripts/test-booking-live.ps1 -Browser
+```
+
+The script uses a disposable PostgreSQL container on loopback, plus a local application server and Vite preview. It needs free ports 15436, 18083 and 15173. Add `-Benchmark` to measure dashboard reads against the local fixture.
+
+Flyway V9 stores room guests in the same transaction as the reservation.
+
+## Public availability
+
+Run `node deploy/check-availability.mjs` with Node 24 for a read-only production check. The [scheduled workflow](.github/workflows/availability.yml) runs every ten minutes once present on the default branch with Actions enabled. It checks the SPA root and the expected JSON rejection from the protected resources endpoint. Three failed attempts fail the workflow. Delivery of failure notifications depends on GitHub Actions notification settings. This check does not verify database access or signed-in requests.
 
 ## Deploy trên AWS và Cloudflare
 

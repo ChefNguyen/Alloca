@@ -1,7 +1,7 @@
 import { AnalyticsRanking, BookingStatusFigure, BookingTrendFigure, WeekdayFigure } from '@/components/analytics/AnalyticsFigures';
 import { WorkspaceSelection } from '@/components/layout/WorkspaceSelection';
 import { WorkspaceSelect } from '@/components/layout/WorkspaceFields';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatedMetric, Reveal } from '@/components/layout/WorkspaceMotion';
 import { useAuth } from '@/context/AuthContext';
 import { collectPages } from '@/lib/collectPages';
@@ -31,16 +31,13 @@ export const Analytics: React.FC = () => {
   );
   const [selectedResourceId, setSelectedResourceId] = useState<string>('');
 
-  const [metrics, setMetrics] = useState<UtilizationMetric[]>([]);
-  const [trendPoints, setTrendPoints] = useState<BookingTrendPoint[]>([]);
-  const [alerts, setAlerts] = useState<UtilizationAlert[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [alertsLoading, setAlertsLoading] = useState(true);
-  const [alertsUnavailable, setAlertsUnavailable] = useState(false);
-  const [exporting, setExporting] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [report, setReport] = useState<{
+    key: string; metrics: UtilizationMetric[]; points: BookingTrendPoint[]; error?: string;
+  }>();
+  const [alertReport, setAlertReport] = useState<{ key: string; items: UtilizationAlert[]; failed?: boolean }>();
+  const [exporting, setExporting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const reportRequest = useRef(0);
 
   // Load department list for admin
   useEffect(() => {
@@ -75,74 +72,56 @@ export const Analytics: React.FC = () => {
     return selectedDeptId || undefined;
   }, [isManager, user?.department, selectedDeptId]);
 
-  // Fetch live telemetry, trends, and alerts
-  const loadData = useCallback(async () => {
-    const request = ++reportRequest.current;
-    const isCurrent = () => request === reportRequest.current;
-    if (isManager && !user?.department) {
-      setLoading(false);
-      setAlertsLoading(false);
-      setAlerts([]);
-      setAlertsUnavailable(false);
-      return;
-    }
-
-    setLoading(true);
-    setAlertsLoading(true);
-    setAlerts([]);
-    setAlertsUnavailable(false);
-    setError(null);
+  const canLoad = isAdmin || (isManager && !!effectiveDeptId);
+  const reportKey = JSON.stringify([user?.id, role, effectiveDeptId, selectedResourceId, reportPeriod, revision]);
+  const current = report?.key === reportKey ? report : undefined;
+  const currentAlerts = alertReport?.key === reportKey ? alertReport : undefined;
+  const metrics = useMemo(() => current?.metrics ?? [], [current]);
+  const trendPoints = current?.points ?? [];
+  const alerts = useMemo(() => currentAlerts?.items ?? [], [currentAlerts]);
+  const loading = canLoad && !current;
+  const alertsLoading = canLoad && !currentAlerts;
+  const alertsUnavailable = currentAlerts?.failed;
+  const error = current?.error;
+  const loadData = () => {
     setActionError(null);
+    setRevision(value => value + 1);
+  };
 
+  useEffect(() => {
+    if (!canLoad) return;
+    let active = true;
     const todayStr = businessDate();
     const fromStr = dateAfter(todayStr, -reportDays[reportPeriod]);
     const scope = { departmentId: effectiveDeptId, resourceId: selectedResourceId || undefined };
     const reportScope = { ...scope, from: fromStr, to: todayStr };
 
     // Alerts paginate separately so slow or unavailable alerts cannot block the charts.
-    void collectPages(page => analyticsApi.getAlerts({ ...scope, page, size: 100 }), isCurrent)
-      .then(scopedAlerts => {
-        if (isCurrent()) setAlerts(scopedAlerts);
-      })
-      .catch(() => {
-        if (isCurrent()) setAlertsUnavailable(true);
-      })
-      .finally(() => {
-        if (isCurrent()) setAlertsLoading(false);
-      });
+    void collectPages(page => analyticsApi.getAlerts({ ...scope, page, size: 100 }), () => active)
+      .then(items => { if (active) setAlertReport({ key: reportKey, items }); })
+      .catch(() => { if (active) setAlertReport({ key: reportKey, items: [], failed: true }); });
 
-    try {
-      const [utilRes, trendRes] = await Promise.all([
-        analyticsApi.getUtilization(reportScope),
-        analyticsApi.getBookingTrends(reportScope),
-      ]);
-
-      if (!isCurrent()) return;
-      setMetrics(utilRes.metrics || []);
-      setTrendPoints(trendRes.points || []);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setMetrics([]);
-      setTrendPoints([]);
-      const msg = err instanceof Error ? err.message : 'Failed to load analytics telemetry';
-      setError(msg);
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
-  }, [effectiveDeptId, isManager, user?.department, reportPeriod, selectedResourceId]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+    void Promise.all([
+      analyticsApi.getUtilization(reportScope),
+      analyticsApi.getBookingTrends(reportScope),
+    ]).then(([utilization, trends]) => {
+      if (active) setReport({ key: reportKey, metrics: utilization.metrics, points: trends.points });
+    }).catch((err: unknown) => {
+      const error = err instanceof Error ? err.message : 'Failed to load analytics telemetry';
+      if (active) setReport({ key: reportKey, metrics: [], points: [], error });
+    });
+    return () => { active = false; };
+  }, [reportKey, canLoad, effectiveDeptId, reportPeriod, selectedResourceId]);
 
   // Acknowledge alert
   const handleAcknowledge = async (alertId: string) => {
     setActionError(null);
     try {
       const updated = await analyticsApi.acknowledgeAlert(alertId);
-      setAlerts((prev) =>
-        prev.map((a) => (a.id === alertId ? { ...a, status: updated.status, acknowledgedAt: updated.acknowledgedAt } : a))
-      );
+      setAlertReport(prev => prev?.key === reportKey ? {
+        ...prev,
+        items: prev.items.map(a => a.id === alertId ? { ...a, status: updated.status, acknowledgedAt: updated.acknowledgedAt } : a),
+      } : prev);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to acknowledge alert';
       setActionError(msg);
@@ -214,7 +193,7 @@ export const Analytics: React.FC = () => {
       <div className="analytics-toolbar">
         <WorkspaceSelection label="Report period" value={reportPeriod} onChange={period => {
           if (period === reportPeriod) return;
-          setLoading(true);
+          setActionError(null);
           setReportPeriod(period);
         }}
           options={[
@@ -235,6 +214,7 @@ export const Analytics: React.FC = () => {
               <WorkspaceSelect aria-label="Department"
                 value={selectedDeptId}
                 onChange={(e) => {
+                  setActionError(null);
                   setSelectedDeptId(e.target.value);
                   setSelectedResourceId('');
                   setResources([]);
@@ -265,7 +245,7 @@ export const Analytics: React.FC = () => {
             </label>
             <WorkspaceSelect aria-label="Resource"
               value={selectedResourceId}
-              onChange={(e) => setSelectedResourceId(e.target.value)}
+              onChange={e => { setActionError(null); setSelectedResourceId(e.target.value); }}
               className="px-3 py-1.5 bg-[var(--theme-input)] border border-[var(--theme-border)] rounded-[6px] text-xs font-medium text-[color:var(--theme-ink)] focus:outline-none focus:border-[#D97757]"
             >
               <option value="">All Spaces</option>
@@ -425,18 +405,18 @@ export const Analytics: React.FC = () => {
 
         <Reveal index={6} className="analytics-chart analytics-figure-card col-span-12 md:col-span-7">
           <div>
+            <h2 className="analytics-chart-title">Bookings by weekday</h2>
+            <p className="analytics-chart-note">Bookings grouped by start day</p>
+          </div>
+          <WeekdayFigure points={trendPoints} loading={loading} />
+        </Reveal>
+
+        <Reveal index={7} className="analytics-chart analytics-figure-card col-span-12 md:col-span-5">
+          <div>
             <h2 className="analytics-chart-title">Most booked spaces</h2>
             <p className="analytics-chart-note">Top 6 by share of operating time booked</p>
           </div>
           <AnalyticsRanking metrics={metrics} loading={loading} />
-        </Reveal>
-
-        <Reveal index={7} className="analytics-chart analytics-figure-card analytics-weekday col-span-12 md:col-span-5">
-          <div>
-            <h2 className="analytics-chart-title">Bookings by weekday</h2>
-            <p className="analytics-chart-note">Confirmed and completed bookings by start day</p>
-          </div>
-          <WeekdayFigure points={trendPoints} loading={loading} />
         </Reveal>
 
         <div className="analytics-chart bg-[var(--theme-card)] shadow-card space-y-4 col-span-12 lg:col-span-8 lg:col-start-1 lg:row-start-3">
@@ -464,7 +444,7 @@ export const Analytics: React.FC = () => {
                 {metrics.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-8 text-center">
-                      No resources matching the current scope
+                      {loading ? 'Loading resources…' : error ? 'Utilization unavailable' : 'No resources matching the current scope'}
                     </td>
                   </tr>
                 ) : (
@@ -487,13 +467,13 @@ export const Analytics: React.FC = () => {
                           ) : (
                             <div className="flex items-center gap-2.5">
                               <span
-                                className={`font-bold ${
+                                className={`w-14 shrink-0 text-right font-bold ${
                                   isExceeded ? 'text-[#E8622A]' : 'text-[color:var(--theme-ink)]'
                                 }`}
                               >
                                 {m.utilizationPercent}%
                               </span>
-                              <div className="w-24 h-2 bg-[var(--theme-page)] rounded-[4px] overflow-hidden">
+                              <div className="w-24 shrink-0 h-2 bg-[var(--theme-page)] rounded-[4px] overflow-hidden">
                                 <div
                                   style={{ width: `${Math.min(m.utilizationPercent, 100)}%` }}
                                   className={`h-full rounded-[4px] ${

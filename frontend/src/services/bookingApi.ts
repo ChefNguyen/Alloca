@@ -17,7 +17,7 @@ export interface BookingFilters {
 export interface Availability {
   resourceId: string; date: string; timezone: string; resourceStatus: string;
   operatingWindows: TimeSlot[]; availableSlots: TimeSlot[];
-  reservedSlots?: TimeSlot[]; invitationsEnabled?: boolean;
+  reservedSlots?: TimeSlot[];
 }
 export interface TimeSlot { startTime: string; endTime: string }
 export interface CreateBookingInput {
@@ -32,6 +32,8 @@ const query = (params: object) => {
 };
 export const listBookings = (filters: BookingFilters = {}) =>
   apiRequest<BookingPage>(`/api/v1/bookings?${query(filters)}`);
+export const getBookingStatusCounts = (filters: Pick<BookingFilters, 'from' | 'to' | 'userId'>) =>
+  apiRequest<Record<BookingStatus, number>>(`/api/v1/bookings/status-counts?${query(filters)}`);
 export const getBooking = (id: string) => apiRequest<BookingDetails>(`/api/v1/bookings/${encodeURIComponent(id)}`);
 export const getBookingHistory = (id: string) =>
   apiRequest<BookingStatusHistory[]>(`/api/v1/bookings/${encodeURIComponent(id)}/history`);

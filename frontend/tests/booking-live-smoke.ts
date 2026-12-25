@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { apiRequest, apiRequestRaw, ApiError } from '../src/lib/api.ts';
 import { analyticsApi } from '../src/services/analyticsApi.ts';
 import {
-  checkZoneMapIntervalAvailability, createDepartment, createResource, createZone, deleteResource,
+  checkZoneMapIntervalAvailability, getCurrentAvailability, createDepartment, createResource, createZone, deleteResource,
   deleteZoneFloorMap, getResource, getSchedules, getZoneMapDailyAvailability, listResources,
   replaceSchedules, updateDepartment, updateResource, updateResourceStatus, updateZone, uploadZoneFloorMap,
 } from '../src/services/resourceApi.ts';
@@ -11,7 +11,7 @@ import type { DayOfWeek } from '../src/types/api.ts';
 import { login } from '../src/services/authApi.ts';
 import { loadSession } from '../src/lib/authStorage.ts';
 import { businessDate, dateAfter } from '../src/lib/bookingTime.ts';
-import { createBooking, generateIdempotencyKey, listBookings, getBooking, getBookingHistory, getAvailability, cancelBooking, searchBookingResources } from '../src/services/bookingApi.ts';
+import { createBooking, generateIdempotencyKey, getBookingStatusCounts, listBookings, getBooking, getBookingHistory, getAvailability, cancelBooking, searchBookingResources } from '../src/services/bookingApi.ts';
 import { notificationApi } from '../src/services/notificationApi.ts';
 
 // Run only through scripts/test-booking-live.ps1, which owns the isolated database/server.
@@ -25,6 +25,11 @@ globalThis.fetch = (path, init = {}) => nativeFetch(new URL(String(path), base),
 await login('booking-smoke-owner', 'Only-Smoke-123!');
 const ownerId = loadSession()?.user?.id;
 assert.equal(ownerId, '00000000-0000-0000-0000-000000000101');
+const checkHealth = async () => {
+  const result = await apiRequest<{ status: string }>('/actuator/health');
+  assert.equal(result.status, 'UP');
+};
+await checkHealth();
 const resources = await searchBookingResources('Live smoke');
 assert.equal(resources.items.length, 1);
 const resourceId = resources.items[0].id;
@@ -61,6 +66,7 @@ await assert.rejects(notificationApi.getSettings(), (error: any) => error.status
 const listed = await listBookings({ userId: ownerId, size: 10 });
 assert.equal(listed.page.totalElements, 1);
 assert.equal(listed.items[0].id, saved.id);
+assert.deepEqual(await getBookingStatusCounts({ userId: ownerId }), { CONFIRMED: 1, COMPLETED: 0, CANCELLED: 0 });
 const details = await getBooking(saved.id);
 assert.equal(details.statusHistory.length, 1);
 assert.equal(details.statusHistory[0].newStatus, 'CONFIRMED');
@@ -74,6 +80,7 @@ const cancelReplayRes = await apiRequestRaw(`/api/v1/bookings/${saved.id}/cancel
 assert.equal(cancelReplayRes.status, 204);
 assert.equal(cancelReplayRes.headers.get('Idempotency-Replayed'), 'true');
 assert.equal((await getBooking(saved.id)).status, 'CANCELLED');
+assert.deepEqual(await getBookingStatusCounts({ userId: ownerId }), { CONFIRMED: 0, COMPLETED: 0, CANCELLED: 1 });
 const history = await getBookingHistory(saved.id);
 assert.equal(history.length, 2);
 assert.equal(history[1].newStatus, 'CANCELLED');
@@ -185,6 +192,7 @@ assert.equal((await analyticsApi.getBookingTrends(report)).points[0].confirmedCo
 assert.doesNotMatch(await (await analyticsApi.exportUtilizationCsv(mismatch)).blob.text(), /Concurrency Lab/);
 assert.match(await (await analyticsApi.exportUtilizationCsv(report)).blob.text(), /Concurrency Lab/);
 await updateResourceStatus(room.id, 'SUSPENDED');
+assert.equal((await getCurrentAvailability()).find(item => item.resourceId === room.id)?.state, 'SUSPENDED');
 assert.equal((await marker()).availability, 'UNAVAILABLE_SUSPENDED');
 await assert.rejects(deleteResource(room.id), statusIs(409));
 await cancelBooking(winner.id, 'End of test');
@@ -194,5 +202,7 @@ await deleteZoneFloorMap(zone.id);
 assert.equal((await page()).items[0].mapPosition, null);
 await deleteResource(room.id);
 await assert.rejects(getResource(room.id), statusIs(404));
+assert.ok(!(await getCurrentAvailability()).some(item => item.resourceId === room.id));
+await checkHealth();
 assert.equal((await getBookingHistory(winner.id)).length, 2);
 console.log('PASS: department scope, schedules, map, reports/CSV, suspension, cancellation and soft deletion.');

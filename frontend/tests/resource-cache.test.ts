@@ -38,3 +38,11 @@ test('an older response cannot repopulate the cache after a successful write', a
   await before;
   assert.equal((await listResources()).items[0].status, 'SUSPENDED');
 });
+
+test('live directory reads bypass the shared cache without replacing its contents', async () => {
+  let reads = 0;
+  globalThis.fetch = async () => Response.json({ items: [{ name: String(++reads) }] });
+  assert.equal((await listResources()).items[0].name, '1');
+  assert.equal((await listResources({}, 'no-store')).items[0].name, '2');
+  assert.equal((await listResources()).items[0].name, '1');
+});

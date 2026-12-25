@@ -1,0 +1,9 @@
+{
+  "name": "alloca-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:backend": "node scripts/dev.mjs --backend-only",
+    "dev:frontend": "node scripts/dev.mjs --frontend-only"
+  }
+}

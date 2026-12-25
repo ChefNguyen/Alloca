@@ -6,7 +6,6 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 interface AttendeeProps {
   disabled: boolean;
   limit: number;
-  invitationsEnabled: boolean;
   attendees: string[];
   setAttendees: (addresses: string[]) => void;
   email: string;
@@ -14,7 +13,7 @@ interface AttendeeProps {
 }
 
 export function ReservationAttendees({
-  disabled, limit, invitationsEnabled, attendees, setAttendees, email, setEmail,
+  disabled, limit, attendees, setAttendees, email, setEmail,
 }: AttendeeProps) {
   const id = useId();
   const full = attendees.length >= limit;
@@ -62,7 +61,7 @@ export function ReservationAttendees({
       </ul>}
       <p id={`${id}-note`} className="reservation-note">
         {attendees.length}/{limit} guests · {full ? 'Guest limit reached. ' : email.trim() && !error ? 'Press Enter to add this guest. ' : ''}
-        {invitationsEnabled ? 'Guests receive calendar invitations and cancellation emails.' : 'Guests are saved without email invitations.'}
+        Guests are saved without email invitations.
       </p>
     </div>
   </div>;

@@ -532,6 +532,28 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /resources/availability-now:
+    get:
+      tags: [Resources]
+      operationId: getCurrentAvailability
+      summary: Trạng thái sử dụng hiện tại của từng tài nguyên
+      description: Tính theo giờ máy chủ tại Asia/Ho_Chi_Minh, gồm giờ mở cửa và mọi booking CONFIRMED đang diễn ra. Không trả thông tin người đặt hoặc tài nguyên đã xóa.
+      x-roles: [EMPLOYEE, MANAGER, ADMIN]
+      responses:
+        '200':
+          description: Trạng thái tại thời điểm truy vấn
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [resourceId, state]
+                  properties:
+                    resourceId: { type: string, format: uuid }
+                    state: { type: string, enum: [AVAILABLE, BOOKED, CLOSED, SUSPENDED] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /resources/{resourceId}:
     parameters:
       - { $ref: '#/components/parameters/ResourceId' }
@@ -1066,6 +1088,32 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
 
+  /bookings/status-counts:
+    get:
+      tags: [Bookings]
+      operationId: getBookingStatusCounts
+      summary: Tổng booking theo từng trạng thái
+      description: Cùng phạm vi quyền và điều kiện giao khoảng thời gian như GET /bookings, không phụ thuộc trang hoặc trạng thái đang lọc.
+      x-roles: [EMPLOYEE, MANAGER, ADMIN]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: userId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Số lượng trên tất cả các trang
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [CONFIRMED, COMPLETED, CANCELLED]
+                properties:
+                  CONFIRMED: { type: integer, format: int64, minimum: 0 }
+                  COMPLETED: { type: integer, format: int64, minimum: 0 }
+                  CANCELLED: { type: integer, format: int64, minimum: 0 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /bookings/{bookingId}:
     parameters:
       - { $ref: '#/components/parameters/BookingId' }
@@ -1601,7 +1649,7 @@ components:
         endTime: { type: string, format: date-time }
     ResourceAvailability:
       type: object
-      required: [resourceId, date, timezone, resourceStatus, operatingWindows, availableSlots, reservedSlots, invitationsEnabled]
+      required: [resourceId, date, timezone, resourceStatus, operatingWindows, availableSlots, reservedSlots]
       properties:
         resourceId: { type: string, format: uuid }
         date: { type: string, format: date }
@@ -1613,7 +1661,6 @@ components:
         availableSlots:
           type: array
           items: { $ref: '#/components/schemas/TimeSlot' }
-        invitationsEnabled: { type: boolean, description: Calendar email is configured for new room guests. }
         reservedSlots:
           type: array
           description: Confirmed reservation ranges clipped to the requested business day. Empty for suspended resources, dates outside the booking window, and days without operating hours.

@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Dashboard } from '../src/pages/Dashboard';
 import * as resourceApi from '../src/services/resourceApi';
@@ -22,7 +22,7 @@ vi.mock('react-router-dom', async (original) => ({
 }));
 
 vi.mock('../src/services/resourceApi', () => ({
-  listResources: vi.fn(),
+  listResources: vi.fn(), getCurrentAvailability: vi.fn(),
 }));
 
 vi.mock('../src/services/bookingApi', () => ({
@@ -84,6 +84,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   state.role = 'EMPLOYEE';
   vi.mocked(bookingApi.generateIdempotencyKey).mockReturnValue('dash-idem-1');
+  vi.mocked(resourceApi.getCurrentAvailability).mockResolvedValue([
+    { resourceId: 'res-1', state: 'AVAILABLE' }, { resourceId: 'res-2', state: 'AVAILABLE' },
+  ]);
   vi.mocked(resourceApi.listResources).mockResolvedValue({
     items: [mockResource1, mockResource2],
     page: { number: 0, size: 100, totalElements: 2, totalPages: 1, first: true, last: true },
@@ -265,4 +268,102 @@ describe('Dashboard component with live API integration', () => {
 
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
+});
+
+it.each(['BOOKED', 'CLOSED', 'SUSPENDED'] as const)('uses live %s state even outside personal booking scope', async state => {
+  vi.mocked(resourceApi.getCurrentAvailability).mockResolvedValue([
+    { resourceId: 'res-1', state }, { resourceId: 'res-2', state: 'AVAILABLE' },
+  ]);
+  render(<MemoryRouter><Dashboard /></MemoryRouter>);
+  await screen.findByTitle('Boardroom West 301');
+  expect(screen.getByText('Free: 1 unit')).toBeTruthy();
+  expect(screen.getByText('50% ready')).toBeTruthy();
+  expect(screen.getByText(state[0] + state.slice(1).toLowerCase())).toBeTruthy();
+});
+
+it('distinguishes failed telemetry, utilization and trends from empty values and recovers', async () => {
+  state.role = 'ADMIN';
+  vi.mocked(bookingApi.listBookings).mockRejectedValueOnce(new Error('offline'));
+  vi.mocked(analyticsApi.getUtilization).mockRejectedValueOnce(new Error('offline'));
+  vi.mocked(analyticsApi.getBookingTrends).mockRejectedValueOnce(new Error('offline'));
+  render(<MemoryRouter><Dashboard /></MemoryRouter>);
+  await screen.findByTitle('Boardroom West 301');
+  expect(screen.queryByText('No upcoming bookings today')).toBeNull();
+  expect(screen.queryByText('0%')).toBeNull();
+  expect(screen.queryByText('Avg 0 / day')).toBeNull();
+  expect(screen.getByRole('alert').textContent).toMatch(/bookings.*utilization.*trends/i);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByText('65%');
+  expect(screen.getByText(/Sarah Chen/)).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('does not report a free room when availability fails', async () => {
+  vi.mocked(resourceApi.getCurrentAvailability).mockRejectedValueOnce(new Error('offline'));
+  render(<MemoryRouter><Dashboard /></MemoryRouter>);
+  await screen.findByTitle('Boardroom West 301');
+  expect(screen.queryByText(/Free:/)).toBeNull();
+  expect(screen.getByRole('alert').textContent).toMatch(/availability/i);
+  expect(screen.queryByRole('button', { name: 'Book now' })).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'View times' })).toHaveLength(2);
+});
+
+it('offers other times for occupied spaces and blocks a live suspension even with a stale directory', async () => {
+  vi.mocked(resourceApi.getCurrentAvailability).mockResolvedValue([
+    { resourceId: 'res-1', state: 'SUSPENDED' }, { resourceId: 'res-2', state: 'BOOKED' },
+  ]);
+  render(<MemoryRouter><Dashboard /></MemoryRouter>);
+  await screen.findByTitle('Boardroom West 301');
+  expect(screen.queryByRole('button', { name: 'Book now' })).toBeNull();
+  expect((screen.getByRole('button', { name: 'Book this Space' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'Confirm Allocation' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'View times' }));
+  expect(await screen.findByRole('dialog')).toBeTruthy();
+});
+
+it('polls while visible and refreshes immediately on return', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  try {
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    await screen.findByTitle('Boardroom West 301');
+    await act(() => vi.advanceTimersByTimeAsync(30000));
+    expect(bookingApi.listBookings).toHaveBeenCalledTimes(2);
+    visibility.mockReturnValue('hidden');
+    await act(() => vi.advanceTimersByTimeAsync(30000));
+    expect(bookingApi.listBookings).toHaveBeenCalledTimes(2);
+    visibility.mockReturnValue('visible');
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(resourceApi.getCurrentAvailability).toHaveBeenCalledTimes(3);
+  } finally {
+    cleanup();
+    visibility.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+it('keeps the newest availability after an older response arrives late', async () => {
+  const slow = Promise.withResolvers<resourceApi.CurrentAvailability[]>();
+  vi.mocked(resourceApi.getCurrentAvailability).mockReturnValueOnce(slow.promise);
+  render(<MemoryRouter><Dashboard /></MemoryRouter>);
+  await screen.findByTitle('Boardroom West 301');
+  expect(screen.getByText('Loading availability…')).toBeTruthy();
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(await screen.findByText('Free: 2 units')).toBeTruthy();
+  await act(async () => slow.resolve([{ resourceId: 'res-1', state: 'BOOKED' }]));
+  expect(screen.getByText('Free: 2 units')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('shows empty results only after successful requests', async () => {
+  state.role = 'ADMIN';
+  vi.mocked(bookingApi.listBookings).mockResolvedValue({
+    items: [], page: { number: 0, size: 100, totalElements: 0, totalPages: 0, first: true, last: true },
+  });
+  vi.mocked(analyticsApi.getUtilization).mockResolvedValue({ from: '', to: '', timezone: 'Asia/Ho_Chi_Minh', metrics: [] });
+  render(<MemoryRouter><Dashboard /></MemoryRouter>);
+  expect(screen.queryByText('No upcoming bookings today')).toBeNull();
+  expect(await screen.findByText('No upcoming bookings today')).toBeTruthy();
+  expect(screen.getByText('No operating hours')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
 });

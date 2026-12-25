@@ -13,11 +13,11 @@ public class BookingAttendee {
     @Column(nullable = false, length = 254)
     private String email;
 
+    // Flyway V9 requires this column for new rows. Guest storage leaves delivery disabled.
     @Column(name = "delivery_enabled", nullable = false)
     private boolean deliveryEnabled;
 
-    public BookingAttendee(String email, boolean deliveryEnabled) {
+    public BookingAttendee(String email) {
         this.email = email;
-        this.deliveryEnabled = deliveryEnabled;
     }
 }

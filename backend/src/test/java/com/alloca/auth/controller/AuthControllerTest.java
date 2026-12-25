@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -53,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Controller-slice tests for AuthController (ALC-8, ALC-9, ALC-25).
  *
  * <p>Imports the REAL SecurityConfig (stateless JWT, no session).
- * JwtAuthenticationFilter is @MockBean-ed and configured via @BeforeEach to
+ * JwtAuthenticationFilter is mocked via @MockitoBean and configured via @BeforeEach to
  * transparently pass-through all requests (simulating "no token" state).
  * Tests that need an authenticated SecurityContext inject one via the
  * SecurityMockMvcRequestPostProcessors.authentication() post-processor.
@@ -79,7 +79,7 @@ public class AuthControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private AuthService authService;
 
     /**
@@ -87,7 +87,7 @@ public class AuthControllerTest {
      * and UserRepository in this slice. The @BeforeEach configures it to
      * pass-through so the rest of the security filter chain executes normally.
      */
-    @MockBean
+    @MockitoBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @BeforeEach

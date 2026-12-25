@@ -34,6 +34,15 @@ class BookingQueryControllerTest {
     private final UUID id = UUID.randomUUID();
     @BeforeEach void setUp() throws Exception { passThrough(filter); }
 
+    @Test void countsBindOnlyOwnerAndDateFilters() throws Exception {
+        var filter = new BookingSearchFilter(Instant.EPOCH, null, null, id, null, null);
+        when(service.statusCounts(any(), eq(filter))).thenReturn(Map.of(BookingStatus.CONFIRMED, 11L));
+        mvc.perform(get("/api/v1/bookings/status-counts")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/bookings/status-counts").with(employee()).param("userId", id.toString())
+                .param("from", Instant.EPOCH.toString()).param("status", "CANCELLED").param("page", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.CONFIRMED").value(11));
+    }
+
     @Test void bindsFiltersAndPagination() throws Exception {
         var filters = new BookingSearchFilter(Instant.EPOCH, Instant.EPOCH.plusSeconds(3600), id, id, id, BookingStatus.CONFIRMED);
         when(service.list(any(), eq(filters), eq(2), eq(10), eq("startTime,asc")))

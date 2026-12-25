@@ -19,7 +19,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpecificationExecutor<Booking> {
+public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpecificationExecutor<Booking>, BookingStatusCounts {
 
     @Override
     @EntityGraph(attributePaths = {"resource", "resource.zone", "resource.department", "user", "user.department", "createdBy", "cancelledBy"})

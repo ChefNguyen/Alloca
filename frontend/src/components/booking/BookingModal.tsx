@@ -204,7 +204,7 @@ const BookingForm: React.FC<BookingModalProps> = ({
         <label className="reservation-form-row">Reservation title<input className={inputClass} value={purpose} placeholder="Add a title (optional)" maxLength={500} disabled={submitting} onChange={e => setPurpose(e.target.value)} /></label>
         {guestLimit > 0 && <ReservationAttendees key={resourceId} disabled={submitting} limit={guestLimit}
           attendees={attendees} setAttendees={addresses => { setAttendees(addresses); setError(null); }}
-          email={guestEmail} setEmail={setGuestEmail} invitationsEnabled={!!current?.value?.invitationsEnabled} />}
+          email={guestEmail} setEmail={setGuestEmail} />}
         <footer className="reservation-footer">
           <p className="reservation-note">Slots are not held until confirmation. Reservations last 30 minutes to 8 hours.</p>
           <button type="submit" disabled={!ready || submitting} className="workspace-primary">
