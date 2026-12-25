@@ -23,7 +23,7 @@ async function exercise(page: Page) {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.goto('/login');
   await page.getByLabel('Username').fill('booking-smoke-admin');
-  await page.getByLabel('Password').fill('Only-Smoke-123!');
+  await page.getByLabel('Password', { exact: true }).fill('Only-Smoke-123!');
   await button('Sign in').click();
   await page.locator('a[href="/my-bookings"]').first().click();
   await button('New reservation').click();
