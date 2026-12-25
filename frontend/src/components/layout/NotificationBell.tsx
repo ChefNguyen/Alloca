@@ -37,21 +37,32 @@ const timeAgo = (instant: string) => {
 };
 
 export const NotificationBell: React.FC = () => {
-  const reduced = useWorkspaceReducedMotion();
   const { user } = useAuth();
-  const userId = user?.id;
+  return <UserNotifications key={user?.id} userId={user?.id} />;
+};
 
+const UserNotifications = ({ userId }: { userId?: string }) => {
+  const reduced = useWorkspaceReducedMotion();
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState<number | null>(null);
   const [countError, setCountError] = useState(false);
   const countPendingRefresh = useRef(false);
-  const [items, setItems] = useState<NotificationRecord[]>([]);
+  const [response, setResponse] = useState<{ key: string; items: NotificationRecord[]; last: boolean; failed?: boolean }>();
   const [page, setPage] = useState(0);
-  const [last, setLast] = useState(true);
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const key = `${page}/${unreadOnly}/${revision}`;
+  const current = response?.key === key ? response : undefined;
+  const loading = saving || !current;
+  const items = current?.items ?? [];
+  const last = current?.last ?? true;
+  const error = current?.failed ? 'Could not load notifications.' : saveError;
+  const reload = () => {
+    setSaveError(null);
+    setRevision(value => value + 1);
+  };
   const countBusy = useRef<number | null>(null);
   const generation = useRef(0);
 
@@ -77,7 +88,7 @@ export const NotificationBell: React.FC = () => {
   }, [userId]);
 
   useEffect(() => {
-    generation.current += 1; setCount(null); setItems([]); setPage(0); setOpen(false); setCountError(false); countBusy.current = null; countPendingRefresh.current = false;
+    generation.current += 1;
     void refreshCount();
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void refreshCount(); }, 60000);
     const onVisible = () => { if (document.visibilityState === 'visible') void refreshCount(); };
@@ -88,33 +99,35 @@ export const NotificationBell: React.FC = () => {
   useEffect(() => {
     if (!open) return;
     let active = true; const version = getSessionVersion(); const request = generation.current;
-    setLoading(true); setError(null); setItems([]);
     notificationApi.list(page, unreadOnly ? false : undefined).then(result => {
       if (active && getSessionVersion() === version && generation.current === request) {
         if (result.items.length === 0 && page > 0) { setPage(current => current - 1); return; }
-        setItems(result.items); setLast(result.page.last);
+        setResponse({ key, items: result.items, last: result.page.last });
       }
-    }).catch(() => { if (active && getSessionVersion() === version && generation.current === request) setError('Could not load notifications.'); })
-      .finally(() => { if (active && getSessionVersion() === version && generation.current === request) setLoading(false); });
+    }).catch(() => {
+      if (active && getSessionVersion() === version && generation.current === request) {
+        setResponse({ key, items: [], last: true, failed: true });
+      }
+    });
     void refreshCount();
     return () => { active = false; };
-  }, [open, page, unreadOnly, revision, refreshCount]);
+  }, [open, page, unreadOnly, key, refreshCount]);
 
   const mutate = async (id?: string) => {
     const version = getSessionVersion(); const request = generation.current;
-    setError(null); setLoading(true);
+    setSaveError(null); setSaving(true);
     try {
       if (id) await notificationApi.markRead(id); else await notificationApi.markAllRead();
       if (getSessionVersion() === version && generation.current === request) {
-        setRevision(v => v + 1);
+        reload();
         if (countBusy.current === request) countPendingRefresh.current = true;
         else void refreshCount();
       }
-    } catch { if (getSessionVersion() === version && generation.current === request) setError('Could not update notifications. Please retry.'); }
-    finally { if (getSessionVersion() === version && generation.current === request) setLoading(false); }
+    } catch { if (getSessionVersion() === version && generation.current === request) setSaveError('Could not update notifications. Please retry.'); }
+    finally { if (getSessionVersion() === version && generation.current === request) setSaving(false); }
   };
 
-  return <Popover.Root open={open} onOpenChange={setOpen}>
+  return <Popover.Root open={open} onOpenChange={next => { if (next) reload(); setOpen(next); }}>
     <Popover.Trigger asChild>
       <button type="button" className="notification-trigger"
         aria-label={countError ? 'Notifications, unread count unavailable' : count ? `Notifications, ${count} unread` : 'Notifications'}>
@@ -133,7 +146,7 @@ export const NotificationBell: React.FC = () => {
           <div className="notification-scroll" aria-busy={loading}>
             {loading && <p className="notification-message" role="status">Loading…</p>}
             {error && <p className="notification-message" role="alert">
-              {error} <button type="button" onClick={() => setRevision(value => value + 1)}>Retry</button>
+              {error} <button type="button" onClick={reload}>Retry</button>
             </p>}
             {!loading && !error && !items.length && <p className="notification-message">
               {unreadOnly ? 'No unread notifications.' : 'No notifications yet.'}
@@ -163,7 +176,7 @@ export const NotificationBell: React.FC = () => {
           </div>
           <footer className="notification-footer">
             <label><input type="checkbox" checked={unreadOnly}
-              onChange={event => { setUnreadOnly(event.target.checked); setPage(0); }} /> Unread only</label>
+              onChange={event => { setUnreadOnly(event.target.checked); setPage(0); reload(); }} /> Unread only</label>
             {(page > 0 || !last) && <div className="notification-pages">
               <button type="button" disabled={page === 0 || loading} onClick={() => setPage(p => p - 1)}>Previous</button>
               <span>Page {page + 1}</span>

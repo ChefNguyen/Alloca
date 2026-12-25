@@ -4,6 +4,7 @@ import com.alloca.common.exception.ApiException;
 import com.alloca.common.dto.PageResponse;
 import com.alloca.resource.domain.ResourceStatus;
 import com.alloca.resource.domain.ResourceType;
+import com.alloca.resource.dto.CurrentAvailability;
 import com.alloca.resource.dto.ResourceCreateRequest;
 import com.alloca.resource.dto.ResourceDetailResponse;
 import com.alloca.resource.dto.ResourceResponse;
@@ -17,6 +18,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
@@ -52,6 +54,12 @@ public class ResourceController {
 
     public ResourceController(ResourceService resourceService) {
         this.resourceService = resourceService;
+    }
+
+    @Operation(summary = "Get current resource availability", description = "All authenticated roles can see operating and occupancy states without owner information.")
+    @GetMapping("/availability-now")
+    public List<CurrentAvailability> currentAvailability() {
+        return resourceService.currentAvailability();
     }
 
     @Operation(summary = "List and filter resources", description = "Supports pagination, sorting, keyword search, type, zone, department, status, and minimum capacity filters. Ties are ordered by ascending resource ID.")

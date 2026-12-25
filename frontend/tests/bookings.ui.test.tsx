@@ -15,7 +15,7 @@ vi.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ user: state.use
 vi.mock('react-router-dom', async original => ({ ...await original<typeof import('react-router-dom')>(),
   useOutletContext: () => ({ bookingRevision: state.revision, onOpenBookingModal: state.open }),
 }));
-vi.mock('../src/services/bookingApi', () => ({ listBookings: vi.fn(), getBooking: vi.fn(), cancelBooking: vi.fn(),
+vi.mock('../src/services/bookingApi', () => ({ listBookings: vi.fn(), getBookingStatusCounts: vi.fn(), getBooking: vi.fn(), cancelBooking: vi.fn(),
   getAvailability: vi.fn(), createBooking: vi.fn(), searchBookingResources: vi.fn(), searchBookingOwners: vi.fn(),
   generateIdempotencyKey: vi.fn() }));
 vi.mock('../src/services/resourceApi', () => ({ listZones: vi.fn() }));
@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.resetAllMocks(); state.user = owner; state.revision = 0;
   let seq = 0;
   vi.mocked(api.generateIdempotencyKey).mockImplementation(() => `idem-key-${++seq}`);
+  vi.mocked(api.getBookingStatusCounts).mockResolvedValue({ CONFIRMED: 1, COMPLETED: 0, CANCELLED: 0 });
   vi.mocked(api.listBookings).mockResolvedValue(page() as any);
   vi.mocked(listZones).mockResolvedValue([]);
   vi.mocked(api.getAvailability).mockResolvedValue(availability);
@@ -356,4 +357,74 @@ describe('Booking form API integration', () => {
     expect((screen.getByLabelText('Book for', { selector: 'select' }) as HTMLSelectElement).disabled).toBe(false);
     expect(api.searchBookingOwners).toHaveBeenCalledWith('', 0);
   });
+});
+
+it('keeps all status totals across pages and status filters and scopes them to the owner', async () => {
+  const counts = { CONFIRMED: 11, COMPLETED: 3, CANCELLED: 1 };
+  vi.mocked(api.getBookingStatusCounts).mockResolvedValue(counts);
+  vi.mocked(api.listBookings).mockResolvedValueOnce(page(
+    Array.from({ length: 10 }, (_, id) => ({ ...booking, id: String(id) })),
+    { totalElements: 15, totalPages: 2, last: false },
+  )).mockResolvedValue(page([booking], { totalElements: 11, totalPages: 2 }));
+  renderList();
+  await screen.findAllByText('Real reservation');
+  const pills = within(screen.getByRole('group', { name: 'Filter by reservation status' }));
+  expect(pills.getByRole('button', { name: 'All 15' })).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await userEvent.click(pills.getByRole('button', { name: 'Confirmed 11' }));
+  expect(pills.getByRole('button', { name: 'Completed 3' })).toBeTruthy();
+  expect(pills.getByRole('button', { name: 'Cancelled 1' })).toBeTruthy();
+  expect(api.getBookingStatusCounts).toHaveBeenCalledExactlyOnceWith({ userId: owner.id });
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(api.getBookingStatusCounts).toHaveBeenCalledTimes(2);
+});
+
+it('can retry the overview independently of a successful list', async () => {
+  vi.mocked(api.getBookingStatusCounts).mockRejectedValueOnce(new Error('offline'));
+  renderList();
+  await screen.findByText('Real reservation');
+  await userEvent.click(screen.getByRole('button', { name: 'Retry overview' }));
+  expect(await screen.findByRole('button', { name: 'All 1' })).toBeTruthy();
+  expect(api.listBookings).toHaveBeenCalledTimes(1);
+});
+
+it.each(['Cancel reservation', 'Details & history'])('traps focus in %s and restores the opener on Escape', async name => {
+  vi.mocked(api.getBooking).mockResolvedValue({ ...booking, statusHistory: [] });
+  const user = userEvent.setup();
+  renderList();
+  const opener = await screen.findByRole('button', { name });
+  await user.click(opener);
+  const dialog = screen.getByRole('dialog');
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  await user.tab({ shift: true });
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(opener));
+});
+
+it('keeps the cancellation dialog open while the server processes the request', async () => {
+  const pending = Promise.withResolvers<void>();
+  vi.mocked(api.cancelBooking).mockReturnValueOnce(pending.promise);
+  const user = userEvent.setup();
+  renderList();
+  await user.click(await screen.findByRole('button', { name: 'Cancel reservation' }));
+  await user.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
+  await user.keyboard('{Escape}');
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  pending.resolve();
+  await screen.findByText(/was cancelled/);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('uses the same date and scope on the overview and table', async () => {
+  state.user = { ...owner, role: 'MANAGER', department: { id: 'A' } };
+  renderList();
+  await screen.findByText('Real reservation');
+  fireEvent.change(screen.getByLabelText('Scope', { selector: 'select' }), { target: { value: 'permitted' } });
+  fireEvent.change(screen.getByLabelText('From date', { selector: 'input' }), { target: { value: '2030-06-10' } });
+  fireEvent.change(screen.getByLabelText('To date', { selector: 'input' }), { target: { value: '2030-06-10' } });
+  const dates = { from: '2030-06-09T17:00:00.000Z', to: '2030-06-10T17:00:00.000Z' };
+  await waitFor(() => expect(api.getBookingStatusCounts).toHaveBeenLastCalledWith(dates));
+  expect(api.listBookings).toHaveBeenLastCalledWith(expect.objectContaining(dates));
 });

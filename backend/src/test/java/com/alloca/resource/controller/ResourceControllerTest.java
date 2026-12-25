@@ -64,6 +64,16 @@ class ResourceControllerTest {
     @MockitoBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    @Test
+    void availabilityRequiresLoginAndExposesOnlyDirectoryState() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(resourceService.currentAvailability()).thenReturn(List.of(new com.alloca.resource.dto.CurrentAvailability(id, "BOOKED")));
+        mvc.perform(get("/api/v1/resources/availability-now")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/resources/availability-now").with(employee()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].resourceId").value(id.toString()))
+                .andExpect(jsonPath("$[0].state").value("BOOKED")).andExpect(jsonPath("$[0].user").doesNotExist());
+    }
+
     @BeforeEach
     void passRequestsThroughMockedJwtFilter() throws Exception {
         passThrough(jwtAuthenticationFilter);

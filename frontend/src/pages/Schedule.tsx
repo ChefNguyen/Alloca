@@ -1,5 +1,5 @@
 import { WorkspaceDate, WorkspaceSelect } from '@/components/layout/WorkspaceFields';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FilterX, Plus, Search } from 'lucide-react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { motion } from 'motion/react';
@@ -45,6 +45,64 @@ function scheduleColumns(date: string, rows: Row[]) {
   const midnight = Date.parse(date + 'T00:00:00+07:00');
   const end = Math.max(19 * 60, ...windows.map(window => Math.ceil((Date.parse(window.endTime) - midnight) / 1_800_000) * 30));
   return Array.from({ length: (end - start) / 30 }, (_, index) => midnight + (start + index * 30) * 60_000);
+}
+
+function NextAvailability({ rows, date, finalDay, onSelect }: {
+  rows: Row[]; date: string; finalDay: string; onSelect: (date: string) => void;
+}) {
+  const [cursor, setCursor] = useState(date);
+  const [loadedAt] = useState(Date.now);
+  const [state, setState] = useState<'idle' | 'searching' | 'error'>('idle');
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  const resources = rows.filter(row => row.availability?.resourceStatus === 'AVAILABLE');
+  if (!resources.length || resources.some(row => row.availability!.availableSlots.length)) return null;
+
+  const windows = resources.flatMap(row => row.availability!.operatingWindows);
+  const closed = windows.length > 0 && windows.every(window => Date.parse(window.endTime) <= loadedAt);
+  const searching = state === 'searching';
+  const exhausted = cursor >= finalDay;
+  const message = state === 'error' ? 'Could not check the next day. Try again.'
+    : exhausted ? 'No openings on this page through the end of the booking window.'
+    : searching ? 'Checking upcoming availability…'
+    : cursor !== date ? `No openings on this page through ${dateLabel(cursor)}.`
+    : closed ? 'Booking hours have ended for today. Find a later date for these resources.'
+    : 'No free slots on this page for the selected date.';
+
+  const search = async () => {
+    setState('searching');
+    let checked = cursor;
+    for (let i = 0; i < 7 && checked < finalDay; i++) {
+      const next = dateAfter(checked, 1);
+      const results = await Promise.allSettled(resources.map(({ resource }) => getAvailability(resource.id, next)));
+      if (!active.current) return;
+      if (results.some(r => r.status === 'fulfilled' && r.value.resourceStatus === 'AVAILABLE' && r.value.availableSlots.length)) {
+        onSelect(next);
+        return;
+      }
+      if (results.some(r => r.status === 'rejected')) {
+        setCursor(checked);
+        setState('error');
+        return;
+      }
+      checked = next;
+    }
+    setCursor(checked);
+    setState('idle');
+  };
+
+  return <div className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--ws-accent-wash)] px-4 py-3 text-sm">
+    <span role="status">{message}</span>
+    {!exhausted && <button type="button" className="planner-button inline-flex items-center gap-1"
+      onClick={search} disabled={searching}>
+      {searching ? 'Searching…' : state === 'error' ? 'Retry search' : cursor === date ? 'Find next available day' : 'Search further'}
+      <ChevronRight size={15} aria-hidden="true" />
+    </button>}
+  </div>;
 }
 
 export function Schedule() {
@@ -178,6 +236,11 @@ export function Schedule() {
         {(rows.length > 0 || !current) && <>
           <p className="schedule-legend"><span><i data-slot="open" /> Free to book</span><span><i data-slot="reserved" /> Reserved</span><span><i data-slot="busy" /> Unavailable</span><span><i data-slot="suspended" /> Suspended</span><span><i data-slot="closed" /> Outside operating hours</span></p>
           {failedRows && <p role="alert" className="planner-message">Availability could not be loaded for some resources. <button type="button" onClick={() => setReload(value => value + 1)}>Retry availability</button></p>}
+          {!failedRows && rows.length > 0 && <NextAvailability key={key} rows={rows} date={date} finalDay={finalDay}
+            onSelect={next => {
+              setDraft(previous => ({ ...previous, date: next }));
+              setFilters(previous => ({ ...previous, date: next }));
+            }} />}
           <div className="schedule-scroll" tabIndex={0} role="region" aria-label="Resource availability timeline" aria-busy={!current}>
             <Tooltip.Provider delayDuration={200}>
             <table className="schedule-table">

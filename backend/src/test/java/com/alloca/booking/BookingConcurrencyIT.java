@@ -42,6 +42,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,6 +55,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "spring.config.location=classpath:booking-integration-test.properties", "JWT_SECRET=booking-integration-test-secret-at-least-32-bytes",
         "spring.datasource.hikari.maximum-pool-size=24", "logging.level.root=WARN"})
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Testcontainers
 @Import(BookingConcurrencyIT.TestClockConfiguration.class)
 @Timeout(90)

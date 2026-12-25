@@ -59,6 +59,51 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('resource schedule', () => {
+
+  it('explains closing time and skips a closed day on demand, ignoring suspended resources', async () => {
+    vi.setSystemTime(new Date('2026-12-19T13:00:00Z'));
+    vi.mocked(listResources).mockResolvedValue(page([jamboree, { ...jamboree, id: 'paused', status: 'SUSPENDED' }]));
+    vi.mocked(getAvailability).mockImplementation(async (_, date) => ({
+      ...availability, date, availableSlots: date === '2026-12-21'
+        ? [{ startTime: '2026-12-21T02:00:00Z', endTime: '2026-12-21T02:30:00Z' }] : [],
+    }));
+    renderPlanner(<Schedule />);
+    await screen.findByText(/Booking hours have ended/);
+    expect(getAvailability).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Find next available day' }));
+    await screen.findByRole('button', { name: 'Book Jamboree at 09:00' });
+    expect(vi.mocked(getAvailability).mock.calls).toEqual([day, '2026-12-20', '2026-12-21', '2026-12-21'].map(d => ['room', d]));
+    expect(screen.queryByText(/Booking hours have ended/)).toBeNull();
+  });
+
+  it('retries an unavailable date and stops searching at the booking horizon', async () => {
+    vi.mocked(getAvailability).mockResolvedValue({ ...availability, availableSlots: [] })
+      .mockResolvedValueOnce({ ...availability, availableSlots: [] }).mockRejectedValueOnce(new Error('offline'));
+    renderPlanner(<Schedule />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Find next available day' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry search' }));
+    for (let week = 1; week <= 4; week++) {
+      const more = await screen.findByRole('button', { name: 'Search further' });
+      expect(getAvailability).toHaveBeenCalledTimes(2 + 7 * week);
+      fireEvent.click(more);
+    }
+    await screen.findByText(/end of the booking window/);
+    expect(getAvailability).toHaveBeenLastCalledWith('room', '2027-01-18');
+    expect(getAvailability).toHaveBeenCalledTimes(32);
+  });
+
+  it('discards a pending lookup when the user changes dates', async () => {
+    let finish!: (value: Availability) => void;
+    vi.mocked(getAvailability).mockResolvedValueOnce({ ...availability, availableSlots: [] })
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    renderPlanner(<Schedule />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Find next available day' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    await screen.findByText(/Sunday, 20 Dec 2026/);
+    finish({ ...availability, availableSlots: [] });
+    await screen.findByText('Jamboree');
+    expect(getAvailability).toHaveBeenCalledTimes(3);
+  });
   it('applies the staged category with the other filters and clears back to the defaults', async () => {
     const user = userEvent.setup();
     vi.mocked(listDepartments).mockResolvedValue([{ id: 'engineering', name: 'Engineering', createdAt: startTime }]);

@@ -99,6 +99,15 @@ class BookingQueryServiceTest {
         assertThatThrownBy(() -> service.get(booking.getId(), staleAdmin)).isInstanceOf(ApiException.class);
     }
 
+    @Test void countsCheckActorAndRangeBeforeAggregating() {
+        var invalid = new BookingSearchFilter(Instant.EPOCH, Instant.EPOCH, null, null, null, null);
+        assertThatThrownBy(() -> service.statusCounts(null, EMPTY)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.statusCounts(stubActor(owner), invalid)).isInstanceOf(ApiException.class);
+        verifyNoInteractions(bookings);
+        when(bookings.countByStatus(any())).thenReturn(Map.of(BookingStatus.COMPLETED, 11L));
+        assertThat(service.statusCounts(stubActor(owner), EMPTY)).containsEntry(BookingStatus.COMPLETED, 11L);
+    }
+
     @Test void listUsesDatabasePaginationAndStableSort() {
         UserPrincipal actor = stubActor(owner);
         when(bookings.findAll(any(Specification.class), any(Pageable.class)))

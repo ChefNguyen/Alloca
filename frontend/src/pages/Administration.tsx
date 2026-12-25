@@ -89,13 +89,19 @@ export const Administration: React.FC = () => {
   useEffect(() => {
     if (activeTab !== 'settings') return;
     let active = true;
-    setSettingsLoading(true); setSettingsError(null); setSettingsReady(false);
     notificationApi.getSettings().then(value => {
       if (active) { setReminderLeadTime(value.reminderMinutesBefore); setSettingsReady(true); }
     }).catch(error => { if (active) setSettingsError(describeError(error)); })
       .finally(() => { if (active) setSettingsLoading(false); });
     return () => { active = false; };
   }, [activeTab, settingsRevision]);
+
+  const reloadSettings = () => {
+    setSettingsLoading(true);
+    setSettingsError(null);
+    setSettingsReady(false);
+    setSettingsRevision(value => value + 1);
+  };
 
   const saveSettings = async () => {
     if (!Number.isInteger(reminderLeadTime) || reminderLeadTime < 1 || reminderLeadTime > 1440) {
@@ -134,29 +140,29 @@ export const Administration: React.FC = () => {
     return () => { current = false; };
   }, [mappingZone]);
 
-  const loadResources = useCallback(async () => {
-    const page = await listResources({ size: 100, sort: 'name,asc' });
-    setResources(page.items);
-    setTotalResources(page.page.totalElements);
-  }, []);
+  const loadResources = useCallback((active: () => boolean = () => true) =>
+    listResources({ size: 100, sort: 'name,asc' }).then(page => {
+      if (!active()) return;
+      setResources(page.items);
+      setTotalResources(page.page.totalElements);
+    }), []);
 
-  const loadUsers = useCallback(async () => {
-    try {
-      setUsersLoading(true);
-      const page = await listUsers({ size: 100, sort: 'createdAt,desc' });
+  const loadUsers = useCallback((active: () => boolean = () => true) =>
+    listUsers({ size: 100, sort: 'createdAt,desc' }).then(page => {
+      if (!active()) return;
       setUsers(page.items);
       setTotalUsers(page.page.totalElements);
       setUsersError(null);
-    } catch (error) {
-      setUsersError(describeError(error));
-    } finally {
-      setUsersLoading(false);
-    }
-  }, []);
+    }).catch(error => {
+      if (active()) setUsersError(describeError(error));
+    }).finally(() => {
+      if (active()) setUsersLoading(false);
+    }), []);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([loadResources(), listZones(), listDepartments(), loadUsers()])
+    const active = () => !cancelled;
+    Promise.all([loadResources(active), listZones(), listDepartments(), loadUsers(active)])
       .then(([, loadedZones, loadedDepartments]) => {
         if (cancelled) return;
         setZones(loadedZones);
@@ -399,6 +405,7 @@ export const Administration: React.FC = () => {
         await updateUser(targetUser.id, { isActive: true });
         showNotice(`User "${targetUser.fullName}" has been activated.`);
       }
+      setUsersLoading(true);
       await loadUsers();
     } catch (error) {
       showNotice(describeError(error), 'error');
@@ -438,6 +445,7 @@ export const Administration: React.FC = () => {
         showNotice(`User "${values.fullName}" updated successfully.`);
       }
       setEditingUser(undefined);
+      setUsersLoading(true);
       await loadUsers();
     } catch (error) {
       if (error instanceof ApiError) {
@@ -468,6 +476,7 @@ export const Administration: React.FC = () => {
             setMappingZone(null);
             setMappingResources(null);
             setMappingError(null);
+            if (tab === 'settings' && activeTab !== tab) reloadSettings();
             setActiveTab(tab);
           }}
           options={[
@@ -790,7 +799,7 @@ export const Administration: React.FC = () => {
                     </td>
                   </tr>
                 )}
-                {!usersLoading && users.length === 0 && (
+                {!usersLoading && !usersError && users.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-8 px-4 text-center text-[color:var(--theme-secondary)]">
                       No users found. Use “+ Add User” to create the first user.
@@ -930,7 +939,7 @@ export const Administration: React.FC = () => {
             </h2>
           </div>
 
-          {settingsError && <p role="alert" className="text-sm text-red-700">{settingsError} <button type="button" onClick={() => setSettingsRevision(v => v + 1)}>Reload settings</button></p>}
+          {settingsError && <p role="alert" className="text-sm text-red-700">{settingsError} <button type="button" onClick={reloadSettings}>Reload settings</button></p>}
           {settingsLoading && <p role="status" className="text-sm">Loading settings…</p>}
           <div className="space-y-4">
             {/* Reminder Lead Time */}

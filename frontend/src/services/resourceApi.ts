@@ -68,8 +68,23 @@ const resourceListKey = (params: ResourceListParams): string => {
   return `resources:${query}`;
 };
 
+export interface CurrentAvailability {
+  resourceId: string;
+  state: 'AVAILABLE' | 'BOOKED' | 'CLOSED' | 'SUSPENDED';
+}
+
+export const getCurrentAvailability = () =>
+  apiRequest<CurrentAvailability[]>('/api/v1/resources/availability-now');
+
 /** Resource pages include department and zone names as well as map coordinates. */
-export const listResources = (params: ResourceListParams = {}): Promise<Page<Resource>> => {
+export const listResources = (params: ResourceListParams = {}, cache: 'default' | 'no-store' = 'default'): Promise<Page<Resource>> => {
+  if (cache === 'no-store') {
+    const query = new URLSearchParams();
+    for (const [name, value] of Object.entries(params)) {
+      if (value !== undefined) query.set(name, String(value));
+    }
+    return apiRequest<Page<Resource>>(`/api/v1/resources?${query}`);
+  }
   const key = resourceListKey(params);
   const cached = resourceCache.get<Page<Resource>>(key);
   return cached ? Promise.resolve(cached) : fetchAndCache(key, params);

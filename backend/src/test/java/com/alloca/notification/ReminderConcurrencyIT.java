@@ -29,11 +29,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest(properties={"spring.config.location=classpath:booking-integration-test.properties", "JWT_SECRET=reminder-integration-test-secret-at-least-32-bytes", "alloca.reminders.enabled=false"})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Testcontainers @Import(ReminderConcurrencyIT.FixedClock.class) @Timeout(90)
 class ReminderConcurrencyIT {
     static final Instant NOW = Instant.parse("2030-06-10T00:45:00Z");

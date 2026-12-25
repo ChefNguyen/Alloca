@@ -9,6 +9,7 @@ import com.alloca.resource.domain.Resource;
 import com.alloca.resource.domain.ResourceStatus;
 import com.alloca.resource.domain.ResourceType;
 import com.alloca.resource.domain.Zone;
+import com.alloca.resource.dto.CurrentAvailability;
 import com.alloca.resource.dto.MapPosition;
 import com.alloca.resource.dto.ResourceCreateRequest;
 import com.alloca.resource.dto.ResourceDetailResponse;
@@ -22,6 +23,7 @@ import com.github.f4b6a3.uuid.UuidCreator;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,18 +49,29 @@ public class ResourceService {
     private final ZoneRepository zoneRepository;
     private final DepartmentRepository departmentRepository;
     private final Clock clock;
+    private final ZoneId businessZone;
 
     public ResourceService(
             ResourceRepository resourceRepository,
             ResourceScheduleRepository scheduleRepository,
             ZoneRepository zoneRepository,
             DepartmentRepository departmentRepository,
-            Clock clock) {
+            Clock clock, ZoneId businessZone) {
         this.resourceRepository = resourceRepository;
         this.scheduleRepository = scheduleRepository;
         this.zoneRepository = zoneRepository;
         this.departmentRepository = departmentRepository;
         this.clock = clock;
+        this.businessZone = businessZone;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CurrentAvailability> currentAvailability() {
+        var now = clock.instant();
+        var local = now.atZone(businessZone);
+        // Bind wall time as ISO text so JDBC cannot shift it to the UTC persistence zone.
+        return resourceRepository.currentAvailability(now, (short) local.getDayOfWeek().getValue(),
+                local.toLocalTime().withNano(0).toString());
     }
 
     @Transactional(readOnly = true)

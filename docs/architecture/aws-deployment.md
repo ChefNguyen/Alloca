@@ -79,12 +79,6 @@ Cảnh báo EC2 theo dõi trạng thái máy ảo. Kiểm tra HTTP từ bên ngo
 
 [Workflow run xác nhận domain hiện tại](https://github.com/ChefNguyen/Alloca/actions/runs/48960715551).
 
-## Lịch mời khách và kiểm tra dịch vụ
-
-Flyway áp dụng V9 khi backend khởi động. Migration tạo bảng riêng cho khách mời và trạng thái gửi. Giữ bảng khi quay lại bản cũ.
-
-Cấu hình đồng thời năm secret trong GitHub Environment `aws-demo` để bật gửi thư. Dùng `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` (thường là 587), `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` và `ALLOCA_INVITATIONS_FROM` (địa chỉ được phép gửi). Máy chủ phải hỗ trợ STARTTLS có xác thực. Nếu thiếu một phần cấu hình, workflow dừng trước khi thay container. Khi không có cả năm secret, Docker dùng cấu hình gốc trên EC2.
-
-Chạy lại Deploy Alloca to AWS and Cloudflare sau khi cập nhật secret. Khóa riêng tạm nằm trên EC2. Runner dùng chứng thư công khai để mã hóa cấu hình trước khi chuyển qua SSM. Docker nạp cấu hình lúc tạo container, file tạm được xóa sau khi deploy. Bản mới kiểm tra kết nối SMTP lúc khởi động. Nếu khởi động thất bại, kiểm tra trạng thái rollback trước khi thử lại. Không đưa thông tin đăng nhập vào log. Đặt phòng khi chưa bật SMTP sẽ không gửi bù.
+## Kiểm tra dịch vụ
 
 Workflow Public availability kiểm tra trang chủ và phản hồi từ chối truy cập API mỗi 10 phút. Bật thông báo GitHub Actions để nhận lỗi. Kiểm tra này không đăng nhập hay truy vấn dữ liệu đặt phòng.

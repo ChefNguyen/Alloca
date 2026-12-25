@@ -65,11 +65,17 @@ class ResourceServiceTest {
     @BeforeEach
     void setUp() throws Exception {
         service = new ResourceService(resourceRepository, scheduleRepository, zoneRepository, departmentRepository,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
         zone = zone(UUID.randomUUID(), 1600, 1000);
         when(zoneRepository.findById(zone.getId())).thenReturn(Optional.of(zone));
         when(resourceRepository.save(any(Resource.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(scheduleRepository.findByResourceIdOrderByDayOfWeekAscStartTimeAsc(any())).thenReturn(List.of());
+    }
+
+    @Test
+    void currentAvailabilityUsesTheBusinessClockAndIsoWeekday() {
+        service.currentAvailability();
+        verify(resourceRepository).currentAvailability(NOW, (short) 1, "10:00");
     }
 
     @Test

@@ -26,50 +26,19 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
 @SpringBootTest(properties = {"spring.config.location=classpath:booking-integration-test.properties", "JWT_SECRET=booking-query-integration-test-only-secret-at-least-32-bytes"})
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Testcontainers
 @Import(BookingQueryIT.FixedClock.class)
 class BookingQueryIT {
     private static final Instant NOW = Instant.parse("2030-06-10T00:00:00Z");
     @Container @ServiceConnection static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
-    @Autowired com.alloca.booking.repository.InvitationQueue invitations;
-
-    @Test void guestsArePrivateAndDeliveryFollowsBookingState() throws Exception {
-        var input = request(a1, 14);
-        var saved = service.createBooking(new BookingCreateRequest(resource.getId(), a1.getId(), input.startTime(),
-                input.endTime(), "Review", List.of(" Guest@example.test ")), principal(a1));
-        var ownerToken = "Bearer " + jwt.generateAccessToken(a1);
-        mvc.perform(get("/api/v1/bookings/{id}", saved.id()).header("Authorization", ownerToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.attendees[0]").value("guest@example.test"));
-        mvc.perform(get("/api/v1/bookings/{id}", saved.id()).header("Authorization", "Bearer " + jwt.generateAccessToken(b1)))
-                .andExpect(status().isForbidden());
-        mvc.perform(get("/api/v1/bookings").header("Authorization", ownerToken))
-                .andExpect(jsonPath("$.items[0].attendees").doesNotExist());
-        assertThat(invitations.claim()).isEmpty(); // no SMTP when this booking was created
-        jdbc.update("update booking_attendees set delivery_enabled=true where booking_id=?", saved.id());
-        var first = invitations.claim().orElseThrow();
-        assertThat(first.cancellation()).isFalse();
-        assertThat(invitations.claim()).isEmpty();
-        jdbc.update("update booking_attendees set next_attempt_at=now() where booking_id=?", saved.id());
-        var second = invitations.claim().orElseThrow();
-        assertThat(second.attempt()).isEqualTo(2);
-        invitations.sent(first);
-        assertThat(jdbc.queryForObject("select invited_at is null from booking_attendees where booking_id=?",
-                Boolean.class, saved.id())).isTrue();
-        invitations.sent(second);
-        assertThat(invitations.claim()).isEmpty();
-        service.cancelBooking(saved.id(), null, principal(a1));
-        var cancel = invitations.claim().orElseThrow();
-        assertThat(cancel.cancellation()).isTrue();
-        invitations.sent(cancel);
-        assertThat(invitations.claim()).isEmpty();
-    }
-
     @TestConfiguration static class FixedClock {
         @Bean @Primary Clock queryTestClock() { return Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh")); }
     }
@@ -111,6 +80,49 @@ class BookingQueryIT {
         bookingA2 = service.createBooking(request(a2, 10), principal(ma)).id();
         bookingB = service.createBooking(request(b1, 11), principal(admin)).id();
         bookingNoDept = service.createBooking(request(noDept, 12), principal(noDept)).id();
+    }
+
+    @Test void guestsArePrivateAndSavedWithoutDelivery() throws Exception {
+        var input = request(a1, 14);
+        var saved = service.createBooking(new BookingCreateRequest(resource.getId(), a1.getId(), input.startTime(),
+                input.endTime(), "Review", List.of(" Guest@example.test ")), principal(a1));
+        var ownerToken = "Bearer " + jwt.generateAccessToken(a1);
+        mvc.perform(get("/api/v1/bookings/{id}", saved.id()).header("Authorization", ownerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.attendees[0]").value("guest@example.test"));
+        mvc.perform(get("/api/v1/bookings/{id}", saved.id()).header("Authorization", "Bearer " + jwt.generateAccessToken(b1)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/bookings").header("Authorization", ownerToken))
+                .andExpect(jsonPath("$.items[0].attendees").doesNotExist());
+        assertThat(jdbc.queryForObject("select delivery_enabled from booking_attendees where booking_id=?",
+                Boolean.class, saved.id())).isFalse();
+    }
+
+    @Test void statusCountsShareListScopeAndHalfOpenDates() throws Exception {
+        service.cancelBooking(bookingA1, null, principal(a1));
+        String url = "/api/v1/bookings/status-counts";
+        String manager = "Bearer " + jwt.generateAccessToken(ma);
+        mvc.perform(get(url).header("Authorization", manager).param("size", "1").param("status", "CONFIRMED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.CONFIRMED").value(1))
+                .andExpect(jsonPath("$.CANCELLED").value(1)).andExpect(jsonPath("$.COMPLETED").value(0));
+        mvc.perform(get(url).header("Authorization", manager).param("from", "2030-06-10T03:00:00Z"))
+                .andExpect(jsonPath("$.CANCELLED").value(0)).andExpect(jsonPath("$.CONFIRMED").value(1));
+        mvc.perform(get(url).header("Authorization", manager).param("userId", b1.getId().toString()))
+                .andExpect(jsonPath("$.CONFIRMED").value(0)).andExpect(jsonPath("$.CANCELLED").value(0));
+        mvc.perform(get(url).header("Authorization", "Bearer " + jwt.generateAccessToken(admin)))
+                .andExpect(jsonPath("$.CONFIRMED").value(3));
+    }
+
+    @Test void availabilityUsesHalfOpenWindowsAndOtherOwnersBookings() throws Exception {
+        String url = "/api/v1/resources/availability-now";
+        mvc.perform(get(url).header("Authorization", "Bearer " + jwt.generateAccessToken(b1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].state").value("CLOSED"));
+        Instant start = NOW.plusSeconds(7200);
+        assertThat(resources.currentAvailability(start, (short) 1, "09:00").get(0).state()).isEqualTo("BOOKED");
+        service.cancelBooking(bookingA1, null, principal(a1));
+        assertThat(resources.currentAvailability(start, (short) 1, "09:00").get(0).state()).isEqualTo("AVAILABLE");
+        assertThat(resources.currentAvailability(NOW.plusSeconds(3600), (short) 1, "08:00").get(0).state()).isEqualTo("AVAILABLE");
+        assertThat(resources.currentAvailability(NOW.plusSeconds(21600), (short) 1, "13:00").get(0).state()).isEqualTo("AVAILABLE");
+        assertThat(resources.currentAvailability(NOW.plusSeconds(36000), (short) 1, "17:00").get(0).state()).isEqualTo("CLOSED");
     }
 
     @Test void listAppliesOwnerScopeBeforePaginationAndCounts() throws Exception {

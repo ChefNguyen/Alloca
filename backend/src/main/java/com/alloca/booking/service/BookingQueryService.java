@@ -6,6 +6,8 @@ import com.alloca.auth.repository.UserRepository;
 import com.alloca.auth.security.UserPrincipal;
 import com.alloca.booking.domain.BookingAttendee;
 import com.alloca.booking.domain.Booking;
+import com.alloca.booking.domain.BookingAttendee;
+import com.alloca.booking.domain.BookingStatus;
 import com.alloca.booking.dto.*;
 import com.alloca.booking.repository.BookingRepository;
 import com.alloca.booking.repository.BookingStatusHistoryRepository;
@@ -16,6 +18,7 @@ import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
@@ -43,9 +46,6 @@ public class BookingQueryService {
         User actor = actor(principal);
         if (page < 0) throw ApiException.invalidField("page", "must be at least 0");
         if (size < 1 || size > 100) throw ApiException.invalidField("size", "must be between 1 and 100");
-        if (filter.from() != null && filter.to() != null && !filter.from().isBefore(filter.to())) {
-            throw ApiException.invalidField("to", "must be after from");
-        }
         String[] parts = (sort == null ? "startTime,desc" : sort).split(",", -1);
         if (parts.length != 2 || !SORT_FIELDS.contains(parts[0])
                 || !(parts[1].equalsIgnoreCase("asc") || parts[1].equalsIgnoreCase("desc"))) {
@@ -54,7 +54,18 @@ public class BookingQueryService {
         Sort ordering = Sort.by(Sort.Direction.fromString(parts[1]), parts[0]);
         if (!parts[0].equals("id")) ordering = ordering.and(Sort.by("id"));
 
-        Specification<Booking> specification = (root, query, cb) -> {
+        return PageResponse.of(bookings.findAll(matching(actor, filter), PageRequest.of(page, size, ordering)), BookingResponse::from);
+    }
+
+    public Map<BookingStatus, Long> statusCounts(UserPrincipal principal, BookingSearchFilter filter) {
+        return bookings.countByStatus(matching(actor(principal), filter));
+    }
+
+    private Specification<Booking> matching(User actor, BookingSearchFilter filter) {
+        if (filter.from() != null && filter.to() != null && !filter.from().isBefore(filter.to())) {
+            throw ApiException.invalidField("to", "must be after from");
+        }
+        return (root, query, cb) -> {
             var owner = root.join("user", JoinType.INNER);
             // LEFT JOIN preserves self-service for owners without a department.
             var department = owner.join("department", JoinType.LEFT);
@@ -72,7 +83,6 @@ public class BookingQueryService {
             if (filter.to() != null) predicates.add(cb.lessThan(root.get("startTime"), filter.to()));
             return cb.and(predicates.toArray(Predicate[]::new));
         };
-        return PageResponse.of(bookings.findAll(specification, PageRequest.of(page, size, ordering)), BookingResponse::from);
     }
 
     public BookingDetailResponse get(UUID id, UserPrincipal principal) {

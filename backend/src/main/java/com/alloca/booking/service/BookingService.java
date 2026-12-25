@@ -8,7 +8,6 @@ import com.alloca.booking.domain.AvailabilityCalculator;
 import com.alloca.booking.domain.Booking;
 import com.alloca.booking.domain.BookingAttendee;
 import com.alloca.resource.domain.ResourceType;
-import org.springframework.beans.factory.annotation.Value;
 import com.alloca.booking.domain.BookingStatus;
 import com.alloca.booking.domain.BookingStatusHistory;
 import com.alloca.booking.domain.BookingTimeRules;
@@ -52,9 +51,6 @@ import org.springframework.transaction.annotation.Isolation;
 public class BookingService {
 
     private static final Duration SLOT_DURATION = Duration.ofMinutes(30);
-
-    @Value("${spring.mail.host:}")
-    private String mailHost = "";
 
     private final ResourceRepository resourceRepository;
     private final ResourceScheduleRepository scheduleRepository;
@@ -146,8 +142,7 @@ public class BookingService {
                     resource.getStatus(),
                     operatingWindowResponses,
                     List.of(),
-                    List.of(),
-                    !mailHost.isBlank()
+                    List.of()
             );
         }
 
@@ -196,8 +191,7 @@ public class BookingService {
                 resource.getStatus(),
                 operatingWindowResponses,
                 availableSlotResponses,
-                reservedSlotResponses,
-                !mailHost.isBlank()
+                reservedSlotResponses
         );
     }
 
@@ -363,7 +357,7 @@ public class BookingService {
                 request.purpose(),
                 now
         );
-        guests.forEach(email -> booking.getAttendees().add(new BookingAttendee(email, !mailHost.isBlank())));
+        guests.forEach(email -> booking.getAttendees().add(new BookingAttendee(email)));
         Booking savedBooking = bookingRepository.save(booking);
 
         BookingStatusHistory history = new BookingStatusHistory(

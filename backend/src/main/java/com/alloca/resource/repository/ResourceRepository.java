@@ -2,6 +2,7 @@ package com.alloca.resource.repository;
 
 import com.alloca.resource.domain.Resource;
 import com.alloca.resource.domain.ResourceStatus;
+import com.alloca.resource.dto.CurrentAvailability;
 import jakarta.persistence.LockModeType;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -20,6 +21,23 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ResourceRepository extends JpaRepository<Resource, UUID>, JpaSpecificationExecutor<Resource> {
+
+    @Query("""
+            select new com.alloca.resource.dto.CurrentAvailability(r.id,
+                case
+                    when r.status = com.alloca.resource.domain.ResourceStatus.SUSPENDED then 'SUSPENDED'
+                    when exists (select b.id from Booking b where b.resource.id = r.id
+                        and b.status = com.alloca.booking.domain.BookingStatus.CONFIRMED
+                        and b.startTime <= :now and b.endTime > :now) then 'BOOKED'
+                    when exists (select s.id from ResourceSchedule s where s.resourceId = r.id
+                        and s.dayOfWeek = :day and s.startTime <= cast(:time as LocalTime)
+                        and s.endTime > cast(:time as LocalTime)) then 'AVAILABLE'
+                    else 'CLOSED'
+                end)
+            from Resource r where r.status <> com.alloca.resource.domain.ResourceStatus.DELETED
+            """)
+    List<CurrentAvailability> currentAvailability(@Param("now") Instant now,
+            @Param("day") short day, @Param("time") String time);
 
     @Override
     @EntityGraph(attributePaths = {"zone", "department"})
