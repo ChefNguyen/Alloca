@@ -2,9 +2,11 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useOutletContext } from 'react-router-dom';
+import { AppLayout, type WorkspaceContext } from '../src/components/layout/AppLayout';
 import { Header } from '../src/components/layout/Header';
 import { Sidebar } from '../src/components/layout/Sidebar';
+import { resourceCache } from '../src/lib/resourceCache';
 import type { Role } from '../src/types/api';
 
 const auth = vi.hoisted(() => ({ role: 'EMPLOYEE' as Role, logout: vi.fn() }));
@@ -88,5 +90,47 @@ describe('workspace chrome', () => {
     expect(actions?.contains(screen.getByRole('button', { name: 'Messages' }))).toBe(true);
     expect(actions?.contains(screen.getByRole('button', { name: 'Notifications' }))).toBe(true);
     expect(screen.queryByRole('button', { name: /reserve space|new reservation/i })).toBeNull();
+  });
+
+  it('renders a Refresh action in the header when enabled and invalidates resource cache on click', async () => {
+    const user = userEvent.setup();
+    const invalidateSpy = vi.spyOn(resourceCache, 'invalidate');
+    const Probe = () => {
+      const { refreshRevision } = useOutletContext<WorkspaceContext>();
+      return <output data-testid="refresh-rev">{refreshRevision}</output>;
+    };
+
+    render(
+      <MemoryRouter initialEntries={['/analytics']}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/analytics" element={<Probe />} />
+            <Route path="/help" element={<Probe />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const refreshBtn = screen.getByRole('button', { name: 'Refresh' });
+    expect(screen.getByTestId('refresh-rev').textContent).toBe('0');
+
+    await user.click(refreshBtn);
+    expect(invalidateSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('refresh-rev').textContent).toBe('1');
+    invalidateSpy.mockRestore();
+  });
+
+  it.each(['/help', '/profile'])('omits the header Refresh action on %s', (path) => {
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path={path} element={<p>Static screen</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
   });
 });

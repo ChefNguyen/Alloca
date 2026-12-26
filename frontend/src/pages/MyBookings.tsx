@@ -7,6 +7,7 @@ import { Armchair, Building2, ChevronLeft, ChevronRight, Monitor, Plus, RefreshC
 import { ReservationMapAction } from '@/components/booking/ReservationFloorMap';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/lib/api';
+import { resourceCache } from '@/lib/resourceCache';
 import { businessTime, dateAfter, formatBookingDate } from '@/lib/bookingTime';
 import { cancelBooking, generateIdempotencyKey, getBooking, getBookingStatusCounts, listBookings } from '@/services/bookingApi';
 import type { BookingDetails, BookingPage, BookingRecord } from '@/services/bookingApi';
@@ -32,7 +33,7 @@ const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part
 export const MyBookings: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { onOpenBookingModal, bookingRevision = 0 } = useOutletContext<{ onOpenBookingModal: () => void; bookingRevision?: number }>();
+  const { onOpenBookingModal, bookingRevision = 0, refreshRevision = 0 } = useOutletContext<{ onOpenBookingModal: () => void; bookingRevision?: number; refreshRevision?: number }>();
   const [scope, setScope] = useState('mine');
   const [status, setStatus] = useState<BookingStatus | ''>('');
   const [from, setFrom] = useState('');
@@ -70,7 +71,7 @@ export const MyBookings: React.FC = () => {
     ...(to ? { to: new Date(`${dateAfter(to, 1)}T00:00:00+07:00`).toISOString() } : {}),
   }), [userId, effectiveScope, from, to]);
   const [overviewRetry, setOverviewRetry] = useState(0);
-  const overviewKey = JSON.stringify([userId, user?.role, user?.department?.id, filters, reload, bookingRevision, overviewRetry]);
+  const overviewKey = JSON.stringify([userId, user?.role, user?.department?.id, filters, reload, bookingRevision, refreshRevision, overviewRetry]);
   const [overview, setOverview] = useState<{ key: string; counts?: Record<BookingStatus, number> }>();
   const counts = overview?.key === overviewKey ? overview.counts : undefined;
   const total = counts && counts.CONFIRMED + counts.COMPLETED + counts.CANCELLED;
@@ -83,7 +84,7 @@ export const MyBookings: React.FC = () => {
     return () => { active = false; };
   }, [filters, userId, rangeError, overviewKey]);
 
-  const key = JSON.stringify([userId, user?.role, user?.department?.id, effectiveScope, status, from, to, sort, page, reload, bookingRevision]);
+  const key = JSON.stringify([userId, user?.role, user?.department?.id, effectiveScope, status, from, to, sort, page, reload, bookingRevision, refreshRevision]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
@@ -136,7 +137,7 @@ export const MyBookings: React.FC = () => {
       }
     } finally { busyRef.current = false; setBusy(false); }
   };
-  const refreshPage = () => { setReload(r => r + 1); setNow(Date.now()); };
+  const refreshPage = () => { resourceCache.invalidate(); setReload(r => r + 1); setNow(Date.now()); };
 
   const statusSegments: { key: BookingStatus; label: string; count?: number }[] = [
     { key: 'CONFIRMED', label: 'Confirmed', count: counts?.CONFIRMED },

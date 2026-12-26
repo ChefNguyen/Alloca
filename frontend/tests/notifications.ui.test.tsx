@@ -43,15 +43,31 @@ describe('header notifications', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Notifications/ }));
     expect(await screen.findByText('Room (01 Jan 2030 07:00 UTC+7) cancelled by Manager. Reason: 2030-01-01T00:00:00Z')).toBeTruthy();
   });
-  it('marks the selected unread row and exposes its timestamp', async () => {
+  it('marks the selected unread row in place without collapsing the list into a loading banner', async () => {
+    let resolveMarkRead!: (value: any) => void;
+    vi.mocked(notificationApi.markRead).mockImplementationOnce(
+      () => new Promise(resolve => { resolveMarkRead = resolve; }),
+    );
     const user = userEvent.setup();
     render(<Header />);
     await user.click(await screen.findByRole('button', { name: /Notifications/ }));
     const row = await screen.findByRole('button', { name: 'Mark Booking confirmed as read' });
     expect(row.querySelector('time')?.dateTime).toBe(record.createdAt);
+
     await user.click(row);
     expect(notificationApi.markRead).toHaveBeenCalledWith('one');
     expect(notificationApi.markAllRead).not.toHaveBeenCalled();
+    // List stays visible in place while markRead is in flight — no "Loading…" jump.
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.getByText('Room booked')).toBeTruthy();
+
+    vi.mocked(notificationApi.list).mockImplementation(async (_page, read) =>
+      read === false ? page([], 0) : page([{ ...record, isRead: true }], 1),
+    );
+    resolveMarkRead({ ...record, isRead: true });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Mark Booking confirmed as read' })).toBeNull());
+    expect(screen.getByText('Room booked')).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
   });
   it('shows errors and allows retry without fabricating success', async () => {
     const user = userEvent.setup();

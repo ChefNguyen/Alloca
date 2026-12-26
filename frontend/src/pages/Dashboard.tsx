@@ -36,7 +36,7 @@ const loadAvailability = async () =>
   new Map((await getCurrentAvailability()).map(item => [item.resourceId, item.state]));
 
 export const Dashboard: React.FC = () => {
-  const { bookingRevision = 0 } = useOutletContext<{ bookingRevision?: number }>();
+  const { bookingRevision = 0, refreshRevision = 0 } = useOutletContext<{ bookingRevision?: number; refreshRevision?: number }>();
   const { user } = useAuth();
   const reduced = useWorkspaceReducedMotion();
   const canViewReports = user?.role === 'ADMIN' || (user?.role === 'MANAGER' && !!user.department);
@@ -73,7 +73,7 @@ export const Dashboard: React.FC = () => {
   }, [refresh]);
 
   const scope = JSON.stringify([user?.id, user?.role, user?.department?.id, today]);
-  const revision = `${bookingRevision}/${localRevision}`;
+  const revision = `${bookingRevision}/${refreshRevision}/${localRevision}`;
   const directory = useDashboardQuery(scope, revision, loadDirectory);
   const availability = useDashboardQuery(scope, revision, loadAvailability);
   const bookings = useDashboardQuery(scope, revision, useCallback((active: () => boolean) => {

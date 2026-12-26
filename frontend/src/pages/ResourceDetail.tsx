@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useOutletContext } from 'react-router-dom';
+import type { WorkspaceContext } from '@/components/layout/AppLayout';
 import { BookingModal } from '@/components/booking/BookingModal';
 import { ApiError } from '@/lib/api';
 import { WEEKDAYS } from '@/lib/weekdays';
@@ -18,6 +19,7 @@ const formatTime = (time: string) => time.slice(0, 5);
 
 export const ResourceDetail: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
+  const { refreshRevision = 0 } = useOutletContext<Partial<WorkspaceContext> | null>() ?? {};
   const navigate = useNavigate();
 
   const [isBookingOpen, setIsBookingOpen] = useState(false);
@@ -43,7 +45,7 @@ export const ResourceDetail: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, refreshRevision]);
 
   if (result?.id !== id || !result.resource) {
     const error = result?.id === id ? result.error : null;

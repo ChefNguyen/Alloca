@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { BookingModal } from '@/components/booking/BookingModal';
 import { workspaceMotion } from '@/lib/workspaceMotion';
 import { useWorkspaceReducedMotion } from '@/lib/workspaceMotionPreference';
+import { resourceCache } from '@/lib/resourceCache';
 import type { Resource } from '@/types/api';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
@@ -20,20 +21,31 @@ export interface ReservationSelection {
 
 export interface WorkspaceContext {
   bookingRevision: number;
+  refreshRevision: number;
   onOpenBookingModal: (selection?: ReservationSelection) => void;
 }
 
 export function AppLayout() {
   const [reservation, setReservation] = useState<ReservationSelection | true | null>(null);
   const [bookingRevision, setBookingRevision] = useState(0);
+  const [refreshRevision, setRefreshRevision] = useState(0);
   const reduced = useWorkspaceReducedMotion();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const openReservation: WorkspaceContext['onOpenBookingModal'] = (selection) => {
     setReservation(selection?.resourceId ? selection : true);
   };
+  const handleRefresh = () => {
+    resourceCache.invalidate();
+    setRefreshRevision(previous => previous + 1);
+  };
+  const canRefresh = !pathname.startsWith('/help') && !pathname.startsWith('/profile');
   const selected = reservation === true ? null : reservation;
-  const outlet = useOutlet({ bookingRevision, onOpenBookingModal: openReservation } satisfies WorkspaceContext);
+  const outlet = useOutlet({
+    bookingRevision,
+    refreshRevision,
+    onOpenBookingModal: openReservation,
+  } satisfies WorkspaceContext);
 
   return (
     <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
@@ -45,7 +57,12 @@ export function AppLayout() {
         } as CSSProperties}>
         <Sidebar />
         <div className="workspace-body">
-          <Header pathname={pathname} onNavigate={navigate} />
+          <Header
+            pathname={pathname}
+            onNavigate={navigate}
+            onRefresh={canRefresh ? handleRefresh : undefined}
+            refreshRevision={refreshRevision}
+          />
           <main className="workspace-main">
             <AnimatePresence mode="wait">
               <WorkspaceRoute key={pathname}>{outlet}</WorkspaceRoute>

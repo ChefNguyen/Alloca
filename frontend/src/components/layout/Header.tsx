@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
-import { MessageCircle, X } from 'lucide-react';
+import { MessageCircle, RefreshCw, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useWorkspaceReducedMotion } from '@/lib/workspaceMotionPreference';
 import { popoverMotion, workspaceMotion } from '@/lib/workspaceMotion';
@@ -18,10 +18,12 @@ const pageHeadings: Record<string, { title: string; description?: string }> = {
 
 interface HeaderProps {
   onNavigate?: (path: string) => void;
+  onRefresh?: () => void;
+  refreshRevision?: number;
   pathname?: string;
 }
 
-export function Header({ onNavigate, pathname = '/' }: HeaderProps) {
+export function Header({ onNavigate, onRefresh, refreshRevision = 0, pathname = '/' }: HeaderProps) {
   const heading = pageHeadings[pathname.split('/')[1]];
   const reduced = useWorkspaceReducedMotion();
 
@@ -33,6 +35,26 @@ export function Header({ onNavigate, pathname = '/' }: HeaderProps) {
       </div>}
       <div className="workspace-header-actions">
         <WorkspaceSearch onNavigate={onNavigate} />
+        {onRefresh && (
+          <motion.button
+            type="button"
+            className="workspace-refresh-trigger"
+            aria-label="Refresh"
+            title="Refresh"
+            onClick={onRefresh}
+            whileTap={reduced ? undefined : { scale: workspaceMotion.pressScale }}
+            transition={workspaceMotion.pressSpring}
+          >
+            <motion.span
+              className="workspace-refresh-icon"
+              animate={{ rotate: reduced ? 0 : refreshRevision * 360 }}
+              transition={{ duration: reduced ? 0 : 0.42, ease: workspaceMotion.enterEase }}
+              aria-hidden="true"
+            >
+              <RefreshCw size={18} strokeWidth={1.75} />
+            </motion.span>
+          </motion.button>
+        )}
         <Popover.Root>
           <Popover.Trigger asChild>
             <motion.button type="button" className="workspace-message-trigger" aria-label="Messages"
@@ -52,7 +74,7 @@ export function Header({ onNavigate, pathname = '/' }: HeaderProps) {
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
-        <NotificationBell />
+        <NotificationBell refreshRevision={refreshRevision} />
       </div>
     </header>
   );

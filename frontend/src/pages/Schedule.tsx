@@ -107,7 +107,7 @@ function NextAvailability({ rows, date, finalDay, onSelect }: {
 
 export function Schedule() {
   const reduced = useWorkspaceReducedMotion();
-  const { bookingRevision = 0, onOpenBookingModal } = useOutletContext<WorkspaceContext>();
+  const { bookingRevision = 0, refreshRevision = 0, onOpenBookingModal } = useOutletContext<WorkspaceContext>();
   const today = businessDate();
   const finalDay = dateAfter(today, 30);
   const defaults: ScheduleFilters = { date: today, name: '', zone: '', type: 'ROOM', departmentId: '', capacity: '' };
@@ -120,7 +120,7 @@ export function Schedule() {
   const [departments, setDepartments] = useState<Department[] | null>();
   const [result, setResult] = useState<ScheduleResult>();
   const [visibleBookings, setVisibleBookings] = useState<{ key: string; items: BookingRecord[] }>();
-  const key = JSON.stringify([date, name, zone, type, departmentId, capacity, page, bookingRevision, reload]);
+  const key = JSON.stringify([date, name, zone, type, departmentId, capacity, page, bookingRevision, refreshRevision, reload]);
   const current = result?.key === key ? result : undefined;
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export function Schedule() {
     listZones().then(value => { if (active) setZones(value); }).catch(() => {});
     listDepartments().then(value => { if (active) setDepartments(value); }).catch(() => { if (active) setDepartments(null); });
     return () => { active = false; };
-  }, []);
+  }, [refreshRevision]);
 
   useEffect(() => {
     let active = true;
@@ -153,7 +153,7 @@ export function Schedule() {
   }, [key, date, name, zone, type, departmentId, capacity, page]);
 
   // The bookings API applies the caller's scope: admins see all, managers their department, employees their own.
-  const bookingsKey = JSON.stringify([date, bookingRevision, reload]);
+  const bookingsKey = JSON.stringify([date, bookingRevision, refreshRevision, reload]);
   useEffect(() => {
     let active = true;
     collectPages(page => listBookings({
