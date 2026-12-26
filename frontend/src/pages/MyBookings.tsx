@@ -3,11 +3,13 @@ import { WorkspaceDate, WorkspaceSelect } from '@/components/layout/WorkspaceFie
 import { Reveal } from '@/components/layout/WorkspaceMotion';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
-import { Armchair, Building2, ChevronLeft, ChevronRight, Monitor, Plus, RefreshCw } from 'lucide-react';
+import { Armchair, Building2, ChevronLeft, ChevronRight, Monitor, Plus, RefreshCw, X } from 'lucide-react';
 import { ReservationMapAction } from '@/components/booking/ReservationFloorMap';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/lib/api';
+import { analyticsCache } from '@/lib/analyticsCache';
 import { resourceCache } from '@/lib/resourceCache';
+import { screenCache } from '@/lib/screenCache';
 import { businessTime, dateAfter, formatBookingDate } from '@/lib/bookingTime';
 import { cancelBooking, generateIdempotencyKey, getBooking, getBookingStatusCounts, listBookings } from '@/services/bookingApi';
 import type { BookingDetails, BookingPage, BookingRecord } from '@/services/bookingApi';
@@ -71,19 +73,29 @@ export const MyBookings: React.FC = () => {
     ...(to ? { to: new Date(`${dateAfter(to, 1)}T00:00:00+07:00`).toISOString() } : {}),
   }), [userId, effectiveScope, from, to]);
   const [overviewRetry, setOverviewRetry] = useState(0);
+  const overviewCacheKey = `bookings:counts:${JSON.stringify([userId, user?.role, user?.department?.id, filters])}`;
   const overviewKey = JSON.stringify([userId, user?.role, user?.department?.id, filters, reload, bookingRevision, refreshRevision, overviewRetry]);
   const [overview, setOverview] = useState<{ key: string; counts?: Record<BookingStatus, number> }>();
-  const counts = overview?.key === overviewKey ? overview.counts : undefined;
+  const allowCache = reload === 0 && bookingRevision === 0 && refreshRevision === 0;
+  const cachedCounts = allowCache && overviewRetry === 0
+    ? screenCache.get<Record<BookingStatus, number>>(overviewCacheKey)
+    : undefined;
+  const counts = overview?.key === overviewKey ? overview.counts : cachedCounts;
   const total = counts && counts.CONFIRMED + counts.COMPLETED + counts.CANCELLED;
   useEffect(() => {
     if (!userId || rangeError) return;
     let active = true;
     getBookingStatusCounts(filters)
-      .then(counts => { if (active) setOverview({ key: overviewKey, counts }); })
+      .then(counts => {
+        if (!active) return;
+        screenCache.set(overviewCacheKey, counts);
+        setOverview({ key: overviewKey, counts });
+      })
       .catch(() => { if (active) setOverview({ key: overviewKey }); });
     return () => { active = false; };
-  }, [filters, userId, rangeError, overviewKey]);
+  }, [filters, userId, rangeError, overviewKey, overviewCacheKey]);
 
+  const listCacheKey = `bookings:list:${JSON.stringify([userId, user?.role, user?.department?.id, effectiveScope, status, from, to, sort, page])}`;
   const key = JSON.stringify([userId, user?.role, user?.department?.id, effectiveScope, status, from, to, sort, page, reload, bookingRevision, refreshRevision]);
 
   useEffect(() => {
@@ -96,12 +108,14 @@ export const MyBookings: React.FC = () => {
     listBookings({ ...filters, page, size: 10, sort, ...(status ? { status } : {}) }).then(data => {
       if (!active) return;
       if (!data.items.length && page > 0) { setPage(p => p - 1); return; }
+      screenCache.set(listCacheKey, data);
       setResult({ key, data });
     }).catch(error => { if (active) setResult({ key, error: describeError(error) }); });
     return () => { active = false; };
-  }, [key, userId, rangeError, page, sort, status, filters, setPage]);
+  }, [key, listCacheKey, userId, rangeError, page, sort, status, filters, setPage]);
 
-  const current = result?.key === key ? result : null;
+  const cachedList = allowCache ? screenCache.get<BookingPage>(listCacheKey) : undefined;
+  const current = result?.key === key ? result : cachedList ? { key, data: cachedList } : null;
   const records = current?.data?.items ?? [];
   const metadata = current?.data?.page;
   const hasMappedReservations = records.some(booking => booking.status === 'CONFIRMED'
@@ -126,6 +140,8 @@ export const MyBookings: React.FC = () => {
     try {
       await cancelBooking(cancelling.id, trimmedReason, idempotencyKey);
       cancelIdempotencyRef.current = null;
+      analyticsCache.invalidate();
+      screenCache.clear();
       setFeedback(`Reservation for ${cancelling.resource.name} was cancelled.`);
       setCancelling(null); setReload(r => r + 1);
     } catch (error) {
@@ -137,7 +153,7 @@ export const MyBookings: React.FC = () => {
       }
     } finally { busyRef.current = false; setBusy(false); }
   };
-  const refreshPage = () => { resourceCache.invalidate(); setReload(r => r + 1); setNow(Date.now()); };
+  const refreshPage = () => { resourceCache.invalidate(); screenCache.clear(); setReload(r => r + 1); setNow(Date.now()); };
 
   const statusSegments: { key: BookingStatus; label: string; count?: number }[] = [
     { key: 'CONFIRMED', label: 'Confirmed', count: counts?.CONFIRMED },
@@ -320,7 +336,7 @@ const BookingHistoryDialog = ({ id, onClose, restoreFocus }: { id: string; onClo
       <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
       <Dialog.Content aria-describedby={undefined} aria-label="Booking details and history" onCloseAutoFocus={restoreFocus}
         className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-lg max-h-[90vh] overflow-y-auto p-6 bg-[var(--theme-panel)] text-[color:var(--theme-ink)] border border-[var(--theme-border)] rounded-[20px] shadow-xl space-y-4">
-        <div className="flex justify-between items-center"><Dialog.Title className="text-xl font-semibold">Details &amp; history</Dialog.Title><button type="button" className="w-8 h-8 rounded-full hover:bg-[var(--theme-accent-wash)]" aria-label="Close history" onClick={onClose}>✕</button></div>
+        <div className="flex justify-between items-center"><Dialog.Title className="text-xl font-semibold">Details &amp; history</Dialog.Title><button type="button" className="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-[var(--theme-accent-wash)]" aria-label="Close history" onClick={onClose}><X size={16} strokeWidth={1.85} aria-hidden="true" /></button></div>
         {!result && <p role="status">Loading booking history…</p>}
         {result?.error && <div role="alert">{result.error} <button type="button" className="underline" onClick={() => setRetry(r => r + 1)}>Retry history</button></div>}
         {result?.data && <><p className="font-medium">{result.data.resource.name} · {result.data.status}</p>

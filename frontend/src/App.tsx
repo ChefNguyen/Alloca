@@ -10,9 +10,11 @@ import { MyBookings } from '@/pages/MyBookings';
 import { Profile } from '@/pages/Profile';
 import { HelpCenter } from '@/pages/HelpCenter';
 
-const Dashboard = lazy(() => import('@/pages/Dashboard').then(module => ({ default: module.Dashboard })));
-const Analytics = lazy(() => import('@/pages/Analytics').then(module => ({ default: module.Analytics })));
-const Administration = lazy(() => import('@/pages/Administration').then(module => ({ default: module.Administration })));
+import { loadAdministration, loadAnalytics, loadDashboard } from '@/lib/routePreload';
+
+const Dashboard = lazy(loadDashboard);
+const Analytics = lazy(loadAnalytics);
+const Administration = lazy(loadAdministration);
 
 // Role-protected route wrapper
 const RoleRoute: React.FC<{

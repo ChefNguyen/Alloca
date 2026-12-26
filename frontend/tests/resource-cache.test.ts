@@ -1,7 +1,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resourceCache } from '../src/lib/resourceCache.ts';
-import { listResources, updateDepartment, updateZone, deleteZoneFloorMap, updateResourceStatus } from '../src/services/resourceApi.ts';
+import { listResources, listZones, listDepartments, createZone, createDepartment, updateDepartment, updateZone, deleteZoneFloorMap, updateResourceStatus } from '../src/services/resourceApi.ts';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
@@ -45,4 +45,31 @@ test('live directory reads bypass the shared cache without replacing its content
   assert.equal((await listResources()).items[0].name, '1');
   assert.equal((await listResources({}, 'no-store')).items[0].name, '2');
   assert.equal((await listResources()).items[0].name, '1');
+});
+
+test('deduplicates concurrent reads and caches zones and departments until mutated', async () => {
+  let zoneReads = 0;
+  let deptReads = 0;
+  globalThis.fetch = async (url, init) => {
+    const path = String(url);
+    if (init?.method) return Response.json({ id: 'new', name: 'Created' });
+    if (path.includes('/zones')) return Response.json([{ id: 'z', name: `Zone ${++zoneReads}` }]);
+    if (path.includes('/departments')) return Response.json([{ id: 'd', name: `Dept ${++deptReads}` }]);
+    return Response.json({ items: [] });
+  };
+  const [z1, z2] = await Promise.all([listZones(), listZones()]);
+  assert.equal(zoneReads, 1);
+  assert.equal(z1[0].name, 'Zone 1');
+  assert.equal(z2[0].name, 'Zone 1');
+
+  const [d1, d2] = await Promise.all([listDepartments(), listDepartments()]);
+  assert.equal(deptReads, 1);
+  assert.equal(d1[0].name, 'Dept 1');
+  assert.equal(d2[0].name, 'Dept 1');
+
+  await createZone({ name: 'B', floor: '2', building: 'Tower' });
+  assert.equal((await listZones())[0].name, 'Zone 2');
+
+  await createDepartment('Operations');
+  assert.equal((await listDepartments())[0].name, 'Dept 2');
 });

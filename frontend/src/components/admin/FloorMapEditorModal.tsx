@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import { updateResource } from '@/services/resourceApi';
 import { MapPosition, Resource, Zone } from '@/types/api';
@@ -187,9 +188,10 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
             aria-label="Close coordinate editor"
             disabled={saving}
             onClick={onClose}
-            className="px-3 py-1.5 rounded-[6px] text-xs font-semibold text-[color:var(--theme-ink)] hover:bg-[var(--theme-page)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-semibold text-[color:var(--theme-ink)] hover:bg-[var(--theme-page)] cursor-pointer"
           >
-            ✕ Close
+            <X size={14} strokeWidth={1.85} aria-hidden="true" />
+            <span>Close</span>
           </button>
         </div>
 

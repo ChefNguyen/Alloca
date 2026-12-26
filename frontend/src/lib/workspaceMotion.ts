@@ -1,13 +1,13 @@
 export const workspaceMotion = {
-  micro: 0.18,
-  popover: 0.16,
-  exit: 0.15,
-  card: 0.22,
-  stagger: 0.07,
-  route: 0.18,
-  reduced: 0.08,
-  count: 0.28,
-  chart: 0.4,
+  micro: 0.16,
+  popover: 0.14,
+  exit: 0.1,
+  card: 0.18,
+  stagger: 0.045,
+  route: 0.14,
+  reduced: 0.06,
+  count: 0.24,
+  chart: 0.3,
   offset: 12,
   navLift: -4,
   blur: 'blur(3px)',
@@ -20,7 +20,7 @@ export const workspaceMotion = {
 
 export const cardDelay = (index: number) => Math.min(index, 4) * workspaceMotion.stagger;
 export const metricStart = (index: number) => cardDelay(index) + workspaceMotion.card;
-export const chartStart = metricStart(3) + workspaceMotion.count;
+export const chartStart = cardDelay(2) + workspaceMotion.card;
 
 export function workspacePressMotion(reduced: boolean) {
   return reduced ? {} : {

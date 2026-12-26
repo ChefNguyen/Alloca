@@ -15,8 +15,8 @@ const plotWidth = 640;
 const plotHeight = 184;
 const donutInnerRadius = 29;
 const donutOuterRadius = 42;
-const donutLift = 7.5;
-const donutMajorityLift = 4;
+const donutHoverScale = 1.055;
+const donutSpring = { type: 'spring', stiffness: 380, damping: 30, mass: 0.65 } as const;
 const number = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 });
 
@@ -240,21 +240,15 @@ export function BookingStatusFigure({ points, loading }: { points: BookingTrendP
     segments.push({ ...status, start, end: cumulativeCount / total * 100 });
   }
   const selected = counts.find(status => status.key === selection.active);
-  const liftedSegment = !reduced && segments.length > 1 ? segments.find(segment => segment.key === selection.active) : undefined;
-  const coversMajority = liftedSegment && liftedSegment.end - liftedSegment.start > 50;
-  const liftDirection = liftedSegment ? (liftedSegment.start + liftedSegment.end) * Math.PI / 100 : 0;
-  const liftDistance = liftedSegment && !coversMajority ? donutLift : 0;
-  const liftX = liftDistance * Math.sin(liftDirection);
-  const liftY = -liftDistance * Math.cos(liftDirection);
-  const liftScale = coversMajority ? (donutOuterRadius + donutMajorityLift) / donutOuterRadius : 1;
+  const expandedSegment = !reduced && segments.length > 1 ? segments.find(segment => segment.key === selection.active) : undefined;
 
   function segmentAt(clientX: number, clientY: number, bounds: DOMRect) {
     if (!bounds.width || !bounds.height) return undefined;
     const x = (clientX - bounds.left) / bounds.width * 100 - 50;
     const y = (clientY - bounds.top) / bounds.height * 100 - 50;
-    const liftedPosition = liftedSegment && donutAngleAt((x - liftX) / liftScale, (y - liftY) / liftScale);
-    if (liftedSegment && liftedPosition !== undefined && liftedPosition >= liftedSegment.start && liftedPosition < liftedSegment.end) {
-      return liftedSegment.key;
+    const expandedPosition = expandedSegment && donutAngleAt(x / donutHoverScale, y / donutHoverScale);
+    if (expandedSegment && expandedPosition !== undefined && expandedPosition >= expandedSegment.start && expandedPosition < expandedSegment.end) {
+      return expandedSegment.key;
     }
     const position = donutAngleAt(x, y);
     return position === undefined ? undefined
@@ -283,27 +277,31 @@ export function BookingStatusFigure({ points, loading }: { points: BookingTrendP
         {segments.map(segment => {
           const isActive = segment.key === selection.active;
           const isMuted = Boolean(selected && !isActive);
+          const isExpanded = segment === expandedSegment;
           const span = segment.end - segment.start;
-          const gap = segments.length > 1 ? Math.min(.65, span / 6) : 0;
+          const gap = segments.length > 1 ? Math.min(.85, span / 5) : 0;
           const visibleSpan = span - 2 * gap;
           const mark = <circle className="analytics-donut-segment" data-active={isActive} data-muted={isMuted} cx={50} cy={50}
             r={(donutOuterRadius + donutInnerRadius) / 2} fill="none" stroke={segment.color}
             strokeWidth={donutOuterRadius - donutInnerRadius} pathLength={100}
             strokeDasharray={gap ? `${visibleSpan} ${100 - visibleSpan}` : undefined}
             strokeDashoffset={gap ? -(segment.start + gap) : undefined} transform="rotate(-90 50 50)" />;
-          return <motion.g key={segment.key} initial={false} animate={{ opacity: isMuted ? .26 : 1 }}
-            transition={{ duration: reduced ? workspaceMotion.reduced : workspaceMotion.micro, ease: workspaceMotion.enterEase }}>
-            {segment === liftedSegment ? <motion.g
-              style={{ transformBox: 'view-box', transformOrigin: '50% 50%' }}
-              initial={{ x: 0, y: 0, scale: 1 }} animate={{ x: liftX, y: liftY, scale: liftScale }}
-              transition={workspaceMotion.pressSpring}>{mark}</motion.g> : mark}
+          return <motion.g key={segment.key}
+            style={{ transformBox: 'view-box', transformOrigin: '50% 50%' }}
+            initial={false}
+            animate={{ opacity: isMuted ? .34 : 1, scale: isExpanded ? donutHoverScale : 1 }}
+            transition={{
+              scale: reduced ? { duration: 0 } : donutSpring,
+              opacity: { duration: reduced ? workspaceMotion.reduced : workspaceMotion.micro, ease: workspaceMotion.enterEase },
+            }}>
+            {mark}
           </motion.g>;
         })}
       </svg>
       <div className="analytics-donut-readout" aria-live="polite" aria-atomic="true" style={{ width: `${donutInnerRadius * 2}%` }}>
         <AnimatePresence initial={false}>
           <motion.div key={selected?.key ?? 'total'} className="analytics-donut-readout-content"
-            initial={{ opacity: .55 }} animate={{ opacity: 1 }}
+            initial={{ opacity: .45 }} animate={{ opacity: 1 }}
             transition={{ duration: reduced ? workspaceMotion.reduced : workspaceMotion.micro, ease: workspaceMotion.enterEase }}>
             <strong className="analytics-donut-count">{number.format(selected?.count ?? total)}</strong>
             <span>{selected?.label ?? 'Bookings'}</span>
@@ -313,7 +311,8 @@ export function BookingStatusFigure({ points, loading }: { points: BookingTrendP
     </motion.div>
     <figcaption><ul className="analytics-status-list">
       {counts.map(status => <li key={status.key}>
-        <button type="button" aria-label={`${status.label}, ${number.format(status.count)}`} {...selection.itemProps(status.key)}>
+        <button type="button" aria-label={`${status.label}, ${number.format(status.count)}`}
+          data-muted={Boolean(selected && status.key !== selection.active)} {...selection.itemProps(status.key)}>
           <i className="analytics-legend-key" aria-hidden="true" style={{ background: status.color }} />
           <span>{status.label}</span><strong>{percent.format(status.count / total)}</strong>
         </button>

@@ -6,6 +6,7 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { Schedule } from '../src/pages/Schedule';
 import { MyCalendar } from '../src/pages/MyCalendar';
 import { AppLayout } from '../src/components/layout/AppLayout';
+import { screenCache } from '../src/lib/screenCache';
 import { createBooking, getAvailability, listBookings, type Availability, type BookingRecord } from '../src/services/bookingApi';
 import { listDepartments, listResources, listZones } from '../src/services/resourceApi';
 import type { Resource } from '../src/types/api';
@@ -48,6 +49,7 @@ function renderPlanner(element: React.ReactNode) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  screenCache.clear();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-19T01:00:00.000Z'));
   vi.mocked(listResources).mockResolvedValue(page([jamboree]));

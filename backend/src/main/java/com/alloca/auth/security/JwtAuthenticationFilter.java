@@ -1,6 +1,5 @@
 package com.alloca.auth.security;
 
-import com.alloca.auth.domain.User;
 import com.alloca.auth.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -49,21 +47,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             var claims = jwtService.parseAndValidateAccessToken(token);
             UUID userId = UUID.fromString(claims.getSubject());
 
-            // 3. Real-time active check từ Database (BR-AUTH-01)
-            Optional<User> userOptional = userRepository.findById(userId);
-            if (userOptional.isEmpty() || !userOptional.get().isActive()) {
-                throw new BadCredentialsException("User account is inactive or no longer exists");
-            }
-
-            User user = userOptional.get();
-
-            // 4. Tạo UserPrincipal với đầy đủ role và departmentId để hỗ trợ phân quyền
-            UserPrincipal principal = new UserPrincipal(
-                    user.getId(),
-                    user.getUsername(),
-                    user.getRole(),
-                    user.getDepartment() != null ? user.getDepartment().getId() : null
-            );
+            // 3. Real-time active check từ Database bằng scalar projection (BR-AUTH-01)
+            UserPrincipal principal = userRepository.findActivePrincipalById(userId)
+                    .orElseThrow(() -> new BadCredentialsException("User account is inactive or no longer exists"));
 
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                     principal,

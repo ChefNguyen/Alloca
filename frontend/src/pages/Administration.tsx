@@ -12,6 +12,7 @@ import { UserFormModal, UserFormValues } from '@/components/admin/UserFormModal'
 import { ApiError } from '@/lib/api';
 import { BUSINESS_ZONE } from '@/lib/bookingTime';
 import { collectPages } from '@/lib/collectPages';
+import { screenCache } from '@/lib/screenCache';
 import { notificationApi } from '@/services/notificationApi';
 import {
   createDepartment,
@@ -67,39 +68,49 @@ export const Administration: React.FC = () => {
     'resources' | 'zones' | 'users' | 'departments' | 'settings'
   >('resources');
 
-  const [resources, setResources] = useState<Resource[]>([]);
-  const [totalResources, setTotalResources] = useState(0);
-  const [zones, setZones] = useState<Zone[]>([]);
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedResources = screenCache.get<{ items: Resource[]; total: number }>('admin:resources');
+  const cachedZones = screenCache.get<Zone[]>('admin:zones');
+  const cachedDepartments = screenCache.get<Department[]>('admin:departments');
+  const cachedUsers = screenCache.get<{ items: User[]; total: number }>('admin:users');
+  const cachedReminderLeadTime = screenCache.get<number>('admin:settings');
+
+  const [resources, setResources] = useState<Resource[]>(() => cachedResources?.items ?? []);
+  const [totalResources, setTotalResources] = useState(() => cachedResources?.total ?? 0);
+  const [zones, setZones] = useState<Zone[]>(() => cachedZones ?? []);
+  const [departments, setDepartments] = useState<Department[]>(() => cachedDepartments ?? []);
+  const [loading, setLoading] = useState(() => !cachedResources);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Real users state (ALC-26, ALC-27)
-  const [users, setUsers] = useState<User[]>([]);
-  const [totalUsers, setTotalUsers] = useState(0);
-  const [usersLoading, setUsersLoading] = useState(true);
+  const [users, setUsers] = useState<User[]>(() => cachedUsers?.items ?? []);
+  const [totalUsers, setTotalUsers] = useState(() => cachedUsers?.total ?? 0);
+  const [usersLoading, setUsersLoading] = useState(() => !cachedUsers);
   const [usersError, setUsersError] = useState<string | null>(null);
   const [editingUser, setEditingUser] = useState<User | null | undefined>(undefined);
   const [userSubmitting, setUserSubmitting] = useState(false);
   const [userFormError, setUserFormError] = useState<string | null>(null);
   const [userFormFieldErrors, setUserFormFieldErrors] = useState<Record<string, string>>({});
 
-  const [reminderLeadTime, setReminderLeadTime] = useState<number>(15);
+  const [reminderLeadTime, setReminderLeadTime] = useState<number>(() => cachedReminderLeadTime ?? 15);
   const [settingsLoading, setSettingsLoading] = useState(false);
-  const [settingsReady, setSettingsReady] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(() => cachedReminderLeadTime !== undefined);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [settingsRevision, setSettingsRevision] = useState(0);
   useEffect(() => {
     if (activeTab !== 'settings') return;
     let active = true;
     notificationApi.getSettings().then(value => {
-      if (active) { setReminderLeadTime(value.reminderMinutesBefore); setSettingsReady(true); }
+      if (!active) return;
+      screenCache.set('admin:settings', value.reminderMinutesBefore);
+      setReminderLeadTime(value.reminderMinutesBefore);
+      setSettingsReady(true);
     }).catch(error => { if (active) setSettingsError(describeError(error)); })
       .finally(() => { if (active) setSettingsLoading(false); });
     return () => { active = false; };
   }, [activeTab, settingsRevision, refreshRevision]);
 
   const reloadSettings = () => {
+    screenCache.invalidatePrefix('admin:settings');
     setSettingsLoading(true);
     setSettingsError(null);
     setSettingsReady(false);
@@ -113,6 +124,7 @@ export const Administration: React.FC = () => {
     setSettingsLoading(true); setSettingsError(null); setFeedback(null);
     try {
       const saved = await notificationApi.updateSettings(reminderLeadTime);
+      screenCache.set('admin:settings', saved.reminderMinutesBefore);
       setReminderLeadTime(saved.reminderMinutesBefore);
       setFeedback({ kind: 'success', message: 'System settings saved successfully.' });
     } catch (error) { setSettingsError(describeError(error)); }
@@ -146,6 +158,7 @@ export const Administration: React.FC = () => {
   const loadResources = useCallback((active: () => boolean = () => true) =>
     listResources({ size: 100, sort: 'name,asc' }).then(page => {
       if (!active()) return;
+      screenCache.set('admin:resources', { items: page.items, total: page.page.totalElements });
       setResources(page.items);
       setTotalResources(page.page.totalElements);
     }), []);
@@ -153,6 +166,7 @@ export const Administration: React.FC = () => {
   const loadUsers = useCallback((active: () => boolean = () => true) =>
     listUsers({ size: 100, sort: 'createdAt,desc' }).then(page => {
       if (!active()) return;
+      screenCache.set('admin:users', { items: page.items, total: page.page.totalElements });
       setUsers(page.items);
       setTotalUsers(page.page.totalElements);
       setUsersError(null);
@@ -168,6 +182,8 @@ export const Administration: React.FC = () => {
     Promise.all([loadResources(active), listZones(), listDepartments(), loadUsers(active)])
       .then(([, loadedZones, loadedDepartments]) => {
         if (cancelled) return;
+        screenCache.set('admin:zones', loadedZones);
+        screenCache.set('admin:departments', loadedDepartments);
         setZones(loadedZones);
         setDepartments(loadedDepartments);
         setLoadError(null);
@@ -209,12 +225,18 @@ export const Administration: React.FC = () => {
 
   // Resources embed zone/department summaries, so they are reloaded after a rename too.
   const reloadZones = async () => {
+    screenCache.invalidatePrefix('schedule:');
+    screenCache.invalidatePrefix('dashboard:');
     const [loadedZones] = await Promise.all([listZones(), loadResources()]);
+    screenCache.set('admin:zones', loadedZones);
     setZones(loadedZones);
   };
 
   const reloadDepartments = async () => {
+    screenCache.invalidatePrefix('schedule:');
+    screenCache.invalidatePrefix('dashboard:');
     const [loadedDepartments] = await Promise.all([listDepartments(), loadResources()]);
+    screenCache.set('admin:departments', loadedDepartments);
     setDepartments(loadedDepartments);
   };
 

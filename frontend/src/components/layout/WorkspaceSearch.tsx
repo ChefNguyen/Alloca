@@ -3,6 +3,7 @@ import { ArrowRight, Search } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useWorkspaceReducedMotion } from '@/lib/workspaceMotionPreference';
 import { useAuth } from '@/context/AuthContext';
+import { preloadRoute } from '@/lib/routePreload';
 import { popoverMotion } from '@/lib/workspaceMotion';
 import { workspaceLinks } from './workspaceNavigation';
 
@@ -92,6 +93,7 @@ export function WorkspaceSearch({ onNavigate }: { onNavigate?: (path: string) =>
             {results.map(({ to, label, Icon }, index) => <li key={to} role="presentation">
               <button id={listId + '-' + index} role="option" type="button" tabIndex={-1}
                 aria-selected={selected === index} onMouseDown={event => event.preventDefault()}
+                onPointerEnter={() => preloadRoute(to)}
                 onPointerMove={() => setHighlight(index)} onClick={() => goTo(to)}>
                 <Icon size={17} aria-hidden="true" /> {label} <ArrowRight size={15} aria-hidden="true" />
               </button>

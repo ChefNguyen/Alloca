@@ -4,6 +4,7 @@ http://:8081 {
 
 	@api path /api /api/*
 	handle @api {
+		encode zstd gzip
 		header >Cache-Control "no-store"
 		reverse_proxy 127.0.0.1:8080 {
 			# Cloudflare terminates public HTTPS; this listener is private to cloudflared.

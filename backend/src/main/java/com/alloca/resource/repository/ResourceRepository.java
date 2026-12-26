@@ -47,6 +47,13 @@ public interface ResourceRepository extends JpaRepository<Resource, UUID>, JpaSp
     @Query("select r from Resource r where r.id = :id")
     Optional<Resource> findWithRelationsById(@Param("id") UUID id);
 
+    @Query("""
+            select r.id from Resource r
+            where r.status <> com.alloca.resource.domain.ResourceStatus.DELETED
+              and (:departmentId is null or r.department.id = :departmentId)
+            """)
+    List<UUID> findNonDeletedResourceIds(@Param("departmentId") UUID departmentId);
+
     /** Đếm số lượng tài nguyên ngăn chặn việc xóa zone; truyền trạng thái DELETED để bỏ qua các tài nguyên đã xóa mềm. */
     long countByZone_IdAndStatusNot(UUID zoneId, ResourceStatus status);
 

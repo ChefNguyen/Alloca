@@ -136,7 +136,7 @@ class AnalyticsServiceTest {
                 .metrics()).isEmpty();
         assertThat(analyticsService.getBookingTrends(adminPrincipal, from, to, roomId, otherDepartment)
                 .points()).containsExactly(new BookingTrendPoint(from, 0, 0, 0));
-        verify(bookingRepository, never()).findBookingsStartingInPeriod(any(), any(), any());
+        verify(bookingRepository, never()).findBookingTrendSlicesStartingInPeriod(any(), any(), any());
         assertThat(new String(analyticsService.exportUtilizationCsv(adminPrincipal, from, to, roomId, otherDepartment),
                 java.nio.charset.StandardCharsets.UTF_8).lines()).hasSize(1);
         assertThat(analyticsService.getUtilizationReport(adminPrincipal, from, to, roomId, testDept.getId())
@@ -171,15 +171,15 @@ class AnalyticsServiceTest {
         Instant d1700 = from.atTime(17, 0).atZone(ZONE).toInstant();
         Instant d1800 = from.atTime(18, 0).atZone(ZONE).toInstant();
 
-        Booking b1 = createBooking(testRoom, BookingStatus.CONFIRMED, d0900, d1300);
-        Booking b2 = createBooking(testRoom, BookingStatus.COMPLETED, d1300, d1700);
-        Booking b3 = createBooking(testRoom, BookingStatus.CANCELLED, d1700, d1800);
+        BookingRepository.BookingInterval b1 = new BookingRepository.BookingInterval(testRoom.getId(), BookingStatus.CONFIRMED, d0900, d1300);
+        BookingRepository.BookingInterval b2 = new BookingRepository.BookingInterval(testRoom.getId(), BookingStatus.COMPLETED, d1300, d1700);
+        BookingRepository.BookingInterval b3 = new BookingRepository.BookingInterval(testRoom.getId(), BookingStatus.CANCELLED, d1700, d1800);
 
         when(resourceRepository.findAll(any(Specification.class)))
                 .thenReturn(List.of(testRoom));
         when(resourceScheduleRepository.findByResourceIdIn(List.of(testRoom.getId())))
                 .thenReturn(List.of(schedule));
-        when(bookingRepository.findBookingsIntersectingPeriod(
+        when(bookingRepository.findBookingIntervalsIntersectingPeriod(
                 eq(List.of(testRoom.getId())), any(), any(Instant.class), any(Instant.class)))
                 .thenReturn(List.of(b1, b2, b3));
 
@@ -224,7 +224,7 @@ class AnalyticsServiceTest {
                 .thenReturn(List.of(testRoom));
         when(resourceScheduleRepository.findByResourceIdIn(List.of(testRoom.getId())))
                 .thenReturn(Collections.emptyList());
-        when(bookingRepository.findBookingsIntersectingPeriod(
+        when(bookingRepository.findBookingIntervalsIntersectingPeriod(
                 eq(List.of(testRoom.getId())), any(), any(Instant.class), any(Instant.class)))
                 .thenReturn(Collections.emptyList());
 
@@ -488,13 +488,13 @@ class AnalyticsServiceTest {
         Instant d1100 = from.atTime(11, 0).atZone(ZONE).toInstant();
         Instant d1200 = from.atTime(12, 0).atZone(ZONE).toInstant();
 
-        Booking b1 = createBooking(testRoom, BookingStatus.CONFIRMED, d0900, d1000);
-        Booking b2 = createBooking(testRoom, BookingStatus.COMPLETED, d1000, d1100);
-        Booking b3 = createBooking(testRoom, BookingStatus.CANCELLED, d1100, d1200);
+        BookingRepository.BookingTrendSlice b1 = new BookingRepository.BookingTrendSlice(d0900, BookingStatus.CONFIRMED);
+        BookingRepository.BookingTrendSlice b2 = new BookingRepository.BookingTrendSlice(d1000, BookingStatus.COMPLETED);
+        BookingRepository.BookingTrendSlice b3 = new BookingRepository.BookingTrendSlice(d1100, BookingStatus.CANCELLED);
 
-        when(resourceRepository.findAll(any(Specification.class)))
-                .thenReturn(List.of(testRoom));
-        when(bookingRepository.findBookingsStartingInPeriod(
+        when(resourceRepository.findNonDeletedResourceIds(null))
+                .thenReturn(List.of(testRoom.getId()));
+        when(bookingRepository.findBookingTrendSlicesStartingInPeriod(
                 eq(List.of(testRoom.getId())), any(Instant.class), any(Instant.class)))
                 .thenReturn(List.of(b1, b2, b3));
 
@@ -590,7 +590,7 @@ class AnalyticsServiceTest {
 
         when(resourceRepository.findAll(any(Specification.class))).thenReturn(List.of(testRoom));
         when(resourceScheduleRepository.findByResourceIdIn(List.of(testRoom.getId()))).thenReturn(Collections.emptyList());
-        when(bookingRepository.findBookingsIntersectingPeriod(any(), any(), any(), any())).thenReturn(Collections.emptyList());
+        when(bookingRepository.findBookingIntervalsIntersectingPeriod(any(), any(), any(), any())).thenReturn(Collections.emptyList());
 
         byte[] bytes = analyticsService.exportUtilizationCsv(adminPrincipal, from, to, null, null);
         String csv = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
@@ -615,5 +615,23 @@ class AnalyticsServiceTest {
                     assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
                     assertThat(apiEx.getCode()).isEqualTo(ErrorCode.ACCESS_DENIED);
                 });
+    }
+
+    @Test
+    @DisplayName("Performance: Manager single-resource utilization loads resource once without redundant scope fetch")
+    void testManagerSingleResourceLoadsResourceOnlyOnce() {
+        LocalDate from = LocalDate.of(2026, 10, 5);
+        LocalDate to = LocalDate.of(2026, 10, 6);
+        when(resourceRepository.findWithRelationsById(testRoom.getId())).thenReturn(Optional.of(testRoom));
+        when(resourceScheduleRepository.findByResourceIdIn(List.of(testRoom.getId()))).thenReturn(Collections.emptyList());
+        when(bookingRepository.findBookingIntervalsIntersectingPeriod(
+                eq(List.of(testRoom.getId())), any(), any(Instant.class), any(Instant.class)))
+                .thenReturn(Collections.emptyList());
+
+        UtilizationReportResponse report = analyticsService.getUtilizationReport(
+                managerPrincipal, from, to, testRoom.getId(), null);
+
+        assertThat(report.metrics()).hasSize(1);
+        verify(resourceRepository, times(1)).findWithRelationsById(testRoom.getId());
     }
 }

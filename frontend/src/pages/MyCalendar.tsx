@@ -16,6 +16,7 @@ import { WorkspaceSelection } from '@/components/layout/WorkspaceSelection';
 import { useAuth } from '@/context/AuthContext';
 import { businessDate, businessTime, dateAfter } from '@/lib/bookingTime';
 import { collectPages } from '@/lib/collectPages';
+import { screenCache } from '@/lib/screenCache';
 import { workspaceMotion } from '@/lib/workspaceMotion';
 import { useWorkspaceReducedMotion } from '@/lib/workspaceMotionPreference';
 import { listBookings, type BookingRecord } from '@/services/bookingApi';
@@ -81,8 +82,12 @@ export function MyCalendar() {
   const calendarDays: string[] = [];
   for (let day = firstDay; day < afterGrid; day = dateAfter(day, 1)) calendarDays.push(day);
 
+  const cacheKey = `calendar:${JSON.stringify([userId, queryStart, queryEnd])}`;
   const key = JSON.stringify([userId, queryStart, queryEnd, bookingRevision, refreshRevision, reload]);
-  const current = result?.key === key ? result : undefined;
+  const cachedBookings = bookingRevision === 0 && refreshRevision === 0 && reload === 0
+    ? screenCache.get<BookingRecord[]>(cacheKey)
+    : undefined;
+  const current = result?.key === key ? result : cachedBookings ? { key, bookings: cachedBookings } : undefined;
 
   useEffect(() => {
     if (!userId) return;
@@ -92,12 +97,15 @@ export function MyCalendar() {
       from: new Date(`${queryStart}T00:00:00+07:00`).toISOString(),
       to: new Date(`${queryEnd}T00:00:00+07:00`).toISOString(),
     }), () => active).then(bookings => {
-      if (active) setResult({ key, bookings: bookings.filter(booking => booking.user.id === userId) });
+      if (!active) return;
+      const owned = bookings.filter(booking => booking.user.id === userId);
+      screenCache.set(cacheKey, owned);
+      setResult({ key, bookings: owned });
     }).catch(() => {
       if (active) setResult({ key });
     });
     return () => { active = false; };
-  }, [key, queryStart, queryEnd, userId]);
+  }, [key, cacheKey, queryStart, queryEnd, userId]);
 
   const filteredBookings = useMemo(() => {
     const all = current?.bookings ?? [];
