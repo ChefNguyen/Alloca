@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { MyBookings } from '../src/pages/MyBookings';
 import { BookingModal } from '../src/components/booking/BookingModal';
 import { ApiError } from '../src/lib/api';
+import { screenCache } from '../src/lib/screenCache';
 import { businessDate, dateAfter } from '../src/lib/bookingTime';
 import * as api from '../src/services/bookingApi';
 import { listZones } from '../src/services/resourceApi';
@@ -31,7 +32,7 @@ const availability = { resourceId: 'room', date: tomorrow, timezone: 'Asia/Ho_Ch
   availableSlots: [{ startTime: slot('09:00'), endTime: slot('09:30') }, { startTime: slot('09:30'), endTime: slot('10:00') }] };
 
 beforeEach(() => {
-  vi.resetAllMocks(); state.user = owner; state.revision = 0;
+  vi.resetAllMocks(); screenCache.clear(); state.user = owner; state.revision = 0;
   let seq = 0;
   vi.mocked(api.generateIdempotencyKey).mockImplementation(() => `idem-key-${++seq}`);
   vi.mocked(api.getBookingStatusCounts).mockResolvedValue({ CONFIRMED: 1, COMPLETED: 0, CANCELLED: 0 });

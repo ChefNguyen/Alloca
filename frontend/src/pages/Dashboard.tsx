@@ -12,22 +12,38 @@ import { Reveal } from '@/components/layout/WorkspaceMotion';
 import { businessDate, businessTime, dateAfter, localBookingInstant } from '@/lib/bookingTime';
 import { useAuth } from '@/context/AuthContext';
 import { collectPages } from '@/lib/collectPages';
+import { screenCache } from '@/lib/screenCache';
 import { workspaceMotion } from '@/lib/workspaceMotion';
 
 // Keep successful data during background refresh, but never reuse it across users or business dates.
-function useDashboardQuery<T>(scope: string, revision: string, load: (active: () => boolean) => Promise<T>, enabled = true) {
-  const [result, setResult] = useState<{ scope: string; data?: T; failed: boolean }>();
+function useDashboardQuery<T>(
+  cacheKey: string,
+  scope: string,
+  revision: string,
+  load: (active: () => boolean) => Promise<T>,
+  enabled = true,
+) {
+  const [result, setResult] = useState<{ scope: string; data?: T; failed: boolean } | undefined>(() => {
+    if (!enabled) return undefined;
+    const cached = screenCache.get<T>(cacheKey);
+    return cached !== undefined ? { scope, data: cached, failed: false } : undefined;
+  });
   useEffect(() => {
     if (!enabled) return;
     let active = true;
     load(() => active).then(data => {
-      if (active) setResult({ scope, data, failed: false });
+      if (!active) return;
+      screenCache.set(cacheKey, data);
+      setResult({ scope, data, failed: false });
     }).catch(() => {
       if (active) setResult({ scope, failed: true });
     });
     return () => { active = false; };
-  }, [scope, revision, load, enabled]);
-  return enabled && result?.scope === scope ? result : undefined;
+  }, [cacheKey, scope, revision, load, enabled]);
+  if (!enabled) return undefined;
+  if (result?.scope === scope) return result;
+  const cached = screenCache.get<T>(cacheKey);
+  return cached !== undefined ? { scope, data: cached, failed: false } : undefined;
 }
 
 const loadDirectory = (active: () => boolean) =>
@@ -74,20 +90,20 @@ export const Dashboard: React.FC = () => {
 
   const scope = JSON.stringify([user?.id, user?.role, user?.department?.id, today]);
   const revision = `${bookingRevision}/${refreshRevision}/${localRevision}`;
-  const directory = useDashboardQuery(scope, revision, loadDirectory);
-  const availability = useDashboardQuery(scope, revision, loadAvailability);
-  const bookings = useDashboardQuery(scope, revision, useCallback((active: () => boolean) => {
+  const directory = useDashboardQuery(`dashboard:directory:${scope}`, scope, revision, loadDirectory);
+  const availability = useDashboardQuery(`dashboard:availability:${scope}`, scope, revision, loadAvailability);
+  const bookings = useDashboardQuery(`dashboard:bookings:${scope}`, scope, revision, useCallback((active: () => boolean) => {
     const from = localBookingInstant(today, '00:00');
     const to = localBookingInstant(dateAfter(today, 1), '00:00');
     return collectPages(page => listBookings({ from, to, status: 'CONFIRMED', page, size: 100 }), active);
   }, [today]));
   const period = useMemo(() => ({ from: dateAfter(today, -6), to: dateAfter(today, 1) }), [today]);
-  const utilization = useDashboardQuery(scope, revision, useCallback(async () => {
+  const utilization = useDashboardQuery(`dashboard:utilization:${scope}`, scope, revision, useCallback(async () => {
     const report = await analyticsApi.getUtilization(period);
     const values = report.metrics.flatMap(m => m.utilizationPercent == null ? [] : [m.utilizationPercent]);
     return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
   }, [period]), canViewReports);
-  const trends = useDashboardQuery(scope, revision, useCallback(async () =>
+  const trends = useDashboardQuery(`dashboard:trends:${scope}`, scope, revision, useCallback(async () =>
     (await analyticsApi.getBookingTrends(period)).points, [period]), canViewReports);
 
   const loadingResources = !directory;

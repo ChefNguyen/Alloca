@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { listUsers, updateUser } from '../src/services/userApi';
 import { Administration } from '../src/pages/Administration';
+import { screenCache } from '../src/lib/screenCache';
 import { notificationApi } from '../src/services/notificationApi';
 import { listDepartments, listResources, listZones, uploadZoneFloorMap } from '../src/services/resourceApi';
 
@@ -20,6 +21,7 @@ vi.mock('../src/services/userApi', () => ({ listUsers: vi.fn().mockResolvedValue
   createUser: vi.fn(), deactivateUser: vi.fn(), updateUser: vi.fn(), updateUserAccess: vi.fn() }));
 beforeEach(() => {
   vi.resetAllMocks();
+  screenCache.clear();
   const page = { number: 0, size: 100, totalElements: 0, totalPages: 0, first: true, last: true };
   vi.mocked(listUsers).mockResolvedValue({ items: [], page });
   vi.mocked(listResources).mockResolvedValue({ items: [], page });

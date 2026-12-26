@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Dashboard } from '../src/pages/Dashboard';
+import { screenCache } from '../src/lib/screenCache';
 import * as resourceApi from '../src/services/resourceApi';
 import * as bookingApi from '../src/services/bookingApi';
 import { analyticsApi } from '../src/services/analyticsApi';
@@ -82,6 +83,7 @@ const mockBooking1 = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  screenCache.clear();
   state.role = 'EMPLOYEE';
   vi.mocked(bookingApi.generateIdempotencyKey).mockReturnValue('dash-idem-1');
   vi.mocked(resourceApi.getCurrentAvailability).mockResolvedValue([

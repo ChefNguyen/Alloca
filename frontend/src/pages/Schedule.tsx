@@ -11,6 +11,7 @@ import { Reveal } from '@/components/layout/WorkspaceMotion';
 import { businessDate, businessTime, dateAfter } from '@/lib/bookingTime';
 import { cardDelay, workspaceMotion } from '@/lib/workspaceMotion';
 import { collectPages } from '@/lib/collectPages';
+import { screenCache } from '@/lib/screenCache';
 import { getAvailability, listBookings, type Availability, type BookingRecord } from '@/services/bookingApi';
 import { listDepartments, listResources, listZones } from '@/services/resourceApi';
 import type { Department, Resource, ResourceType, Zone } from '@/types/api';
@@ -116,17 +117,22 @@ export function Schedule() {
   const { date, name, zone, type, departmentId, capacity } = filters;
   const [page, setPage] = useState(0);
   const [reload, setReload] = useState(0);
-  const [zones, setZones] = useState<Zone[]>([]);
-  const [departments, setDepartments] = useState<Department[] | null>();
+  const [zones, setZones] = useState<Zone[]>(() => screenCache.get<Zone[]>('schedule:zones') ?? []);
+  const [departments, setDepartments] = useState<Department[] | null | undefined>(() => screenCache.get<Department[]>('schedule:departments'));
   const [result, setResult] = useState<ScheduleResult>();
   const [visibleBookings, setVisibleBookings] = useState<{ key: string; items: BookingRecord[] }>();
+  const cacheScope = JSON.stringify([date, name, zone, type, departmentId, capacity, page]);
+  const gridCacheKey = `schedule:grid:${cacheScope}`;
+  const bookingsCacheKey = `schedule:bookings:${date}`;
   const key = JSON.stringify([date, name, zone, type, departmentId, capacity, page, bookingRevision, refreshRevision, reload]);
-  const current = result?.key === key ? result : undefined;
+  const allowCache = bookingRevision === 0 && refreshRevision === 0 && reload === 0;
+  const cachedGrid = allowCache ? screenCache.get<{ rows: Row[]; last: boolean }>(gridCacheKey) : undefined;
+  const current = result?.key === key ? result : cachedGrid ? { key, ...cachedGrid } : undefined;
 
   useEffect(() => {
     let active = true;
-    listZones().then(value => { if (active) setZones(value); }).catch(() => {});
-    listDepartments().then(value => { if (active) setDepartments(value); }).catch(() => { if (active) setDepartments(null); });
+    listZones().then(value => { if (active) { screenCache.set('schedule:zones', value); setZones(value); } }).catch(() => {});
+    listDepartments().then(value => { if (active) { screenCache.set('schedule:departments', value); setDepartments(value); } }).catch(() => { if (active) setDepartments(null); });
     return () => { active = false; };
   }, [refreshRevision]);
 
@@ -145,12 +151,15 @@ export function Schedule() {
           return { resource };
         }
       }));
-      if (active) setResult({ key, rows, last: response.page.last });
+      if (active) {
+        screenCache.set(gridCacheKey, { rows, last: response.page.last });
+        setResult({ key, rows, last: response.page.last });
+      }
     }).catch(() => {
       if (active) setResult({ key, rows: [], last: true, error: true });
     });
     return () => { active = false; };
-  }, [key, date, name, zone, type, departmentId, capacity, page]);
+  }, [key, gridCacheKey, date, name, zone, type, departmentId, capacity, page]);
 
   // The bookings API applies the caller's scope: admins see all, managers their department, employees their own.
   const bookingsKey = JSON.stringify([date, bookingRevision, refreshRevision, reload]);
@@ -161,13 +170,17 @@ export function Schedule() {
       from: new Date(date + 'T00:00:00+07:00').toISOString(),
       to: new Date(dateAfter(date, 1) + 'T00:00:00+07:00').toISOString(),
     }), () => active).then(items => {
-      if (active) setVisibleBookings({ key: bookingsKey, items });
+      if (active) {
+        screenCache.set(bookingsCacheKey, items);
+        setVisibleBookings({ key: bookingsKey, items });
+      }
     }).catch(() => {
       if (active) setVisibleBookings({ key: bookingsKey, items: [] });
     });
     return () => { active = false; };
-  }, [bookingsKey, date]);
-  const ownerBookings = visibleBookings?.key === bookingsKey ? visibleBookings.items : [];
+  }, [bookingsKey, bookingsCacheKey, date]);
+  const cachedBookings = allowCache ? screenCache.get<BookingRecord[]>(bookingsCacheKey) : undefined;
+  const ownerBookings = visibleBookings?.key === bookingsKey ? visibleBookings.items : (cachedBookings ?? []);
 
   const goToDate = (nextDate: string) => {
     setDraft(previous => ({ ...previous, date: nextDate }));
