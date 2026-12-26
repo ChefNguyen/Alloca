@@ -53,7 +53,7 @@ class JwtAuthenticationFilterTest {
     @InjectMocks
     private JwtAuthenticationFilter filter;
 
-    private User activeUser;
+    private UserPrincipal activePrincipal;
     private UUID userId;
 
     @BeforeEach
@@ -61,7 +61,13 @@ class JwtAuthenticationFilterTest {
         SecurityContextHolder.clearContext();
         userId = UUID.randomUUID();
         Department department = new Department(UUID.randomUUID(), "Engineering");
-        activeUser = new User(userId, "testuser", "test@alloca.com", "hash", "Test User", Role.EMPLOYEE, department);
+        User activeUser = new User(userId, "testuser", "test@alloca.com", "hash", "Test User", Role.EMPLOYEE, department);
+        activePrincipal = new UserPrincipal(
+                activeUser.getId(),
+                activeUser.getUsername(),
+                activeUser.getRole(),
+                department.getId()
+        );
     }
 
     @AfterEach
@@ -106,7 +112,7 @@ class JwtAuthenticationFilterTest {
                 .build();
 
         when(jwtService.parseAndValidateAccessToken(token)).thenReturn(claims);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+        when(userRepository.findActivePrincipalById(userId)).thenReturn(Optional.of(activePrincipal));
 
         filter.doFilterInternal(request, response, filterChain);
 
@@ -140,7 +146,7 @@ class JwtAuthenticationFilterTest {
         String token = "valid-token";
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
         when(jwtService.parseAndValidateAccessToken(token)).thenReturn(new JWTClaimsSet.Builder().subject(userId.toString()).build());
-        when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+        when(userRepository.findActivePrincipalById(userId)).thenReturn(Optional.of(activePrincipal));
         doThrow(new org.springframework.security.access.AccessDeniedException("Forbidden"))
                 .when(filterChain).doFilter(request, response);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> filter.doFilterInternal(request, response, filterChain))
@@ -158,10 +164,8 @@ class JwtAuthenticationFilterTest {
                 .subject(userId.toString())
                 .build();
 
-        activeUser.deactivate();
-
         when(jwtService.parseAndValidateAccessToken(token)).thenReturn(claims);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+        when(userRepository.findActivePrincipalById(userId)).thenReturn(Optional.empty());
 
         filter.doFilterInternal(request, response, filterChain);
 

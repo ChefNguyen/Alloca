@@ -3,10 +3,11 @@ import { WorkspaceDate, WorkspaceSelect } from '@/components/layout/WorkspaceFie
 import { Reveal } from '@/components/layout/WorkspaceMotion';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
-import { Armchair, Building2, ChevronLeft, ChevronRight, Monitor, Plus, RefreshCw } from 'lucide-react';
+import { Armchair, Building2, ChevronLeft, ChevronRight, Monitor, Plus, RefreshCw, X } from 'lucide-react';
 import { ReservationMapAction } from '@/components/booking/ReservationFloorMap';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/lib/api';
+import { analyticsCache } from '@/lib/analyticsCache';
 import { resourceCache } from '@/lib/resourceCache';
 import { businessTime, dateAfter, formatBookingDate } from '@/lib/bookingTime';
 import { cancelBooking, generateIdempotencyKey, getBooking, getBookingStatusCounts, listBookings } from '@/services/bookingApi';
@@ -126,6 +127,7 @@ export const MyBookings: React.FC = () => {
     try {
       await cancelBooking(cancelling.id, trimmedReason, idempotencyKey);
       cancelIdempotencyRef.current = null;
+      analyticsCache.invalidate();
       setFeedback(`Reservation for ${cancelling.resource.name} was cancelled.`);
       setCancelling(null); setReload(r => r + 1);
     } catch (error) {
@@ -320,7 +322,7 @@ const BookingHistoryDialog = ({ id, onClose, restoreFocus }: { id: string; onClo
       <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
       <Dialog.Content aria-describedby={undefined} aria-label="Booking details and history" onCloseAutoFocus={restoreFocus}
         className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-lg max-h-[90vh] overflow-y-auto p-6 bg-[var(--theme-panel)] text-[color:var(--theme-ink)] border border-[var(--theme-border)] rounded-[20px] shadow-xl space-y-4">
-        <div className="flex justify-between items-center"><Dialog.Title className="text-xl font-semibold">Details &amp; history</Dialog.Title><button type="button" className="w-8 h-8 rounded-full hover:bg-[var(--theme-accent-wash)]" aria-label="Close history" onClick={onClose}>✕</button></div>
+        <div className="flex justify-between items-center"><Dialog.Title className="text-xl font-semibold">Details &amp; history</Dialog.Title><button type="button" className="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-[var(--theme-accent-wash)]" aria-label="Close history" onClick={onClose}><X size={16} strokeWidth={1.85} aria-hidden="true" /></button></div>
         {!result && <p role="status">Loading booking history…</p>}
         {result?.error && <div role="alert">{result.error} <button type="button" className="underline" onClick={() => setRetry(r => r + 1)}>Retry history</button></div>}
         {result?.data && <><p className="font-medium">{result.data.resource.name} · {result.data.status}</p>

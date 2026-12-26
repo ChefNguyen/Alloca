@@ -80,7 +80,7 @@ public class AnalyticsService {
     public UtilizationReportResponse getUtilizationReport(
             UserPrincipal principal, LocalDate from, LocalDate to, UUID resourceId, UUID departmentId) {
         validateDateRange(from, to);
-        validateAndEnforceScope(principal, resourceId, departmentId);
+        validateRoleAndDepartmentScope(principal, departmentId);
 
         UUID effectiveDepartmentId = departmentId;
         if (principal != null && principal.isManager()) {
@@ -103,23 +103,23 @@ public class AnalyticsService {
         Instant periodStartUtc = from.atStartOfDay(BUSINESS_ZONE).toInstant();
         Instant periodEndUtc = to.atStartOfDay(BUSINESS_ZONE).toInstant();
 
-        List<Booking> allBookings = bookingRepository.findBookingsIntersectingPeriod(
+        List<BookingRepository.BookingInterval> allBookings = bookingRepository.findBookingIntervalsIntersectingPeriod(
                 resourceIds, UTILIZATION_BOOKING_STATUSES, periodStartUtc, periodEndUtc);
 
-        Map<UUID, List<Booking>> bookingsByResource = new HashMap<>();
-        for (Booking b : allBookings) {
-            bookingsByResource.computeIfAbsent(b.getResource().getId(), k -> new ArrayList<>()).add(b);
+        Map<UUID, List<BookingRepository.BookingInterval>> bookingsByResource = new HashMap<>();
+        for (BookingRepository.BookingInterval b : allBookings) {
+            bookingsByResource.computeIfAbsent(b.resourceId(), k -> new ArrayList<>()).add(b);
         }
 
-        List<UtilizationMetric> metrics = new ArrayList<>();
+        List<UtilizationMetric> metrics = new ArrayList<>(resources.size());
         for (Resource resource : resources) {
             List<ResourceSchedule> schedules =
                     schedulesByResource.getOrDefault(resource.getId(), Collections.emptyList());
             int operatingMinutes = calculateOperatingMinutes(schedules, from, to);
 
-            List<Booking> bookings =
+            List<BookingRepository.BookingInterval> bookings =
                     bookingsByResource.getOrDefault(resource.getId(), Collections.emptyList());
-            int scheduledMinutes = calculateScheduledMinutes(bookings, periodStartUtc, periodEndUtc);
+            int scheduledMinutes = calculateIntervalMinutes(bookings, periodStartUtc, periodEndUtc);
 
             Double utilizationPercent = null;
             if (operatingMinutes > 0) {
@@ -203,34 +203,33 @@ public class AnalyticsService {
     public BookingTrendReportResponse getBookingTrends(
             UserPrincipal principal, LocalDate from, LocalDate to, UUID resourceId, UUID departmentId) {
         validateDateRange(from, to);
-        validateAndEnforceScope(principal, resourceId, departmentId);
+        validateRoleAndDepartmentScope(principal, departmentId);
 
         UUID effectiveDepartmentId = departmentId;
         if (principal != null && principal.isManager()) {
             effectiveDepartmentId = principal.getDepartmentId();
         }
 
-        List<Resource> resources = resolveResources(resourceId, effectiveDepartmentId, principal);
-        if (resources.isEmpty()) {
+        List<UUID> resourceIds = resolveResourceIds(resourceId, effectiveDepartmentId, principal);
+        if (resourceIds.isEmpty()) {
             return new BookingTrendReportResponse(from, to, buildEmptyTrendPoints(from, to));
         }
 
-        List<UUID> resourceIds = resources.stream().map(Resource::getId).toList();
         Instant periodStartUtc = from.atStartOfDay(BUSINESS_ZONE).toInstant();
         Instant periodEndUtc = to.atStartOfDay(BUSINESS_ZONE).toInstant();
 
-        List<Booking> bookings = bookingRepository.findBookingsStartingInPeriod(
+        List<BookingRepository.BookingTrendSlice> bookings = bookingRepository.findBookingTrendSlicesStartingInPeriod(
                 resourceIds, periodStartUtc, periodEndUtc);
 
         Map<LocalDate, int[]> countsByDate = new HashMap<>();
-        for (Booking b : bookings) {
-            LocalDate localDate = b.getStartTime().atZone(BUSINESS_ZONE).toLocalDate();
+        for (BookingRepository.BookingTrendSlice b : bookings) {
+            LocalDate localDate = b.startTime().atZone(BUSINESS_ZONE).toLocalDate();
             int[] counts = countsByDate.computeIfAbsent(localDate, k -> new int[3]);
-            if (b.getStatus() == BookingStatus.CONFIRMED) {
+            if (b.status() == BookingStatus.CONFIRMED) {
                 counts[0]++;
-            } else if (b.getStatus() == BookingStatus.COMPLETED) {
+            } else if (b.status() == BookingStatus.COMPLETED) {
                 counts[1]++;
-            } else if (b.getStatus() == BookingStatus.CANCELLED) {
+            } else if (b.status() == BookingStatus.CANCELLED) {
                 counts[2]++;
             }
         }
@@ -374,6 +373,26 @@ public class AnalyticsService {
         return totalMinutes;
     }
 
+    public static int calculateIntervalMinutes(
+            List<BookingRepository.BookingInterval> bookings, Instant periodStartUtc, Instant periodEndUtc) {
+        if (bookings == null || bookings.isEmpty()) {
+            return 0;
+        }
+
+        int totalMinutes = 0;
+        for (BookingRepository.BookingInterval b : bookings) {
+            if (b.status() == BookingStatus.CANCELLED) {
+                continue;
+            }
+            Instant clippedStart = b.startTime().isBefore(periodStartUtc) ? periodStartUtc : b.startTime();
+            Instant clippedEnd = b.endTime().isAfter(periodEndUtc) ? periodEndUtc : b.endTime();
+            if (clippedEnd.isAfter(clippedStart)) {
+                totalMinutes += (int) Duration.between(clippedStart, clippedEnd).toMinutes();
+            }
+        }
+        return totalMinutes;
+    }
+
     private List<BookingTrendPoint> buildEmptyTrendPoints(LocalDate from, LocalDate to) {
         List<BookingTrendPoint> points = new ArrayList<>();
         LocalDate cur = from;
@@ -396,7 +415,7 @@ public class AnalyticsService {
         }
     }
 
-    private void validateAndEnforceScope(UserPrincipal principal, UUID resourceId, UUID departmentId) {
+    private void validateRoleAndDepartmentScope(UserPrincipal principal, UUID departmentId) {
         if (principal == null) {
             return;
         }
@@ -415,16 +434,29 @@ public class AnalyticsService {
                 throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.ACCESS_DENIED,
                         "Managers cannot view analytics or alerts for other departments");
             }
-            if (resourceId != null) {
-                Resource resource = resourceRepository.findWithRelationsById(resourceId)
-                        .filter(r -> !r.isDeleted())
-                        .orElseThrow(() -> ApiException.notFound(ErrorCode.RESOURCE_NOT_FOUND, "Resource not found: " + resourceId));
-                if (resource.getDepartment() == null || !resource.getDepartment().getId().equals(principal.getDepartmentId())) {
-                    throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.ACCESS_DENIED,
-                            "Managers cannot view analytics or alerts for resources outside their department");
-                }
+        }
+    }
+
+    private void validateAndEnforceScope(UserPrincipal principal, UUID resourceId, UUID departmentId) {
+        validateRoleAndDepartmentScope(principal, departmentId);
+        if (principal != null && principal.isManager() && resourceId != null) {
+            Resource resource = resourceRepository.findWithRelationsById(resourceId)
+                    .filter(r -> !r.isDeleted())
+                    .orElseThrow(() -> ApiException.notFound(ErrorCode.RESOURCE_NOT_FOUND, "Resource not found: " + resourceId));
+            if (resource.getDepartment() == null || !resource.getDepartment().getId().equals(principal.getDepartmentId())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.ACCESS_DENIED,
+                        "Managers cannot view analytics or alerts for resources outside their department");
             }
         }
+    }
+
+    private List<UUID> resolveResourceIds(UUID resourceId, UUID departmentId, UserPrincipal principal) {
+        if (resourceId != null) {
+            return resolveResources(resourceId, departmentId, principal).stream()
+                    .map(Resource::getId)
+                    .toList();
+        }
+        return resourceRepository.findNonDeletedResourceIds(departmentId);
     }
 
     private List<Resource> resolveResources(UUID resourceId, UUID departmentId, UserPrincipal principal) {

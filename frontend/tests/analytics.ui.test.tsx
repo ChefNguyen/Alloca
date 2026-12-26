@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Analytics } from '../src/pages/Analytics';
+import { analyticsCache } from '../src/lib/analyticsCache';
 import { dateAfter } from '../src/lib/bookingTime';
 import { setWorkspaceMotionPreference } from '../src/lib/workspaceMotionPreference';
 
@@ -20,6 +21,7 @@ vi.mock('../src/services/analyticsApi', () => ({ analyticsApi: api }));
 
 beforeEach(() => {
   vi.resetAllMocks();
+  analyticsCache.invalidate();
   api.listResources.mockResolvedValue({ items: [], page: { totalPages: 0 } });
   api.listDepartments.mockResolvedValue([{ id: 'd', name: 'Engineering' }]);
   api.getUtilization.mockResolvedValue({ metrics: [] });
@@ -305,17 +307,18 @@ it('highlights status segments by pointer and lets users pin a status from the k
   const slices = getSlices();
   expect(slices[0].getAttribute('data-active')).toBe('true');
   expect(Number(slices[0].getAttribute('stroke-width'))).toBe(originalStroke);
-  await waitFor(() => expect(slices[0].parentElement?.style.transform).toMatch(/translate[XY]/));
-  expect(slices[1].parentElement?.style.transform ?? '').not.toMatch(/translate[XY]/);
+  await waitFor(() => expect(slices[0].parentElement?.style.transform).toMatch(/scale\(/));
+  expect(slices[0].parentElement?.style.transform).not.toMatch(/translate[XY]/);
+  expect(slices[1].parentElement?.style.transform ?? '').not.toMatch(/scale\(1\.0|translate[XY]/);
   expect(ring.querySelector('use')).toBeNull();
   expect(slices[1].getAttribute('data-muted')).toBe('true');
-  fireEvent.pointerMove(ring, { clientX: 94, clientY: 36, pointerType: 'mouse' });
+  fireEvent.pointerMove(ring, { clientX: 92, clientY: 42, pointerType: 'mouse' });
   expect(slices[0].getAttribute('data-active')).toBe('true');
   fireEvent.pointerMove(ring, { clientX: 50, clientY: 50, pointerType: 'mouse' });
   expect(status.getByText('Bookings')).toBeTruthy();
   expect(getSlices().every(slice => slice.getAttribute('data-muted') === 'false')).toBe(true);
   expect(Number(getSlices()[0].getAttribute('stroke-width'))).toBe(originalStroke);
-  expect(getSlices()[0].parentElement?.style.transform ?? '').not.toMatch(/translate[XY]/);
+  await waitFor(() => expect(getSlices()[0].parentElement?.style.transform ?? '').not.toMatch(/scale\(1\.0|translate[XY]/));
 
   fireEvent.click(ring, { clientX: 10, clientY: 50, detail: 1 });
   const completed = status.getByRole('button', { name: 'Completed, 4' });
@@ -334,7 +337,7 @@ it('highlights status segments by pointer and lets users pin a status from the k
   expect(status.getByText('Bookings')).toBeTruthy();
 });
 
-it('reseats a small slice when hover moves directly to a dominant slice', async () => {
+it('reseats a small slice smoothly when hover moves directly to a dominant slice', async () => {
   api.getBookingTrends.mockResolvedValue({ points: [
     { date: '2026-12-14', confirmedCount: 0, completedCount: 523, cancelledCount: 45 },
   ] });
@@ -346,13 +349,14 @@ it('reseats a small slice when hover moves directly to a dominant slice', async 
   const completed = status.getByRole('button', { name: 'Completed, 523' });
 
   fireEvent.pointerEnter(cancelled, { pointerType: 'mouse' });
-  await waitFor(() => expect(getSlices()[1].parentElement?.style.transform).toMatch(/translate[XY]/));
+  await waitFor(() => expect(getSlices()[1].parentElement?.style.transform).toMatch(/scale\(/));
+  expect(getSlices()[1].parentElement?.style.transform).not.toMatch(/translate[XY]/);
   fireEvent.pointerEnter(completed, { pointerType: 'mouse' });
   expect(status.getByText('523', { selector: '.analytics-donut-count' })).toBeTruthy();
   expect(within(completed).getByText('92.1%')).toBeTruthy();
   expect(getSlices()[1].getAttribute('data-muted')).toBe('true');
-  expect(getSlices()[1].parentElement?.style.transform ?? '').not.toMatch(/translate|scale/);
-  await waitFor(() => expect(getSlices()[0].parentElement?.style.transform).toMatch(/scale/));
+  await waitFor(() => expect(getSlices()[1].parentElement?.style.transform ?? '').not.toMatch(/scale\(1\.0|translate[XY]/));
+  await waitFor(() => expect(getSlices()[0].parentElement?.style.transform).toMatch(/scale\(/));
   expect(getSlices()[0].parentElement?.style.transform).not.toMatch(/translate/);
   expect(getSlices()[0].parentElement?.style.transformBox).toBe('view-box');
   const ring = chart.querySelector<HTMLElement>('.analytics-donut')!;
@@ -445,4 +449,24 @@ it('previews weekday totals, pins a tapped column and resets when the report cha
   await weekday.findByRole('button', { name: /Mon.*12/ });
   expect(weekday.queryByRole('tooltip')).toBeNull();
   expect(weekday.getByRole('button', { name: /^Mon/ }).getAttribute('aria-pressed')).toBe('false');
+});
+
+it('serves cached reports immediately on revisit and avoids refetching alerts across period switches', async () => {
+  api.getUtilization.mockResolvedValue({ metrics: [metric('Atlas Room', 80)] });
+  api.getBookingTrends.mockResolvedValue({ points: [{ date: '2026-12-14', confirmedCount: 3, completedCount: 1, cancelledCount: 0 }] });
+  api.getAlerts.mockResolvedValue({ items: [{ id: 'a1', status: 'OPEN', resource: { name: 'Atlas Room' } }], page: { totalPages: 1 } });
+
+  const user = userEvent.setup();
+  const { unmount } = render(<Analytics />);
+  expect(await screen.findByRole('cell', { name: 'Atlas Room' })).toBeTruthy();
+  expect(api.getAlerts).toHaveBeenCalledTimes(1);
+
+  await user.click(screen.getByRole('button', { name: 'Last 30 days' }));
+  await waitFor(() => expect(api.getUtilization).toHaveBeenCalledTimes(2));
+  expect(api.getAlerts).toHaveBeenCalledTimes(1);
+
+  unmount();
+  render(<Analytics />);
+  expect(screen.getByRole('cell', { name: 'Atlas Room' })).toBeTruthy();
+  expect(api.getUtilization).toHaveBeenCalledTimes(2);
 });

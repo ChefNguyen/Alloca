@@ -2,10 +2,12 @@ import { AnalyticsRanking, BookingStatusFigure, BookingTrendFigure, WeekdayFigur
 import { WorkspaceSelection } from '@/components/layout/WorkspaceSelection';
 import { WorkspaceSelect } from '@/components/layout/WorkspaceFields';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Download, Lock } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import type { WorkspaceContext } from '@/components/layout/AppLayout';
 import { AnimatedMetric, Reveal } from '@/components/layout/WorkspaceMotion';
 import { useAuth } from '@/context/AuthContext';
+import { analyticsCache } from '@/lib/analyticsCache';
 import { collectPages } from '@/lib/collectPages';
 import { businessDate, dateAfter } from '@/lib/bookingTime';
 import { analyticsApi } from '@/services/analyticsApi';
@@ -76,55 +78,95 @@ export const Analytics: React.FC = () => {
   }, [isManager, user?.department, selectedDeptId]);
 
   const canLoad = isAdmin || (isManager && !!effectiveDeptId);
-  const reportKey = JSON.stringify([user?.id, role, effectiveDeptId, selectedResourceId, reportPeriod, revision, refreshRevision]);
-  const current = report?.key === reportKey ? report : undefined;
-  const currentAlerts = alertReport?.key === reportKey ? alertReport : undefined;
-  const metrics = useMemo(() => current?.metrics ?? [], [current]);
-  const trendPoints = current?.points ?? [];
-  const alerts = useMemo(() => currentAlerts?.items ?? [], [currentAlerts]);
-  const loading = canLoad && !current;
-  const alertsLoading = canLoad && !currentAlerts;
-  const alertsUnavailable = currentAlerts?.failed;
-  const error = current?.error;
+  const reportScopeKey = JSON.stringify([user?.id, role, effectiveDeptId, selectedResourceId, reportPeriod]);
+  const alertScopeKey = JSON.stringify([user?.id, role, effectiveDeptId, selectedResourceId]);
+  const reportKey = JSON.stringify([reportScopeKey, revision, refreshRevision]);
+  const alertKey = JSON.stringify([alertScopeKey, revision, refreshRevision]);
+  const cachedReport = revision === 0 && refreshRevision === 0 ? analyticsCache.getReport(reportScopeKey) : undefined;
+  const cachedAlerts = revision === 0 && refreshRevision === 0 ? analyticsCache.getAlerts(alertScopeKey) : undefined;
+  const activeReport = report?.key === reportKey ? report : undefined;
+  const activeAlerts = alertReport?.key === alertKey ? alertReport : undefined;
+  const rawMetrics = activeReport ? activeReport.metrics : cachedReport?.metrics;
+  const rawPoints = activeReport ? activeReport.points : cachedReport?.points;
+  const rawAlertItems = activeAlerts ? activeAlerts.items : cachedAlerts?.items;
+  const hasReport = Boolean(activeReport || cachedReport);
+  const hasAlerts = Boolean(activeAlerts || cachedAlerts);
+  const metrics = useMemo(() => rawMetrics ?? [], [rawMetrics]);
+  const trendPoints = rawPoints ?? [];
+  const alerts = useMemo(() => rawAlertItems ?? [], [rawAlertItems]);
+  const loading = canLoad && !hasReport;
+  const alertsLoading = canLoad && !hasAlerts;
+  const alertsUnavailable = activeAlerts?.failed;
+  const error = activeReport?.error;
   const loadData = () => {
     setActionError(null);
+    analyticsCache.invalidate();
     setRevision(value => value + 1);
   };
 
   useEffect(() => {
     if (!canLoad) return;
+    if (revision === 0 && refreshRevision === 0) {
+      const cached = analyticsCache.getReport(reportScopeKey);
+      if (cached && analyticsCache.isReportFresh(cached)) return;
+    }
     let active = true;
     const todayStr = businessDate();
     const fromStr = dateAfter(todayStr, -reportDays[reportPeriod]);
-    const scope = { departmentId: effectiveDeptId, resourceId: selectedResourceId || undefined };
-    const reportScope = { ...scope, from: fromStr, to: todayStr };
-
-    // Alerts paginate separately so slow or unavailable alerts cannot block the charts.
-    void collectPages(page => analyticsApi.getAlerts({ ...scope, page, size: 100 }), () => active)
-      .then(items => { if (active) setAlertReport({ key: reportKey, items }); })
-      .catch(() => { if (active) setAlertReport({ key: reportKey, items: [], failed: true }); });
+    const reportScope = {
+      departmentId: effectiveDeptId,
+      resourceId: selectedResourceId || undefined,
+      from: fromStr,
+      to: todayStr,
+    };
 
     void Promise.all([
       analyticsApi.getUtilization(reportScope),
       analyticsApi.getBookingTrends(reportScope),
     ]).then(([utilization, trends]) => {
-      if (active) setReport({ key: reportKey, metrics: utilization.metrics, points: trends.points });
+      if (!active) return;
+      analyticsCache.setReport(reportScopeKey, utilization.metrics, trends.points);
+      setReport({ key: reportKey, metrics: utilization.metrics, points: trends.points });
     }).catch((err: unknown) => {
       const error = err instanceof Error ? err.message : 'Failed to load analytics telemetry';
       if (active) setReport({ key: reportKey, metrics: [], points: [], error });
     });
     return () => { active = false; };
-  }, [reportKey, canLoad, effectiveDeptId, reportPeriod, selectedResourceId]);
+  }, [reportKey, reportScopeKey, canLoad, effectiveDeptId, reportPeriod, selectedResourceId, revision, refreshRevision]);
+
+  // Alerts are independent of reportPeriod and paginate separately so they never block charts or refetch on period toggles.
+  useEffect(() => {
+    if (!canLoad) return;
+    if (revision === 0 && refreshRevision === 0) {
+      const cached = analyticsCache.getAlerts(alertScopeKey);
+      if (cached && analyticsCache.isAlertsFresh(cached)) return;
+    }
+    let active = true;
+    const scope = { departmentId: effectiveDeptId, resourceId: selectedResourceId || undefined };
+
+    void collectPages(page => analyticsApi.getAlerts({ ...scope, page, size: 100 }), () => active)
+      .then(items => {
+        if (!active) return;
+        analyticsCache.setAlerts(alertScopeKey, items);
+        setAlertReport({ key: alertKey, items });
+      })
+      .catch(() => { if (active) setAlertReport({ key: alertKey, items: [], failed: true }); });
+    return () => { active = false; };
+  }, [alertKey, alertScopeKey, canLoad, effectiveDeptId, selectedResourceId, revision, refreshRevision]);
 
   // Acknowledge alert
   const handleAcknowledge = async (alertId: string) => {
     setActionError(null);
     try {
       const updated = await analyticsApi.acknowledgeAlert(alertId);
-      setAlertReport(prev => prev?.key === reportKey ? {
-        ...prev,
-        items: prev.items.map(a => a.id === alertId ? { ...a, status: updated.status, acknowledgedAt: updated.acknowledgedAt } : a),
-      } : prev);
+      setAlertReport(prev => {
+        const baseItems = prev?.key === alertKey ? prev.items : (analyticsCache.getAlerts(alertScopeKey)?.items ?? []);
+        const nextItems = baseItems.map(a => a.id === alertId
+          ? { ...a, status: updated.status, acknowledgedAt: updated.acknowledgedAt }
+          : a);
+        analyticsCache.setAlerts(alertScopeKey, nextItems);
+        return { key: alertKey, items: nextItems };
+      });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to acknowledge alert';
       setActionError(msg);
@@ -232,9 +274,10 @@ export const Analytics: React.FC = () => {
                 ))}
               </WorkspaceSelect>
             ) : isManager && user?.department ? (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[color-mix(in_srgb,var(--theme-page)_60%,transparent)] border border-[var(--theme-border)] rounded-[6px] text-xs font-semibold text-[color:var(--theme-ink)]">
-                <span>🔒 {user.department.name}</span>
-                <span className="text-[10px] text-[color:var(--theme-secondary)] font-normal">(Department scoped)</span>
+              <div className="analytics-scope-pill">
+                <Lock size={12} strokeWidth={1.85} aria-hidden="true" />
+                <span>{user.department.name}</span>
+                <span className="analytics-scope-note">(Department scoped)</span>
               </div>
             ) : (
               <span className="text-xs text-[color:var(--theme-danger)] font-medium">No department assigned</span>
@@ -266,17 +309,10 @@ export const Analytics: React.FC = () => {
             type="button"
             onClick={handleExportCsv}
             disabled={loading || exporting || (isManager && !user?.department)}
-            className="px-3.5 py-1.5 rounded-[6px] bg-[var(--theme-input)] border border-[var(--theme-border)] text-[color:var(--theme-ink)] text-xs font-semibold hover:bg-[var(--theme-page)] transition-colors disabled:opacity-50 cursor-pointer"
+            className="analytics-export-btn"
           >
-            {exporting ? 'Exporting CSV...' : 'Export CSV'}
-          </button>
-          <button
-            type="button"
-            onClick={loadData}
-            disabled={loading}
-            className="px-3.5 py-1.5 rounded-[6px] bg-[var(--theme-solid)] text-[color:var(--theme-solid-text)] text-xs font-semibold hover:bg-black transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            {loading ? 'Refreshing...' : 'Refresh'}
+            <Download size={13} strokeWidth={1.85} aria-hidden="true" />
+            <span>{exporting ? 'Exporting CSV...' : 'Export CSV'}</span>
           </button>
         </div>
       </div>

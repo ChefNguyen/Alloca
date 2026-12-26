@@ -1,9 +1,10 @@
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { LogOut, UserRound } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { preloadRoleRoutes, preloadRoute } from '@/lib/routePreload';
 import { popoverMotion, workspaceMotion } from '@/lib/workspaceMotion';
 import { useWorkspaceReducedMotion } from '@/lib/workspaceMotionPreference';
 import { AccountAvatar } from './AccountAvatar';
@@ -18,6 +19,17 @@ export function Sidebar() {
   const destinations = workspaceLinks(role);
   const settings = settingsLink(role);
 
+  useEffect(() => {
+    if (import.meta.env.MODE === 'test') return;
+    if (typeof window === 'undefined') return;
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(() => preloadRoleRoutes(role), { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(() => preloadRoleRoutes(role), 400);
+    return () => window.clearTimeout(timer);
+  }, [role]);
+
   return (
     <aside className="workspace-sidebar">
       <Link to="/" className="workspace-brand" aria-label="AllocaSpace home">
@@ -29,7 +41,8 @@ export function Sidebar() {
           {destinations.map(({ to, label, Icon }) => (
             <motion.div key={to} whileHover={reduced ? undefined : 'lifted'}
               className={to === settings.to ? 'workspace-nav-settings' : undefined}>
-              <NavLink end to={to} aria-label={label} title={label}>
+              <NavLink end to={to} aria-label={label} title={label}
+                onPointerEnter={() => preloadRoute(to)} onFocus={() => preloadRoute(to)}>
                 {({ isActive }) => (
                   <motion.span className="workspace-nav-icon"
                     variants={reduced ? undefined : { lifted: { y: isActive ? 0 : workspaceMotion.navLift } }}

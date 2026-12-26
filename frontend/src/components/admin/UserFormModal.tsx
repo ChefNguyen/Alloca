@@ -1,4 +1,5 @@
 import { WorkspaceSelect } from '@/components/layout/WorkspaceFields';
+import { X } from 'lucide-react';
 import React, { useState } from 'react';
 import { DepartmentSummary, Role, User } from '@/types/api';
 
@@ -136,11 +137,13 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             </h2>
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
             disabled={submitting}
-            className="text-[color:var(--theme-secondary)] hover:text-[color:var(--theme-ink)] text-lg font-bold px-2 py-1 cursor-pointer"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[color:var(--theme-secondary)] hover:text-[color:var(--theme-ink)] hover:bg-[var(--theme-accent-wash)] cursor-pointer"
           >
-            ✕
+            <X size={16} strokeWidth={1.85} aria-hidden="true" />
           </button>
         </div>
 

@@ -78,29 +78,17 @@ export const getCurrentAvailability = () =>
 
 /** Resource pages include department and zone names as well as map coordinates. */
 export const listResources = (params: ResourceListParams = {}, cache: 'default' | 'no-store' = 'default'): Promise<Page<Resource>> => {
-  if (cache === 'no-store') {
+  const fetchPage = () => {
     const query = new URLSearchParams();
     for (const [name, value] of Object.entries(params)) {
       if (value !== undefined) query.set(name, String(value));
     }
     return apiRequest<Page<Resource>>(`/api/v1/resources?${query}`);
+  };
+  if (cache === 'no-store') {
+    return fetchPage();
   }
-  const key = resourceListKey(params);
-  const cached = resourceCache.get<Page<Resource>>(key);
-  return cached ? Promise.resolve(cached) : fetchAndCache(key, params);
-};
-
-const fetchAndCache = (key: string, params: ResourceListParams): Promise<Page<Resource>> => {
-  const generation = resourceCache.generation;
-  const query = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined) query.set(k, String(v));
-  });
-  return apiRequest<Page<Resource>>(`/api/v1/resources?${query}`).then((page) => {
-    if (generation !== resourceCache.generation) return listResources(params);
-    resourceCache.set(key, page);
-    return page;
-  });
+  return resourceCache.getOrFetch(resourceListKey(params), fetchPage);
 };
 
 /** Includes the weekly schedule; a DELETED resource is reported as 404. */
@@ -130,7 +118,8 @@ export const deleteResource = (id: string) =>
     return r;
   });
 
-export const listZones = () => apiRequest<Zone[]>('/api/v1/zones');
+export const listZones = () =>
+  resourceCache.getOrFetch('zones:all', () => apiRequest<Zone[]>('/api/v1/zones'));
 
 // Mirrors ZoneWriteRequest; create and update both send every field.
 export interface ZoneWriteInput {
@@ -140,7 +129,10 @@ export interface ZoneWriteInput {
 }
 
 export const createZone = (input: ZoneWriteInput) =>
-  apiRequest<Zone>('/api/v1/zones', { method: 'POST', ...json(input) });
+  apiRequest<Zone>('/api/v1/zones', { method: 'POST', ...json(input) }).then((zone) => {
+    resourceCache.invalidate();
+    return zone;
+  });
 
 export const updateZone = async (id: string, input: ZoneWriteInput) => {
   const zone = await apiRequest<Zone>(`/api/v1/zones/${id}`, { method: 'PATCH', ...json(input) });
@@ -149,7 +141,10 @@ export const updateZone = async (id: string, input: ZoneWriteInput) => {
 };
 
 /** Rejected with 409 ZONE_IN_USE while any resource still belongs to the zone. */
-export const deleteZone = (id: string) => apiRequest<void>(`/api/v1/zones/${id}`, { method: 'DELETE' });
+export const deleteZone = (id: string) =>
+  apiRequest<void>(`/api/v1/zones/${id}`, { method: 'DELETE' }).then(() => {
+    resourceCache.invalidate();
+  });
 
 /** Uploads or replaces a zone's PNG/JPEG floor map (max 10 MiB, ADMIN only). */
 export const uploadZoneFloorMap = (zoneId: string, file: File) => {
@@ -158,6 +153,9 @@ export const uploadZoneFloorMap = (zoneId: string, file: File) => {
   return apiRequest<Zone>(`/api/v1/zones/${zoneId}/floor-map`, {
     method: 'PUT',
     body: formData,
+  }).then((zone) => {
+    resourceCache.invalidate();
+    return zone;
   });
 };
 
@@ -178,10 +176,14 @@ export const checkZoneMapIntervalAvailability = (zoneId: string, startTime: stri
   return apiRequest<ZoneMapIntervalAvailability>(`/api/v1/zones/${zoneId}/map-availability/check?${params}`);
 };
 
-export const listDepartments = () => apiRequest<Department[]>('/api/v1/departments');
+export const listDepartments = () =>
+  resourceCache.getOrFetch('departments:all', () => apiRequest<Department[]>('/api/v1/departments'));
 
 export const createDepartment = (name: string) =>
-  apiRequest<Department>('/api/v1/departments', { method: 'POST', ...json({ name }) });
+  apiRequest<Department>('/api/v1/departments', { method: 'POST', ...json({ name }) }).then((department) => {
+    resourceCache.invalidate();
+    return department;
+  });
 
 export const updateDepartment = async (id: string, name: string) => {
   const department = await apiRequest<Department>(`/api/v1/departments/${id}`, { method: 'PATCH', ...json({ name }) });
@@ -191,7 +193,9 @@ export const updateDepartment = async (id: string, name: string) => {
 
 /** Rejected with 409 DEPARTMENT_IN_USE while users or resources still reference it. */
 export const deleteDepartment = (id: string) =>
-  apiRequest<void>(`/api/v1/departments/${id}`, { method: 'DELETE' });
+  apiRequest<void>(`/api/v1/departments/${id}`, { method: 'DELETE' }).then(() => {
+    resourceCache.invalidate();
+  });
 
 // Mirrors ResourceScheduleInput; times are "HH:mm" or "HH:mm:ss" in the business timezone.
 export interface ScheduleWindowInput {

@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { BookingModal } from '@/components/booking/BookingModal';
+import { analyticsCache } from '@/lib/analyticsCache';
 import { workspaceMotion } from '@/lib/workspaceMotion';
 import { useWorkspaceReducedMotion } from '@/lib/workspaceMotionPreference';
 import { resourceCache } from '@/lib/resourceCache';
@@ -37,6 +38,7 @@ export function AppLayout() {
   };
   const handleRefresh = () => {
     resourceCache.invalidate();
+    analyticsCache.invalidate();
     setRefreshRevision(previous => previous + 1);
   };
   const canRefresh = !pathname.startsWith('/help') && !pathname.startsWith('/profile');
@@ -77,7 +79,10 @@ export function AppLayout() {
           initialStartTime={selected?.startTime}
           initialEndTime={selected?.endTime}
           onClose={() => setReservation(null)}
-          onBookingSuccess={() => setBookingRevision(previous => previous + 1)}
+          onBookingSuccess={() => {
+            analyticsCache.invalidate();
+            setBookingRevision(previous => previous + 1);
+          }}
         />}
       </div>
     </MotionConfig>

@@ -2,6 +2,7 @@ package com.alloca.auth.repository;
 
 import com.alloca.auth.domain.Role;
 import com.alloca.auth.domain.User;
+import com.alloca.auth.security.UserPrincipal;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,6 +23,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByEmail(String email);
     @EntityGraph(attributePaths = {"department"})
     Optional<User> findById(UUID id);
+
+    @Query("""
+        select new com.alloca.auth.security.UserPrincipal(u.id, u.username, u.role, u.department.id)
+        from User u
+        where u.id = :id and u.isActive = true
+    """)
+    Optional<UserPrincipal> findActivePrincipalById(@Param("id") UUID id);
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);
     boolean existsByEmailIgnoreCaseAndIdNot(String email, UUID id);

@@ -80,4 +80,14 @@ describe('header notifications', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('No notifications yet.')).toBeTruthy();
   });
+  it('prefetches notifications on hover so the popover opens without a loading flash', async () => {
+    const user = userEvent.setup();
+    render(<Header />);
+    const bell = await screen.findByRole('button', { name: 'Notifications, 2 unread' });
+    await user.hover(bell);
+    await waitFor(() => expect(notificationApi.list).toHaveBeenCalledWith(0, undefined));
+    await user.click(bell);
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.getByText('Room booked')).toBeTruthy();
+  });
 });

@@ -69,6 +69,42 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpec
         @Param("startTime") Instant startTime
     );
 
+    record BookingInterval(UUID resourceId, BookingStatus status, Instant startTime, Instant endTime) {
+    }
+
+    record BookingTrendSlice(Instant startTime, BookingStatus status) {
+    }
+
+    @Query("""
+        select new com.alloca.booking.repository.BookingRepository$BookingInterval(
+            b.resource.id, b.status, b.startTime, b.endTime)
+        from Booking b
+        where b.resource.id in :resourceIds
+        and b.status in :statuses
+        and b.startTime < :periodEnd
+        and b.endTime > :periodStart
+            """)
+    List<BookingInterval> findBookingIntervalsIntersectingPeriod(
+        @Param("resourceIds") Collection<UUID> resourceIds,
+        @Param("statuses") Collection<BookingStatus> statuses,
+        @Param("periodStart") Instant periodStart,
+        @Param("periodEnd") Instant periodEnd
+    );
+
+    @Query("""
+        select new com.alloca.booking.repository.BookingRepository$BookingTrendSlice(
+            b.startTime, b.status)
+        from Booking b
+        where b.resource.id in :resourceIds
+        and b.startTime >= :periodStart
+        and b.startTime < :periodEnd
+            """)
+    List<BookingTrendSlice> findBookingTrendSlicesStartingInPeriod(
+        @Param("resourceIds") Collection<UUID> resourceIds,
+        @Param("periodStart") Instant periodStart,
+        @Param("periodEnd") Instant periodEnd
+    );
+
     @Query("""
         select b from Booking b
         where b.resource.id in :resourceIds
