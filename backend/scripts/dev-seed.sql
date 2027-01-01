@@ -1,7 +1,7 @@
--- Development/demo seed data: sample accounts per role, one department and two zones.
+-- Development seed: seven demo accounts, three departments, and two starter zones.
 -- NOT a Flyway migration on purpose: the passwords below are public (see README), so this must
 -- never run automatically against a production database.
--- Idempotent: safe to run repeatedly; it resets the three demo accounts to the documented state.
+-- Reruns reset the demo accounts to the documented state.
 --
 -- Run (reads the connection from backend/env without printing it):
 --   see "Development accounts" in the root README.
@@ -12,10 +12,9 @@ insert into departments (id, name) values
     ('55555555-5555-7555-8555-555555555555', 'Sales')
 on conflict (id) do nothing;
 
-insert into zones (id, name, floor, building, floor_map_url, floor_map_width, floor_map_height) values
-    ('22222222-2222-7222-8222-222222222222', 'West Wing', 'Level 3', 'Tower A',
-     'https://example.com/map.png', 1600, 1000),
-    ('33333333-3333-7333-8333-333333333333', 'No Map Zone', 'Level 1', 'Tower A', null, null, null)
+insert into zones (id, name, floor, building) values
+    ('22222222-2222-7222-8222-222222222222', 'West Wing', 'Level 3', 'Tower A'),
+    ('33333333-3333-7333-8333-333333333333', 'No Map Zone', 'Level 1', 'Tower A')
 on conflict (id) do nothing;
 
 -- bcrypt cost 12, the same encoder as SecurityConfig.
