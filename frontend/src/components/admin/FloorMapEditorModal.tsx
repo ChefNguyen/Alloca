@@ -230,31 +230,17 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                           }}
                           className="cursor-pointer"
                         >
+                          <title>{r.name}</title>
                           <rect
                             x={pos.x}
                             y={pos.y}
                             width={pos.width}
                             height={pos.height}
-                            fill="#242424"
-                            fillOpacity={0.22}
+                            fill="transparent"
                             stroke="#242424"
                             strokeWidth={Math.max(2, mapWidth * 0.002)}
                             rx={4}
                           />
-                          <text
-                            x={pos.x + pos.width / 2}
-                            y={pos.y + pos.height / 2}
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            fill="#FFFFFF"
-                            stroke="#242424"
-                            strokeWidth={Math.max(0.8, mapWidth * 0.001)}
-                            paintOrder="stroke"
-                            fontSize={Math.max(12, Math.round(mapWidth * 0.015))}
-                            fontWeight="700"
-                          >
-                            {r.name}
-                          </text>
                         </g>
                       );
                     })}
@@ -262,32 +248,19 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                   {/* Active selected resource draft box */}
                   {selected && (
                     <g>
+                      <title>{selected.name}</title>
                       <rect
                         x={draft.x}
                         y={draft.y}
                         width={draft.width}
                         height={draft.height}
                         fill="#D97757"
-                        fillOpacity={0.35}
+                        fillOpacity={0.12}
                         stroke="#D97757"
                         strokeWidth={Math.max(3, mapWidth * 0.003)}
                         strokeDasharray="6 3"
                         rx={4}
                       />
-                      <text
-                        x={draft.x + draft.width / 2}
-                        y={draft.y + draft.height / 2}
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        fill="#FFFFFF"
-                        stroke="#242424"
-                        strokeWidth={Math.max(1, mapWidth * 0.0012)}
-                        paintOrder="stroke"
-                        fontSize={Math.max(13, Math.round(mapWidth * 0.016))}
-                        fontWeight="700"
-                      >
-                        {selected.name}
-                      </text>
                     </g>
                   )}
                 </svg>
@@ -317,6 +290,7 @@ export const FloorMapEditorModal: React.FC<FloorMapEditorModalProps> = ({
                       <button
                         key={r.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => selectResource(r)}
                         className={`w-full text-left px-3 py-2 rounded-[6px] text-xs flex items-center justify-between transition-colors cursor-pointer ${
                           active
