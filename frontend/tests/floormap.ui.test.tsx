@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { FloorMapEditorModal } from '../src/components/admin/FloorMapEditorModal';
 import { FindResource } from '../src/pages/FindResource';
 import { FloorMapViewer } from '../src/components/map/FloorMapViewer';
 import { businessDate, dateAfter } from '../src/lib/bookingTime';
@@ -19,6 +20,7 @@ vi.mock('../src/context/AuthContext', () => ({
 vi.mock('../src/services/resourceApi', () => ({
   listZones: vi.fn(),
   listResources: vi.fn(),
+  updateResource: vi.fn(),
   getZoneMapDailyAvailability: vi.fn(),
   checkZoneMapIntervalAvailability: vi.fn(),
 }));
@@ -129,6 +131,40 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+describe('FloorMapEditorModal', () => {
+  it('keeps floor plan text visible while identifying and selecting mapped resources', async () => {
+    const onUpdated = vi.fn();
+    vi.mocked(resourceApi.updateResource).mockResolvedValue(roomBooked);
+    render(
+      <FloorMapEditorModal
+        zone={zone}
+        resources={[roomGreen, roomBooked]}
+        onClose={vi.fn()}
+        onUpdated={onUpdated}
+      />,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Map resources on West Wing' });
+    const map = dialog.querySelector('svg[viewBox="0 0 1000 600"]')!;
+    expect(map.querySelector('text')).toBeNull();
+    expect(Array.from(map.querySelectorAll('title'), (title) => title.textContent)).toEqual([
+      roomBooked.name, roomGreen.name,
+    ]);
+    expect(screen.getByRole('button', { name: /Room Booked.*Mapped/, pressed: false })).toBeTruthy();
+
+    const otherMarker = map.querySelector(`rect[x="${roomBooked.mapPosition!.x}"]`)!;
+    fireEvent.pointerDown(otherMarker);
+    expect(screen.getByRole('button', { name: /Room Booked.*Mapped/, pressed: true })).toBeTruthy();
+    expect((screen.getByRole('spinbutton', { name: 'Position X' }) as HTMLInputElement).valueAsNumber)
+      .toBe(roomBooked.mapPosition!.x);
+    expect(map.querySelector('rect[stroke-dasharray]')?.getAttribute('x')).toBe(String(roomBooked.mapPosition!.x));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save Position' }));
+    expect(resourceApi.updateResource).toHaveBeenCalledWith(roomBooked.id, { mapPosition: roomBooked.mapPosition });
+    expect(onUpdated).toHaveBeenCalledWith(roomBooked);
+  });
+});
 
 describe('FloorMapViewer SVG & Interaction (ALC-56, ALC-57)', () => {
   it('renders color-coded SVG markers with non-color labels and opens booking only for available markers', async () => {
