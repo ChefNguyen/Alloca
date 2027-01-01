@@ -73,7 +73,7 @@ See [cookie setup and verification](docs/specs/browser-auth.md). For local HTTP,
 set `AUTH_COOKIE_SECURE=false` in the backend environment; production uses HTTPS
 with `AUTH_COOKIE_SECURE=true`.
 
-Demo accounts for local development and manual testing (one per role). The backend only
+Demo accounts for local development and manual testing. The backend only
 authenticates against the database, so seed them once after the first start:
 
 ```bash
@@ -93,12 +93,22 @@ the connection from `backend/.env` (or `backend/env`) and never prints credentia
 | MANAGER  | `manager3`  | `Manager@12345`  | Sales       |
 | EMPLOYEE | `employee3` | `Employee@12345` | Sales       |
 
-The seed also adds one department (Engineering) and two zones (West Wing with a floor map,
-No Map Zone) so resources can be created in the Administration page.
+The basic seed adds three departments and two starter zones. To also populate the web demo, run:
+
+```bash
+./backend/scripts/run-dev-seed.sh --workspace
+```
+
+The workspace demo adds 22 resources across four zones, including a Studio Wing floor map.
+In **Schedule**, filter the location to **Studio Wing** and choose tomorrow. Atlas has some
+open slots, Juniper is booked all day, and Signal is free. Open an Atlas reservation to view
+the floor map. **My Calendar**, **Bookings**, and **Analytics** also use the seeded history.
+Sample room attendees use `@alloca.test` addresses with email delivery disabled. Running the
+same command on a later date adds fixtures for the new date range and preserves existing bookings.
 
 > These passwords are public. Use them only against a local or throwaway database and never
 > seed them into a shared, staging or production environment. Seed data lives in
-> `backend/scripts/dev-seed.sql` and is intentionally not a Flyway migration.
+> [dev-seed.sql](backend/scripts/dev-seed.sql) and [report-demo-seed.sql](backend/scripts/report-demo-seed.sql).
 
 ## Booking verification
 

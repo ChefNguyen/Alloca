@@ -1,7 +1,8 @@
 -- Run in one transaction against the development database after dev-seed.sql.
--- The caller owns commit/rollback. No existing rows or account settings are changed.
+-- The caller owns commit/rollback. Existing bookings and custom floor maps are preserved.
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '35s';
+SELECT pg_advisory_xact_lock(925046, 2);
 
 CREATE TEMP TABLE demo_team (team, member, manager, department)
 ON COMMIT DROP AS
@@ -60,7 +61,13 @@ INSERT INTO demo_space VALUES
     (13, 104, 1, 'Loft Focus Desk', 'DESK', 1, 85, 'AVAILABLE', 'Sit-stand desk with a monitor and USB-C dock.'),
     (14, 102, 2, 'Window Focus Desk', 'DESK', 1, 85, 'AVAILABLE', 'Dedicated desk beside the collaboration area.'),
     (15, 101, 2, 'Podcast Recording Kit', 'EQUIPMENT', 1, 85, 'AVAILABLE', 'Two microphones, a recorder, and desktop stands.'),
-    (16, 103, 3, 'Portable Demo Display', 'EQUIPMENT', 1, 85, 'AVAILABLE', 'Mobile display with wireless casting and HDMI.');
+    (16, 103, 3, 'Portable Demo Display', 'EQUIPMENT', 1, 85, 'AVAILABLE', 'Mobile display with wireless casting and HDMI.'),
+    (17, 102, 1, 'Cedar Pairing Desk', 'DESK', 2, 70, 'AVAILABLE', 'Height-adjustable bench with dual monitors, two USB-C docks, and power outlets.'),
+    (18, 102, 2, 'Storyboard Room', 'ROOM', 8, 85, 'AVAILABLE', 'Creative review room with cork walls, a large display, and adjustable lighting.'),
+    (19, 103, 3, 'Harbor Client Suite', 'ROOM', 10, 80, 'AVAILABLE', 'Step-free client meeting room with a conference camera, whiteboard, and speakerphone.'),
+    (20, 103, 1, 'Hybrid Meeting Kit', 'EQUIPMENT', 1, 80, 'AVAILABLE', 'Portable 4K camera, USB speakerphone, and HDMI adapters. Collect from reception.'),
+    (21, 104, 2, 'Loft Editing Desk', 'DESK', 1, 85, 'AVAILABLE', 'Quiet editing station with a color-calibrated display and USB-C charging.'),
+    (22, 104, 3, 'Skyline Training Room', 'ROOM', 24, 80, 'AVAILABLE', 'Flexible classroom with movable tables, dual displays, and an accessible aisle.');
 
 CREATE TEMP TABLE demo_resource ON COMMIT DROP AS
 SELECT s.*, t.member, t.manager, t.department,
@@ -88,31 +95,54 @@ BEGIN
 END $$;
 
 -- Use the same resource locks as the live booking service.
-SELECT r.id FROM resources r JOIN demo_resource f USING (id) ORDER BY r.id FOR UPDATE OF r;
+DO $$
+BEGIN
+    PERFORM r.id FROM resources r JOIN demo_resource f USING (id) ORDER BY r.id FOR UPDATE OF r;
+END $$;
+
+-- Link the bundled plan only if Studio Wing does not already have a map.
+UPDATE zones z
+SET floor_map_url = '/demo-maps/studio-wing.png', floor_map_width = 960, floor_map_height = 590
+FROM demo_zone f
+WHERE z.id = f.id AND f.name = 'Studio Wing' AND z.floor_map_url IS NULL AND z.deleted_at IS NULL;
+
+UPDATE resources r
+SET map_x = marker.x, map_y = marker.y, map_width = marker.width, map_height = marker.height
+FROM demo_resource f
+JOIN zones z ON z.id = f.zone_id AND z.floor_map_url = '/demo-maps/studio-wing.png'
+    AND z.floor_map_width = 960 AND z.floor_map_height = 590 AND z.deleted_at IS NULL
+JOIN (VALUES (1, 86, 156, 281, 151), (2, 395, 156, 227, 151),
+             (3, 649, 156, 226, 151), (15, 653, 429, 216, 42)) AS marker(number, x, y, width, height)
+    ON marker.number = f.number
+WHERE r.id = f.id AND r.map_x IS NULL;
 
 INSERT INTO resource_schedules (id, resource_id, day_of_week, start_time, end_time)
 SELECT gen_random_uuid(), f.id, weekday, TIME '08:00', TIME '18:00'
 FROM demo_resource f CROSS JOIN generate_series(1, 7) weekday
 WHERE f.status = 'AVAILABLE'
+  AND NOT EXISTS (SELECT 1 FROM resource_schedules s WHERE s.resource_id = f.id AND s.day_of_week = weekday)
 ON CONFLICT (resource_id, day_of_week, start_time, end_time) DO NOTHING;
 
 CREATE TEMP TABLE demo_candidate ON COMMIT DROP AS
 WITH slots AS (
     SELECT r.*, series.day_offset, c.today + series.day_offset AS day,
-           block.slot, block.starts_at,
+           block.slot, block.starts_at, block.full_day_start,
            mod(abs(series.day_offset * 73 + r.number * 19 + block.slot * 29), 101) AS score,
-           r.threshold = 70 AND series.day_offset BETWEEN -14 AND 7 AS busy_room
+           r.type = 'ROOM' AND r.threshold = 70 AND series.day_offset BETWEEN -14 AND 7 AS busy_room,
+           r.number = 2 AND series.day_offset BETWEEN 0 AND 6 AS full_day
     FROM demo_resource r
     CROSS JOIN demo_clock c
     CROSS JOIN generate_series(-88, 10) series(day_offset)
-    CROSS JOIN (VALUES (1, TIME '08:30'), (2, TIME '10:30'), (3, TIME '13:30'),
-                       (4, TIME '15:30')) AS block(slot, starts_at)
+    CROSS JOIN (VALUES (1, TIME '08:30', TIME '08:00'), (2, TIME '10:30', TIME '10:30'),
+                       (3, TIME '13:30', TIME '13:00'), (4, TIME '15:30', TIME '15:30'))
+        AS block(slot, starts_at, full_day_start)
     WHERE r.status = 'AVAILABLE'
 ), chosen AS (
     SELECT *,
-           (day + starts_at + make_interval(mins => CASE WHEN busy_room THEN 0 ELSE 30 * mod(score, 2) END))
+           (day + CASE WHEN full_day THEN full_day_start WHEN busy_room THEN starts_at
+                       ELSE starts_at + make_interval(mins => 30 * mod(score, 2)) END)
                AT TIME ZONE 'Asia/Ho_Chi_Minh' AS start_at,
-           CASE WHEN busy_room THEN 120 ELSE 30 * (1 + mod(score, 3)) END AS minutes,
+           CASE WHEN full_day THEN 150 WHEN busy_room THEN 120 ELSE 30 * (1 + mod(score, 3)) END AS minutes,
            CASE WHEN team = 1 THEN (ARRAY['Architecture review', 'Sprint planning', 'Release readiness',
                      'Platform pairing', 'Product walkthrough', 'Incident follow-up'])[1 + mod(score, 6)]
                 WHEN team = 2 THEN (ARRAY['Campaign kickoff', 'Creative critique', 'Content planning',
@@ -121,12 +151,13 @@ WITH slots AS (
                      'Partner enablement', 'Pipeline review', 'Proposal walkthrough'])[1 + mod(score, 6)]
            END AS purpose
     FROM slots
-    WHERE busy_room OR score < CASE
+    -- Juniper fills the day; Atlas leaves some gaps; Signal stays free for walk-up bookings.
+    WHERE NOT (number = 3 AND day_offset BETWEEN 0 AND 6) AND (full_day OR busy_room OR score < CASE
         WHEN day_offset BETWEEN 0 AND 2 THEN 48
         WHEN day_offset < 0 AND extract(isodow FROM day) IN (6, 7) THEN 9
         WHEN day_offset BETWEEN -30 AND -1 THEN 23
         ELSE 15
-    END
+    END)
 ), timed AS (
     SELECT *, start_at + make_interval(mins => minutes) AS end_at
     FROM chosen
@@ -136,8 +167,8 @@ SELECT ('bca110ca-0001-4000-8000-' || lpad(
        id AS resource_id, name, purpose,
        CASE WHEN mod(score + number, 13) = 0 THEN 'a0000000-0000-7000-8000-000000000001'::uuid
             WHEN mod(score + slot, 5) = 0 THEN manager ELSE member END AS owner,
-       manager, start_at, end_at, start_at - INTERVAL '2 days 3 hours' AS created_at,
-       CASE WHEN NOT busy_room AND mod(score + number + slot, 9) = 0 THEN 'CANCELLED'
+       manager, start_at, end_at, LEAST(start_at, now()) - INTERVAL '2 days 3 hours' AS created_at,
+       CASE WHEN NOT (busy_room OR full_day) AND mod(score + number + slot, 9) = 0 THEN 'CANCELLED'
             WHEN end_at <= now() THEN 'COMPLETED' ELSE 'CONFIRMED' END AS status
 FROM timed;
 
@@ -150,20 +181,36 @@ WITH added AS (
                 AND f.owner <> 'a0000000-0000-7000-8000-000000000001'
                 THEN f.manager ELSE f.owner END,
            f.start_at, f.end_at, f.status, f.purpose, f.created_at,
-           CASE f.status WHEN 'COMPLETED' THEN f.end_at WHEN 'CANCELLED' THEN f.start_at - INTERVAL '1 day'
+           CASE f.status WHEN 'COMPLETED' THEN f.end_at WHEN 'CANCELLED' THEN LEAST(f.start_at, now()) - INTERVAL '1 day'
                 ELSE f.created_at END,
            CASE WHEN f.status = 'CANCELLED' THEN f.owner END,
            CASE WHEN f.status = 'CANCELLED' THEN 'The meeting moved to a different time.' END
     FROM demo_candidate f
-    WHERE f.status = 'CANCELLED' OR NOT EXISTS (
+    WHERE EXISTS (
+        SELECT 1 FROM resource_schedules s
+        WHERE s.resource_id = f.resource_id
+          AND s.day_of_week = extract(isodow FROM f.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh')
+          AND s.start_time <= (f.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::time
+          AND s.end_time >= (f.end_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::time
+    ) AND (f.status = 'CANCELLED' OR NOT EXISTS (
         SELECT 1 FROM bookings b
         WHERE b.resource_id = f.resource_id AND b.status <> 'CANCELLED'
           AND b.start_time < f.end_at AND b.end_time > f.start_at
-    )
+    ))
     ON CONFLICT (id) DO NOTHING
     RETURNING id
 )
 INSERT INTO demo_added SELECT id FROM added;
+
+-- Attendees display in reservation details without enqueueing real invitations.
+INSERT INTO booking_attendees (booking_id, email, delivery_enabled)
+SELECT b.id, guest.email, false
+FROM bookings b JOIN demo_added a USING (id) JOIN demo_resource r ON r.id = b.resource_id
+CROSS JOIN LATERAL (VALUES
+    ((ARRAY['platform.review@alloca.test', 'creative.review@alloca.test', 'client.success@alloca.test'])[r.team]),
+    (CASE WHEN r.capacity >= 8 THEN 'project.coordinator@alloca.test' END)
+) AS guest(email)
+WHERE r.type = 'ROOM' AND guest.email IS NOT NULL;
 
 INSERT INTO booking_status_history (id, booking_id, old_status, new_status, changed_by, reason, changed_at)
 SELECT gen_random_uuid(), b.id, NULL, 'CONFIRMED', b.created_by, NULL, b.created_at

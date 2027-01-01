@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
-# Applies backend/scripts/dev-seed.sql to the database configured in backend/env (or backend/.env).
+# Seeds the development database configured in backend/.env (or backend/env).
 # Credentials are read from the file and passed to psql through PG* variables, never printed.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+seed_files=(-f scripts/dev-seed.sql)
+case "${1-}" in
+  "") ;;
+  --workspace) seed_files+=(-f scripts/report-demo-seed.sql) ;;
+  *) echo "Usage: $0 [--workspace]" >&2; exit 2 ;;
+esac
+[ "$#" -le 1 ] || { echo "Usage: $0 [--workspace]" >&2; exit 2; }
+
 ENV_FILE=""
 for candidate in .env env; do
   [ -f "$candidate" ] && ENV_FILE="$candidate" && break
@@ -45,5 +53,5 @@ for name, value in exports.items():
 PY
 )"
 
-"$PSQL" -v ON_ERROR_STOP=1 -f scripts/dev-seed.sql
-"$PSQL" -v ON_ERROR_STOP=1 -c "select username, role, is_active, length(password_hash) as hash_len from users order by username;"
+"$PSQL" -X -v ON_ERROR_STOP=1 --single-transaction "${seed_files[@]}"
+"$PSQL" -X -v ON_ERROR_STOP=1 -c "select username, role, is_active, length(password_hash) as hash_len from users order by username;"

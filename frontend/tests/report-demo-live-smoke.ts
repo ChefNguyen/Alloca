@@ -10,7 +10,7 @@ import {
   cancelBooking, createBooking, generateIdempotencyKey, getAvailability, getBooking, listBookings,
 } from '../src/services/bookingApi.ts';
 import { notificationApi } from '../src/services/notificationApi.ts';
-import { getResource, listResources, listZones } from '../src/services/resourceApi.ts';
+import { getResource, getZoneMapDailyAvailability, listResources, listZones } from '../src/services/resourceApi.ts';
 import type { BookingStatus, NotificationType } from '../src/types/api.ts';
 
 // Run after report-demo-seed.sql. Writes are limited to tagged bookings on a seeded resource.
@@ -78,6 +78,13 @@ assert.equal(room.name, 'Atlas Workshop');
 const availability = await getAvailability(roomId, tomorrow);
 assert.equal(availability.resourceStatus, 'AVAILABLE');
 assert.ok(availability.reservedSlots?.length);
+const atlasReservation = (await listBookings({
+  resourceId: roomId, userId: employee.id, status: 'COMPLETED', size: 1,
+})).items[0];
+assert.ok(atlasReservation);
+assert.deepEqual((await getBooking(atlasReservation.id)).attendees.sort(), [
+  'platform.review@alloca.test', 'project.coordinator@alloca.test',
+]);
 const slot = availability.availableSlots[0];
 assert.ok(slot);
 
@@ -134,8 +141,21 @@ console.log('PASS manager: same-department delegation, employee visibility, own-
 
 const admin = await signIn('admin');
 const [catalog, zones] = await Promise.all([listResources({ size: 100 }), listZones()]);
-assert.equal(catalog.items.filter(item => item.id.startsWith(fixturePrefix)).length, 16);
+const demoResources = catalog.items.filter(item => item.id.startsWith(fixturePrefix));
+assert.equal(demoResources.length, 22);
+assert.ok(demoResources.every(item => item.description && item.capacity > 0 && item.department && item.utilizationThreshold != null));
 assert.equal(zones.filter(item => item.id.startsWith(fixturePrefix)).length, 4);
+const studio = zones.find(zone => zone.name === 'Studio Wing' && zone.id.startsWith(fixturePrefix));
+assert.ok(studio);
+assert.equal(studio.floorMapUrl, '/demo-maps/studio-wing.png');
+assert.equal(studio.floorMapWidth, 960);
+assert.equal(studio.floorMapHeight, 590);
+const map = await getZoneMapDailyAvailability(studio.id, tomorrow);
+assert.equal(map.markers.length, 4);
+for (const [offset, expected] of [[1, 'PARTIALLY_AVAILABLE'], [2, 'UNAVAILABLE'], [3, 'AVAILABLE']] as const) {
+  assert.equal(map.markers.find(marker => marker.resourceId === `${fixturePrefix}00000000100${offset}`)?.availability, expected);
+}
+console.log('PASS Studio Wing: mapped rooms show available, partly booked, and fully booked states');
 assert.ok((await notificationApi.getSettings()).reminderMinutesBefore > 0);
 assert.ok((await analyticsApi.getAlerts()).items.filter(item => item.status === 'OPEN').length >= 3);
 assert.ok((await listBookings({ userId: admin.id, size: 1 })).page.totalElements > 0);
