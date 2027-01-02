@@ -84,3 +84,7 @@ jobs:
       - name: Test Cloudflare Worker and AWS CloudFront routing
         working-directory: .
         run: node --test deploy/cloudflare/worker.test.mjs deploy/aws/cloudfront-spa.test.cjs deploy/check-availability.test.mjs
+
+      - name: Test Schedule demo seed
+        working-directory: .
+        run: node --test scripts/demo-schedule-seed.test.mjs

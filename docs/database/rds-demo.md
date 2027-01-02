@@ -63,3 +63,18 @@ Ngay sau khi seed, Lotus có 3 tài nguyên và 21 booking, Bamboo có 3 tài ng
 - **Khu cộng tác Bamboo** dùng [bamboo.png](../../backend/scripts/rds-demo-maps/bamboo.png).
 
 Hai ảnh đều có kích thước 1440 × 900, khớp hệ tọa độ marker trong seed. Kiểm tra ảnh và vị trí marker trong giao diện sau khi tải.
+
+## Thêm lịch đặt mẫu cho 30 ngày
+
+Sau khi môi trường đã có phòng và tài khoản demo, dùng Node.js 24 và file JSON mật khẩu demo của nhóm. Lệnh gọi API của bản deploy. Chọn ngày bắt đầu theo giờ Việt Nam và thay `YYYY-MM-DD` bên dưới.
+
+```bash
+export ALLOCA_DEMO_ACCOUNTS=/path/to/accounts.json
+node scripts/demo-schedule-seed.mjs --start YYYY-MM-DD
+node scripts/demo-schedule-seed.mjs --start YYYY-MM-DD --apply
+node scripts/demo-schedule-seed.mjs --start YYYY-MM-DD --verify
+```
+
+Lệnh đầu cho biết số lượt dự kiến và kiểm tra giờ hoạt động, giới hạn đặt trước và lịch trùng. Nếu ngày cuối vượt giới hạn 30 ngày tính đến giờ hiện tại, dùng `--days 29` hoặc chạy vào giờ muộn hơn. Dùng cùng ngày bắt đầu và số ngày để tiếp tục một lần chạy bị gián đoạn.
+
+Lượt đặt có tiền tố `[Demo Schedule 30d]` trên Lotus B, Lotus C và Bamboo A. Lệnh áp dụng chỉ thêm lượt còn thiếu, giữ các lượt đã có kể cả lượt đã hủy. Xem [đặc tả seed lịch mẫu](../specs/monthly-schedule-demo.md).
